@@ -256,7 +256,7 @@ function QuestionRow({ q, answered, onValue, onBy, onNote }: {
   );
 }
 
-function Suggestion({ q }: { q: SopQuestion }) {
+export function Suggestion({ q }: { q: SopQuestion }) {
   const v = q.default!.value;
   if (q.type === "table" && Array.isArray(v)) {
     const rows = v as SopRow[];
@@ -275,7 +275,7 @@ function Suggestion({ q }: { q: SopQuestion }) {
   return <p className="mt-1">{q.options?.[String(v)] ?? String(v)}</p>;
 }
 
-function Input({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
+export function Input({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
   const id = `q-${q.id}-input`;
   if (q.type === "choice" || q.type === "bool") {
     const options: [string, string][] = q.type === "bool" ? [["true", "Yes"], ["false", "No"]] : Object.entries(q.options ?? {});
@@ -292,63 +292,121 @@ function Input({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void 
       </div>
     );
   }
-  if (q.type === "multi") {
-    const chosen = new Set((q.value as string[] | null) ?? []);
-    return (
-      <div className="grid gap-1.5" id={id}>
-        {Object.entries(q.options ?? {}).map(([k, label]) => (
-          <label key={k} className="flex items-start gap-2 text-sm text-body">
-            <input type="checkbox" className="mt-1" checked={chosen.has(k)}
-              onChange={(e) => {
-                const next = new Set(chosen);
-                if (e.target.checked) next.add(k); else next.delete(k);
-                onValue(Object.keys(q.options ?? {}).filter((o) => next.has(o)));
-              }} />
-            {label}
-          </label>
-        ))}
-      </div>
-    );
-  }
+  if (q.type === "multi") return <MultiInput q={q} onValue={onValue} />;
   if (q.type === "number") {
     return <input id={id} type="number" className={`${field} max-w-28`} defaultValue={q.value === null ? "" : String(q.value)}
       onChange={(e) => onValue(e.target.value === "" ? null : Number(e.target.value))} />;
   }
   if (q.type === "table") return <TableInput q={q} onValue={onValue} />;
-  if (q.type === "roles" || q.type === "sop_refs") {
-    const map = (q.value as Record<string, string> | null) ?? {};
-    const rows: [string, string][] = q.type === "roles"
-      ? (q.roles ?? []).map((r) => [r.role, r.name])
-      : Object.entries(q.sop_types ?? {});
-    return (
-      <div className="grid gap-1.5" id={id}>
-        {rows.map(([key, label]) => (
-          <label key={key} className="grid items-center gap-1 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]">
-            <span className="text-muted">{label}</span>
-            <input className={field} defaultValue={map[key] ?? ""} placeholder={q.type === "sop_refs" ? "Client's code and title, or empty if not written" : "Client's title"}
-              onChange={(e) => onValue({ ...map, [key]: e.target.value })} />
-          </label>
-        ))}
-      </div>
-    );
-  }
+  if (q.type === "roles" || q.type === "sop_refs") return <MapInput q={q} onValue={onValue} />;
   const text = q.value === null ? "" : String(q.value);
   return text.length > 60
     ? <textarea id={id} rows={3} className={field} defaultValue={text} onChange={(e) => onValue(e.target.value || null)} />
     : <input id={id} className={field} defaultValue={text} onChange={(e) => onValue(e.target.value || null)} />;
 }
 
-function TableInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
-  const rows = (q.value as SopRow[] | null) ?? [];
+// Several choices: the ticks on screen are kept here while they are saved, so a quick second tick is
+// never lost; a different saved value (given elsewhere) replaces them.
+function MultiInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
+  const saved = (q.value as string[] | null) ?? [];
+  const [chosen, setChosen] = useState<string[]>(saved);
+  const [seen, setSeen] = useState(q.value);   // the saved value itself: an empty answer is always null
+  if (q.value !== seen) {
+    setSeen(q.value);
+    if ([...saved].sort().join("|") !== [...chosen].sort().join("|")) setChosen(saved);
+  }
+  const keys = Object.keys(q.options ?? {});
+  return (
+    <div className="grid gap-1.5" id={`q-${q.id}-input`}>
+      {Object.entries(q.options ?? {}).map(([k, label]) => (
+        <label key={k} className="flex items-start gap-2 text-sm text-body">
+          <input type="checkbox" className="mt-1" checked={chosen.includes(k)}
+            onChange={(e) => {
+              const next = keys.filter((o) => (o === k ? e.target.checked : chosen.includes(o)));
+              setChosen(next);
+              onValue(next);
+            }} />
+          {label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+// The client's titles for the roles, or its procedure codes: one field each, all kept here while saved.
+function MapInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
+  const saved = (q.value as Record<string, string> | null) ?? {};
+  const [map, setMap] = useState<Record<string, string>>(saved);
+  const [seen, setSeen] = useState(q.value);
+  const tidy = (m: Record<string, string>) =>
+    JSON.stringify(Object.entries(m).map(([k, v]) => [k, String(v ?? "").split(/\s+/).filter(Boolean).join(" ")]).filter(([, v]) => v).sort());
+  if (q.value !== seen) {
+    setSeen(q.value);
+    if (tidy(saved) !== tidy(map)) setMap(saved);
+  }
+  const rows: [string, string][] = q.type === "roles"
+    ? (q.roles ?? []).map((r) => [r.role, r.name])
+    : Object.entries(q.sop_types ?? {});
+  return (
+    <div className="grid gap-1.5" id={`q-${q.id}-input`}>
+      {rows.map(([key, label]) => (
+        <label key={key} className="grid items-center gap-1 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <span className="text-muted">{label}</span>
+          <input className={field} value={map[key] ?? ""} placeholder={q.type === "sop_refs" ? "Client's code and title, or empty if not written" : "Client's title"}
+            onChange={(e) => {
+              const next = { ...map, [key]: e.target.value };
+              setMap(next);
+              onValue(next);
+            }} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+// A table answer (scales, risk levels...). What is typed is kept here while it is saved: the saved
+// value comes back tidied (spaces collapsed, empty rows dropped), and must never undo typing. A new
+// table starts with rows ready to fill in, or from the pack's suggestion if the person chooses it.
+function blankRows(q: SopQuestion, count: number): SopRow[] {
+  return Array.from({ length: count }, (_, i) =>
+    Object.fromEntries((q.columns ?? []).map((c) => [c.key, c.type === "number" ? i + 1 : ""])));
+}
+
+function filled(rows: SopRow[], q: SopQuestion): string {
   const cols = q.columns ?? [];
-  const blank = Object.fromEntries(cols.map((c) => [c.key, c.type === "number" ? rows.length + 1 : ""]));
-  const change = (i: number, key: string, value: string | number | null) =>
-    onValue(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
+  const tidy = rows
+    .map((r) => cols.map((c) => (c.type === "number" ? r[c.key] ?? null : String(r[c.key] ?? "").split(/\s+/).filter(Boolean).join(" "))))
+    .filter((r) => r.some((v, i) => cols[i].type !== "number" && v !== ""));
+  return JSON.stringify(tidy);
+}
+
+function TableInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => void }) {
+  const saved = (q.value as SopRow[] | null) ?? [];
+  const suggestion = Array.isArray(q.default?.value) ? (q.default!.value as SopRow[]) : null;
+  const [rows, setRows] = useState<SopRow[]>(() => (saved.length ? saved : blankRows(q, suggestion?.length || 3)));
+  const [seen, setSeen] = useState(q.value);
+  if (q.value !== seen) {   // a new saved value: take it only if it says something other than what is on screen
+    setSeen(q.value);
+    if (saved.length && filled(saved, q) !== filled(rows, q)) setRows(saved);
+  }
+  const cols = q.columns ?? [];
+  const update = (next: SopRow[]) => {
+    setRows(next);
+    onValue(next);
+  };
+  const change = (i: number, key: string, value: string | number | null) => update(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
+  const empty = filled(rows, q) === "[]";
   return (
     <div className="overflow-x-auto" id={`q-${q.id}-input`}>
+      {empty && suggestion && (
+        <button type="button" onClick={() => update(suggestion.map((r) => ({ ...r })))}
+          className={`${small} mb-2 bg-brand-soft text-brand-text ring-1 ring-brand/30`}>
+          Start from the suggestion and edit it
+        </button>
+      )}
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr>{cols.map((c) => <th key={c.key} className="px-1 pb-1 text-left text-xs font-semibold text-muted">{c.label}</th>)}<th className="w-8" /></tr>
+          <tr>{cols.map((c) => <th key={c.key} scope="col" className="px-1 pb-1 text-left text-xs font-semibold text-muted">{c.label}</th>)}<th className="w-8" /></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
@@ -356,34 +414,36 @@ function TableInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => 
               {cols.map((c) => (
                 <td key={c.key} className="p-0.5">
                   {c.type === "choice" ? (
-                    <select className={field} value={String(r[c.key] ?? "")} onChange={(e) => change(i, c.key, e.target.value)}>
+                    <select aria-label={`${c.label}, row ${i + 1}`} className={`${field} min-w-32`} value={String(r[c.key] ?? "")} onChange={(e) => change(i, c.key, e.target.value)}>
                       <option value="" disabled>Choose…</option>
                       {Object.entries(c.options ?? {}).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                     </select>
                   ) : c.type === "number" ? (
-                    <input type="number" className={`${field} w-16`} value={r[c.key] === null ? "" : String(r[c.key])}
+                    <input aria-label={`${c.label}, row ${i + 1}`} type="number" className={`${field} w-16`} value={r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key])}
                       onChange={(e) => change(i, c.key, e.target.value === "" ? null : Number(e.target.value))} />
                   ) : (
-                    <textarea rows={2} className={field} value={String(r[c.key] ?? "")} onChange={(e) => change(i, c.key, e.target.value)} />
+                    <textarea aria-label={`${c.label}, row ${i + 1}`} rows={2} className={`${field} min-w-32`} value={String(r[c.key] ?? "")}
+                      onChange={(e) => change(i, c.key, e.target.value)} />
                   )}
                 </td>
               ))}
               <td className="p-0.5">
-                <button type="button" aria-label={`Remove row ${i + 1}`} onClick={() => onValue(rows.filter((_, j) => j !== i))}
+                <button type="button" aria-label={`Remove row ${i + 1}`} onClick={() => update(rows.filter((_, j) => j !== i))}
                   className="rounded px-2 py-1 text-muted hover:bg-sunken">×</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <button type="button" onClick={() => onValue([...rows, blank])} className={`${small} mt-1 text-brand-text hover:bg-brand-soft`}>
+      <button type="button" onClick={() => setRows([...rows, ...blankRows(q, rows.length + 1).slice(rows.length)])}
+        className={`${small} mt-1 text-brand-text hover:bg-brand-soft`}>
         Add a row
       </button>
     </div>
   );
 }
 
-function Checks({ evaluation, onPick }: { evaluation: SopEvaluation; onPick: (id: string) => void }) {
+export function Checks({ evaluation, onPick }: { evaluation: SopEvaluation; onPick: (id: string) => void }) {
   const questionIds = new Set(evaluation.questions.map((q) => q.id));
   const applying = evaluation.coverage.filter((c) => c.applies);
   return (

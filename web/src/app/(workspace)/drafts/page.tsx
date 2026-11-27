@@ -1,28 +1,31 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { DisclosureSummary } from "@/components/icons";
+import { DraftChat } from "@/components/draft-chat";
 import { DraftList } from "@/components/draft-list";
-import { LinkPending } from "@/components/pending";
-import { Card, EmptyState, ErrorNote, PageHeader, Pill, Skeleton } from "@/components/ui";
-import { getDrafts, getDraftTemplates, getSopTypes, settle } from "@/lib/api";
+import { Card, EmptyState, ErrorNote, PageHeader, Pill, Skeleton, formatTime } from "@/components/ui";
+import { getDrafts, getDraftTemplates, getSopSessions, getSopTypes, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
-// The two documents planned next, shown so the scope is visible; not yet available.
-const NEXT = [
+// The documents planned next, shown so the scope is visible; not yet available.
+const PLANNED = [
   { title: "Audit report and CAPA plan", note: "Observations graded critical, major, other or recommendation; a CAPA row for each." },
   { title: "QP import and release pack", note: "The checklist for the batch's import route, evidence per item with citations, a draft declaration for the QP." },
+  { title: "Other SOP types", note: "Deviation management, change control, CAPA and more, each from its own knowledge pack." },
 ];
 
 export default function DraftsPage() {
   return (
     <>
       <PageHeader title="Draft a document">
-        Choose a template and client, check the prefilled fields, then generate a Word draft for QP review.
-        The template keeps its standard wording.
+        Say what you need and answer the questions the template asks. The draft fills in beside the conversation,
+        the template keeps its standard wording, and the Word file goes for review when you generate it.
       </PageHeader>
+      <Suspense fallback={<Skeleton lines={3} />}>
+        <Start />
+      </Suspense>
       <Suspense fallback={<Skeleton lines={2} />}>
-        <SopTypesSection />
+        <InProgress />
       </Suspense>
       <Suspense fallback={<Skeleton lines={4} />}>
         <Drafts />
@@ -31,100 +34,69 @@ export default function DraftsPage() {
   );
 }
 
-// SOPs are drafted from knowledge packs (procedure, flowchart and checks from the client's answers).
-async function SopTypesSection() {
+async function Start() {
+  const persona = await settle(getCurrentPersona());
+  if (!persona.data) return <ErrorNote>API unreachable: {persona.error}</ErrorNote>;
+  const me = persona.data.current;
+  const [sop, sow] = await Promise.all([settle(getSopTypes(me.id)), settle(getDraftTemplates(me.id))]);
+  if (!sop.data && !sow.data) return <ErrorNote>Drafting is unavailable: {sop.error ?? sow.error}</ErrorNote>;
+  return (
+    <DraftChat catalogue={{
+      person: me.name,
+      sop: sop.data ? { types: sop.data.types, clients: sop.data.clients } : null,
+      sow: sow.data ? {
+        templates: sow.data.templates.filter((t) => !t.problems.length).map((t) => ({ id: t.id, title: t.title, summary: t.summary })),
+        clients: sow.data.clients,
+      } : null,
+      planned: PLANNED,
+    }} />
+  );
+}
+
+// SOPs being prepared, saved as they are answered: anyone at PQP may pick one up.
+const INVITATION: Record<string, { tone: "wait" | "ok" | "neutral"; text: string }> = {
+  open: { tone: "wait", text: "Waiting for the client" },
+  answered: { tone: "ok", text: "Client answered" },
+  expired: { tone: "neutral", text: "Client link expired" },
+};
+
+async function InProgress() {
   const persona = await settle(getCurrentPersona());
   if (!persona.data) return null;
-  const me = persona.data.current;
-  const sop = await settle(getSopTypes(me.id));
-  if (!sop.data) return <ErrorNote>SOP drafting is unavailable: {sop.error}</ErrorNote>;
+  const sessions = await settle(getSopSessions(persona.data.current.id));
+  if (!sessions.data?.length) return null;
   return (
-    <section aria-labelledby="sop-heading" className="flex flex-col gap-3">
-      <h2 id="sop-heading" className="text-xl font-semibold text-strong">Standard operating procedures</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        {sop.data.types.map((t) => (
-          <Card key={t.id} className="flex flex-col gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-semibold">{t.title}</h3>
-                <Pill tone="neutral">{t.id} · v{t.version}</Pill>
-                <Pill tone="wait">{t.status === "approved" ? "SME-approved" : "Pending SME approval"}</Pill>
-              </div>
-              <p className="mt-1 text-sm text-muted">{t.summary}</p>
-              <p className="mt-1 text-xs text-fail-text">{t.notice}</p>
-            </div>
-            {sop.data.clients.length ? (
-              <div className="mt-auto flex flex-col gap-2">
-                {sop.data.clients.map((c) => (
-                  <Link key={c.id} href={`/drafts/sop/new?type=${t.id}&client=${c.id}`}
-                    className="relative rounded-lg action-primary px-3 py-2 text-center text-sm font-semibold motion-safe:active:scale-[0.98]">
-                    <LinkPending />
-                    Draft for {c.short_name}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-auto text-sm text-muted">{me.name} reads drafts but does not write them.</p>
-            )}
-          </Card>
+    <Card title={`SOPs in progress (${sessions.data.length})`}>
+      <ul className="divide-y divide-line-soft">
+        {sessions.data.map((s) => (
+          <li key={s.id}>
+            <Link href={`/drafts/sop/s/${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 py-3 hover:bg-page">
+              <span className="font-semibold text-strong">{s.client_name}</span>
+              <span className="text-body">{s.title} SOP</span>
+              {s.client_status === "pending" && <Pill tone="wait">New client, profile to confirm</Pill>}
+              {s.invitation && <Pill tone={INVITATION[s.invitation].tone}>{INVITATION[s.invitation].text}</Pill>}
+              <span className="ml-auto text-xs text-muted">{s.answered} answered · by {s.created_by_name} · {formatTime(s.updated_at)}</span>
+            </Link>
+          </li>
         ))}
-      </div>
-    </section>
+      </ul>
+    </Card>
   );
 }
 
 async function Drafts() {
   const persona = await settle(getCurrentPersona());
-  if (!persona.data) return <ErrorNote>API unreachable: {persona.error}</ErrorNote>;
+  if (!persona.data) return null;
   const me = persona.data.current;
   const [templates, drafts] = await Promise.all([settle(getDraftTemplates(me.id)), settle(getDrafts(me.id))]);
-  if (!templates.data || !drafts.data) return <ErrorNote>API unreachable: {templates.error ?? drafts.error}</ErrorNote>;
-  const { clients } = templates.data;
+  if (!drafts.data) return <ErrorNote>API unreachable: {drafts.error}</ErrorNote>;
   const waiting = drafts.data.filter((d) => d.can_review);
   const others = drafts.data.filter((d) => !d.can_review);
+  const broken = templates.data?.templates.filter((t) => t.problems.length) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-2">
-        {templates.data.templates.map((t) => (
-          <Card key={t.id} className="flex flex-col gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">{t.title}</h2>
-                <Pill tone="neutral">v{t.version} · {t.status}</Pill>
-              </div>
-              <p className="mt-1 text-sm text-muted">{t.summary}</p>
-            </div>
-            {t.problems.length > 0 ? (
-              <ErrorNote>This template has problems: {t.problems.join("; ")}</ErrorNote>
-            ) : clients.length ? (
-              <div className="mt-auto flex flex-col gap-2">
-                {clients.map((c) => (
-                  <Link key={c.id} href={`/drafts/new?template=${t.id}&client=${c.id}`}
-                    className="relative rounded-lg action-primary px-3 py-2 text-center text-sm font-semibold motion-safe:active:scale-[0.98]">
-                    <LinkPending />
-                    Draft for {c.short_name}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-auto text-sm text-muted">{me.name} reads drafts but does not write them.</p>
-            )}
-          </Card>
-        ))}
-      </div>
-      <details className="rounded-card border border-line bg-white p-4">
-        <DisclosureSummary className="font-medium text-strong">Planned document templates</DisclosureSummary>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {NEXT.map((n) => (
-            <li key={n.title} className="rounded-lg bg-page p-3">
-              <h2 className="font-semibold text-strong">{n.title}</h2>
-              <p className="mt-1 text-sm text-muted">{n.note}</p>
-            </li>
-          ))}
-        </ul>
-      </details>
-
+      {broken.map((t) => <ErrorNote key={t.id}>{t.title} has problems and cannot be drafted: {t.problems.join("; ")}</ErrorNote>)}
       {waiting.length > 0 && (
         <Card title={`Waiting for your signature (${waiting.length})`}>
           <DraftList drafts={waiting} />
@@ -133,7 +105,7 @@ async function Drafts() {
       <Card title="Generated documents">
         {others.length ? <DraftList drafts={others} /> : <EmptyState>No drafts yet for the engagements you cover.</EmptyState>}
       </Card>
-      <p className="text-xs text-faint">{templates.data.register_notice} {templates.data.rate_label}</p>
+      {templates.data && <p className="text-xs text-faint">{templates.data.register_notice} {templates.data.rate_label}</p>}
     </div>
   );
 }

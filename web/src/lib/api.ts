@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { SopCoverage, SopIssue, SopTypes } from "@/lib/sop";
+import type { SopCoverage, SopInvitationView, SopIssue, SopSessionSummary, SopTypes } from "@/lib/sop";
 
 // The Python API owns all data access; the web app only calls it server-side.
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
@@ -595,3 +595,13 @@ export const getDrafts = (persona: string) => getJson<DraftSummary[]>(`/drafts?p
 export const getDraft = (persona: string, seq: number) => getJson<DraftDetail>(`/drafts/${seq}?persona=${q(persona)}`);
 export const getDraftCount = (persona: string) => getJson<{ waiting: number }>(`/drafts/count?persona=${q(persona)}`);
 export const getSopTypes = (persona: string) => getJson<SopTypes>(`/sop/types?persona=${q(persona)}`);
+export const getSopSessions = (persona: string) => getJson<SopSessionSummary[]>(`/sop/sessions?persona=${q(persona)}`);
+
+// The page an invited client opens: null when the link is not valid.
+export async function getInvitation(token: string): Promise<SopInvitationView | null> {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
+  const res = await fetch(`${API_URL}/sop/invitations/${token}`, { headers: KEY });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`API invitation returned ${res.status}`);
+  return res.json();
+}

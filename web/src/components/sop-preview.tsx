@@ -1,11 +1,16 @@
 import type { SopBlock, SopSegment } from "@/lib/sop";
 
-// The SOP preview: the same blocks the API builds the Word file from, so what is previewed is what is
-// recorded. Answers show as quiet highlights (click one to jump to its question), missing answers and
+// The SOP preview: the same blocks the API builds the Word file from, laid out like the Word file
+// (page header, document control, contents, tables), so what is previewed is what is recorded.
+// Answers show as quiet highlights (click one to jump to its question), missing answers and
 // procedures the client has not written yet show as visible gaps, never as invented text.
 
+const NAVY = "text-[#1f3a5f]";
+const cell = "border border-[#9aa8b5] px-2 py-1 align-top";
+const headCell = `${cell} bg-[#e8eef4] text-left font-semibold text-[#1c252e]`;
+
 function Seg({ s, onPick }: { s: SopSegment; onPick?: (field: string) => void }) {
-  const base = s.strong ? "font-semibold text-strong" : "";
+  const base = s.strong ? "font-semibold" : "";
   if (s.kind === "gap") return <span className="rounded-[3px] bg-fail-bg px-0.5 font-medium text-fail-text">{s.text}</span>;
   if (!s.field) {
     return s.filled === false
@@ -13,7 +18,7 @@ function Seg({ s, onPick }: { s: SopSegment; onPick?: (field: string) => void })
       : <span className={base}>{s.text}</span>;
   }
   const cls = s.filled
-    ? "rounded-[3px] bg-brand-soft px-0.5 text-strong decoration-brand/40 underline-offset-2 hover:underline"
+    ? "rounded-[3px] bg-brand-soft px-0.5 decoration-brand/40 underline-offset-2 hover:underline"
     : "rounded-[3px] bg-accent-soft px-0.5 font-medium text-muted";
   return onPick ? (
     <button type="button" onClick={() => onPick(s.field!)} className={`${cls} text-left`} title="Go to the question">
@@ -28,6 +33,62 @@ function Line({ segs, onPick }: { segs: SopSegment[]; onPick?: (field: string) =
   return <>{segs.map((s, i) => <Seg key={i} s={s} onPick={onPick} />)}</>;
 }
 
+const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function Table({ head, children, caption }: { head: string[]; children: React.ReactNode; caption?: string | null }) {
+  return (
+    <figure className="mb-3">
+      {caption && <figcaption className={`mb-1 text-[12px] font-bold ${NAVY}`}>{caption}</figcaption>}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[12px] leading-snug">
+          <thead><tr>{head.map((h) => <th key={h} scope="col" className={headCell}>{h}</th>)}</tr></thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+    </figure>
+  );
+}
+
+function Control({ rows }: { rows: { label: string; text: string; wide?: boolean }[] }) {
+  // two items to a row, long ones across the whole width, as in the Word file
+  const lines: { label: string; text: string; wide?: boolean }[][] = [];
+  let pair: typeof rows = [];
+  for (const r of rows) {
+    if (r.wide) {
+      if (pair.length) lines.push(pair);
+      lines.push([r]);
+      pair = [];
+    } else {
+      pair.push(r);
+      if (pair.length === 2) { lines.push(pair); pair = []; }
+    }
+  }
+  if (pair.length) lines.push(pair);
+  return (
+    <table className="mb-4 w-full table-fixed border-collapse text-[12px] leading-snug">
+      <colgroup><col className="w-[18%]" /><col className="w-[32%]" /><col className="w-[18%]" /><col className="w-[32%]" /></colgroup>
+      <tbody>
+        {lines.map((line, i) => (
+          <tr key={i}>
+            {line.map((r) => (
+              <Pair key={r.label} r={r} span={line.length === 1 ? 3 : 1} />
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Pair({ r, span }: { r: { label: string; text: string }; span: number }) {
+  return (
+    <>
+      <th scope="row" className={`${headCell} text-[11.5px]`}>{r.label}</th>
+      <td colSpan={span} className={`${cell} ${r.label === "Title" ? "font-semibold" : ""}`}>{r.text}</td>
+    </>
+  );
+}
+
 export function SopPreview({ blocks, stamp, onPick, onStep, activeNode }: {
   blocks: SopBlock[];
   stamp: string;
@@ -35,41 +96,60 @@ export function SopPreview({ blocks, stamp, onPick, onStep, activeNode }: {
   onStep?: (node: string) => void;
   activeNode?: string | null;
 }) {
+  const title = blocks.find((b) => b.kind === "title");
+  const control = blocks.find((b) => b.kind === "control");
+  const version = control?.kind === "control" ? control.rows.find((r) => r.label === "Version")?.text ?? "" : "";
+  const number = version.match(/\(([^)]+)\)/)?.[1] ?? "Draft";
   return (
-    <article className="relative rounded-xl border border-line bg-white px-5 py-6 font-serif text-[14px] leading-relaxed text-body shadow-card sm:px-8">
-      <p className="mb-3 text-right font-sans text-xs font-bold tracking-[0.12em] text-fail-text">{stamp}</p>
+    <article className="relative rounded-xl border border-line bg-white px-5 pb-7 pt-4 font-sans text-[13.5px] leading-relaxed text-[#1c252e] shadow-card sm:px-8">
+      {/* the page header the Word file repeats on every page */}
+      <header className="mb-4 border-b border-[#9aa8b5] pb-1.5 text-[11px] leading-snug">
+        <p className="flex flex-wrap justify-between gap-x-3 text-muted">
+          <span>{title?.kind === "title" ? `${title.sub} · ${title.text}` : ""}</span>
+          <span className="font-bold text-[#1c252e]">{number}</span>
+        </p>
+        <p className="font-bold tracking-[0.04em] text-fail-text">{stamp}</p>
+      </header>
       {blocks.map((b, i) => {
         switch (b.kind) {
           case "notice":
             return (
-              <p key={i} role="note" className="mb-4 rounded-lg bg-fail-bg px-3 py-2 font-sans text-[13px] font-semibold text-fail-text">
+              <p key={i} role="note" className="mb-4 border-l-4 border-fail-text bg-fail-bg px-3 py-2 text-[12.5px] font-semibold text-fail-text">
                 {b.text}
               </p>
             );
           case "title":
             return (
-              <header key={i} className="mb-3 text-center font-sans">
-                <h2 className="text-xl font-bold text-strong">{b.text}</h2>
-                <p className="text-sm text-muted">{b.sub}</p>
+              <header key={i} className="mb-3">
+                {b.label && <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{b.label}</p>}
+                <h2 className={`text-[24px] font-bold leading-tight ${NAVY}`}>{b.text}</h2>
+                <p className="text-[14px] text-muted">{b.sub}</p>
               </header>
             );
           case "control":
+            return <Control key={i} rows={b.rows} />;
+          case "toc":
             return (
-              <table key={i} className="mb-4 w-full border-collapse font-sans text-[12.5px]">
-                <tbody>
-                  {b.rows.map((r) => (
-                    <tr key={r.label}>
-                      <th scope="row" className="w-40 border border-line bg-page px-2 py-1 text-left font-semibold text-strong">{r.label}</th>
-                      <td className="border border-line px-2 py-1">{r.text}</td>
-                    </tr>
+              <nav key={i} aria-label="Contents" className="mb-5">
+                <p className={`mb-1 text-[16px] font-bold ${NAVY}`}>Contents</p>
+                <ol className="space-y-0.5 text-[12.5px]">
+                  {b.items.map((t) => (
+                    <li key={t.text} className={t.level === 1 ? "font-semibold" : "pl-5"}>
+                      <a href={`#${t.section ? `sop-${t.section}` : `sop-h-${slug(t.text)}`}`} className="hover:underline">{t.text}</a>
+                    </li>
                   ))}
-                </tbody>
-              </table>
+                </ol>
+              </nav>
             );
           case "h2":
-            return <h3 key={i} id={b.section ? `sop-${b.section}` : undefined} className="mb-1.5 mt-5 scroll-mt-4 font-sans text-[15px] font-bold text-strong">{b.text}</h3>;
+            return (
+              <h3 key={i} id={b.section ? `sop-${b.section}` : undefined}
+                className={`mb-2 mt-6 scroll-mt-4 border-b border-[#9aa8b5] pb-0.5 text-[16px] font-bold ${NAVY}`}>
+                {b.text}
+              </h3>
+            );
           case "h3":
-            return <h4 key={i} className="mb-1 mt-3 font-sans text-sm font-semibold text-strong">{b.text}</h4>;
+            return <h4 key={i} id={"section" in b && b.section ? `sop-${b.section}` : `sop-h-${slug(b.text)}`} className={`mb-1 mt-3.5 scroll-mt-4 text-[14px] font-bold ${NAVY}`}>{b.text}</h4>;
           case "p":
             return <p key={i} className="mb-2.5"><Line segs={b.segments} onPick={onPick} /></p>;
           case "bullets":
@@ -80,81 +160,107 @@ export function SopPreview({ blocks, stamp, onPick, onStep, activeNode }: {
             );
           case "roles":
             return (
-              <ul key={i} className="mb-2.5 list-disc pl-5">
+              <Table key={i} head={["Role", "Responsibilities", "Steps"]}>
                 {b.items.map((r) => (
-                  <li key={r.title + r.role}>
-                    <span className="font-semibold text-strong">{r.title}</span> ({r.role}): <Line segs={r.duties} />
-                    {r.steps.length > 0 && <span className="text-muted"> Steps {r.steps.join(", ")}.</span>}
-                  </li>
+                  <tr key={r.title + r.role}>
+                    <td className={`${cell} w-[27%]`}><span className="font-semibold">{r.title}</span><span className="block text-[11px] text-muted">{r.role}</span></td>
+                    <td className={cell}><Line segs={r.duties} /></td>
+                    <td className={`${cell} w-[13%]`}>{r.steps.join(", ") || "None"}</td>
+                  </tr>
                 ))}
-              </ul>
+              </Table>
             );
           case "terms":
             return (
-              <dl key={i} className="mb-2.5 space-y-1.5">
+              <Table key={i} head={["Term", "Definition", "Source"]}>
                 {b.items.map((t) => (
-                  <div key={t.term}>
-                    <dt className="inline font-semibold text-strong">{t.term}: </dt>
-                    <dd className="inline">{t.definition} <span className="font-sans text-xs text-muted">({t.source})</span></dd>
-                  </div>
+                  <tr key={t.term}>
+                    <td className={`${cell} w-[21%] font-semibold`}>{t.term}</td>
+                    <td className={cell}>{t.definition}</td>
+                    <td className={`${cell} w-[20%] text-[11px] text-muted`}>{t.source}</td>
+                  </tr>
                 ))}
-              </dl>
+              </Table>
+            );
+          case "records":
+            return (
+              <Table key={i} head={["Record", "Made at step"]}>
+                {b.items.map((r) => (
+                  <tr key={r.record}><td className={cell}>{r.record}</td><td className={`${cell} w-[24%]`}>{r.steps.join(", ") || "Throughout"}</td></tr>
+                ))}
+              </Table>
+            );
+          case "refs":
+            return (
+              <Table key={i} head={["Document", "Version", "Applies in"]}>
+                {b.items.map((r) => (
+                  <tr key={r.title}>
+                    <td className={cell}>{r.title}{r.note && <span className="block text-[11px] italic text-muted">{r.note}</span>}</td>
+                    <td className={`${cell} w-[24%] text-[11.5px]`}>{r.version}</td>
+                    <td className={`${cell} w-[16%] text-[11.5px]`}>{r.where}</td>
+                  </tr>
+                ))}
+              </Table>
+            );
+          case "related":
+            return (
+              <Table key={i} head={["Procedure", "The client's document"]}>
+                {b.items.map((r) => (
+                  <tr key={r.title}><td className={cell}>{r.title}</td><td className={cell}><Seg s={r.doc} /></td></tr>
+                ))}
+              </Table>
             );
           case "table":
             return (
-              <figure key={i} className="mb-3">
-                {b.caption && <figcaption className="mb-1 font-sans text-[12.5px] font-semibold text-strong">{b.caption}</figcaption>}
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse font-sans text-[12.5px]">
-                    <thead>
-                      <tr>{b.header.map((h) => <th key={h} className="border border-line bg-page px-2 py-1 text-left font-semibold text-strong">{h}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {b.rows.map((row, r) => (
-                        <tr key={r}>{row.map((c, j) => <td key={j} className="border border-line px-2 py-1 align-top">{c}</td>)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </figure>
+              <Table key={i} head={b.header} caption={b.caption}>
+                {b.rows.map((row, r) => (
+                  <tr key={r}>{row.map((c, j) => <td key={j} className={cell}>{c}</td>)}</tr>
+                ))}
+              </Table>
             );
           case "steps":
+            // one table per phase, as in the Word file: who, which step, what to do and where it leads
             return (
-              <ol key={i} className="mb-2.5 space-y-1.5">
+              <Table key={i} head={["Responsible role", "Step", "Action"]}>
                 {b.items.map((s) => {
                   const active = activeNode === s.node;
-                  const body = (
-                    <>
-                      <span className="font-sans font-bold text-strong">{s.step}</span>{" "}
-                      <span className="font-semibold text-strong">{s.role}:</span> <Line segs={s.segments} onPick={onPick} />
-                      {s.then.length > 0 && <span className="text-muted"> {s.then.join(" ")}</span>}
-                    </>
-                  );
                   return (
-                    <li key={s.node} id={`step-${s.node}`}
-                      className={`scroll-mt-4 rounded-md px-1.5 py-0.5 ${active ? "bg-brand-soft ring-1 ring-brand/40" : ""}`}>
-                      {onStep ? (
-                        <span role="button" tabIndex={0} onClick={() => onStep(s.node)} onKeyDown={(e) => e.key === "Enter" && onStep(s.node)}
-                          className="cursor-pointer" title="Show this step in the flowchart">{body}</span>
-                      ) : body}
-                    </li>
+                    <tr key={s.node} id={`step-${s.node}`}
+                      className={`scroll-mt-4 ${active ? "bg-brand-soft" : ""} ${onStep ? "cursor-pointer hover:bg-page" : ""}`}
+                      onClick={onStep ? () => onStep(s.node) : undefined} title={onStep ? "Show this step in the flowchart" : undefined}>
+                      <td className={`${cell} w-[22%] font-semibold`}>{s.role}</td>
+                      <td className={`${cell} w-[10%] font-bold ${NAVY}`}>
+                        {onStep ? (
+                          <button type="button" onClick={(e) => { e.stopPropagation(); onStep(s.node); }} className="hover:underline">{s.step}</button>
+                        ) : s.step}
+                      </td>
+                      <td className={cell}>
+                        <Line segs={s.segments} onPick={onPick} />
+                        {s.then.length > 0 && (
+                          <ul className="mt-1 list-disc pl-4 text-[11.5px] text-muted">
+                            {s.then.map((t) => <li key={t}>{t}</li>)}
+                          </ul>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
-              </ol>
+              </Table>
             );
           case "diagram":
             return b.status === "ready" && b.svg ? (
-              <figure key={i} className="mb-3 font-sans">
+              <figure key={i} className="mb-3">
                 {/* drawn by the API from the stored layout: the same drawing as the Word file */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(b.svg)}`} alt={b.caption}
                   width={b.width} height={b.height} className="h-auto w-full rounded border border-line-soft" />
-                <figcaption className="mt-1 text-center text-xs italic text-muted">
-                  {b.caption}{b.print_pt ? ` Printed labels: ${b.print_pt} pt on A4.` : ""}
+                <figcaption className="mt-1 text-center text-[11.5px] italic text-muted">
+                  {b.caption}{b.key ? ` ${b.key}` : ""}
+                  {b.print_pt ? ` Prints on ${b.print_pages === 1 ? "one A4 landscape page" : `${b.print_pages} A4 landscape pages`}, labels ${b.print_pt} pt.` : ""}
                 </figcaption>
               </figure>
             ) : (
-              <div key={i} className="mb-3 rounded-lg border border-dashed border-line-strong p-3 font-sans text-sm text-muted">
+              <div key={i} className="mb-3 rounded-lg border border-dashed border-line-strong p-3 text-sm text-muted">
                 The flowchart appears here once the procedure is complete.
                 {b.issues?.length ? <span className="block text-xs">{b.issues[0]}</span> : null}
               </div>

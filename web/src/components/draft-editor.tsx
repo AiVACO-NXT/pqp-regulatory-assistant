@@ -378,8 +378,8 @@ function GuidedMode({ fields, open, inputs, checking, active, onNext, set, type 
 
 // --- form mode -------------------------------------------------------------------------
 
-type Setter = (name: string, change: DraftInput | null) => void;
-type Typer = (name: string, value: string) => void;
+export type Setter = (name: string, change: DraftInput | null) => void;
+export type Typer = (name: string, value: string) => void;
 
 const SECTION_TITLES: Record<string, string> = {
   Audit: "Audit details",
@@ -433,7 +433,7 @@ function FormMode({ fields, inputs, set, type }: {
   );
 }
 
-function FieldRow({ f, input, set, type, compact = false }: {
+export function FieldRow({ f, input, set, type, compact = false }: {
   f: DraftField; input?: DraftInput; set: Setter; type: Typer; compact?: boolean;
 }) {
   const raw = String((input?.value === undefined ? f.value : input.value) ?? "");
@@ -486,7 +486,7 @@ function FieldRow({ f, input, set, type, compact = false }: {
   );
 }
 
-function Input({ id, f, raw, issue, invalid, onChange }: {
+export function Input({ id, f, raw, issue, invalid, onChange }: {
   id: string; f: DraftField; raw: string; issue?: string; invalid: boolean; onChange: (v: string) => void;
 }) {
   const control = {

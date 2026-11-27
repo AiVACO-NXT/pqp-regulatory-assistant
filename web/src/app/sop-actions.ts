@@ -10,7 +10,7 @@ import { refresh } from "next/cache";
 
 import { postJson } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
-import type { SopAnswers, SopEvaluation } from "@/lib/sop";
+import type { SopAnswers, SopClient, SopEvaluation, SopSessionView } from "@/lib/sop";
 import { layoutProcedure, type Layout } from "@/lib/sop-layout";
 
 export type SopOutcome = { evaluation: SopEvaluation; layout: Layout | null; error?: undefined } | { error: string };
@@ -49,6 +49,77 @@ export async function createSopDraft(type: string, client: string, answers: SopA
   const res = await postJson<{ seq: number }>("/sop/drafts", {
     persona: current.id, type, client, answers, layout: checked.layout, revises,
   });
+  if (!res.ok) return { error: message(res.detail, `The draft was not generated (${res.status}).`) };
+  refresh();
+  return { seq: res.data.seq };
+}
+
+// --- SOPs for any client: saved on the server, tied to one client ---------------------------------
+// Every change carries the client on the person's screen; the API refuses it if the SOP is another
+// client's, so an answer can never land in the wrong client's SOP.
+
+export type SessionOutcome = { view: SopSessionView; layout: Layout | null; error?: undefined } | { error: string };
+
+async function withLayout(id: string, persona: string, client: string, first: SopSessionView): Promise<SessionOutcome> {
+  if (!layable(first)) return { view: first, layout: null };
+  const layout = await layoutProcedure(first.procedure);
+  const second = await postJson<SopSessionView>(`/sop/sessions/${encodeURIComponent(id)}/view`, { persona, client, layout });
+  if (!second.ok) return { error: message(second.detail, `The SOP could not be checked (${second.status}).`) };
+  return { view: second.data, layout };
+}
+
+export async function viewSopSession(id: string, client?: string): Promise<SessionOutcome> {
+  const { current } = await getCurrentPersona();
+  const first = await postJson<SopSessionView>(`/sop/sessions/${encodeURIComponent(id)}/view`, { persona: current.id, client: client ?? null });
+  if (!first.ok) return { error: message(first.detail, `The SOP could not be opened (${first.status}).`) };
+  return withLayout(id, current.id, first.data.session.client, first.data);
+}
+
+export async function saveSopAnswers(id: string, client: string, patch: SopAnswers | Record<string, null>): Promise<SessionOutcome> {
+  const { current } = await getCurrentPersona();
+  const saved = await postJson<SopSessionView>(`/sop/sessions/${encodeURIComponent(id)}/answers`, { persona: current.id, client, patch });
+  if (!saved.ok) return { error: message(saved.detail, `The answer was not saved (${saved.status}).`) };
+  return withLayout(id, current.id, client, saved.data);
+}
+
+export async function createSopClient(legalName: string, shortName: string): Promise<{ client: SopClient; error?: undefined } | { error: string }> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson<{ id: string; legal_name: string; short_name: string; status: "pending" }>("/sop/clients", {
+    persona: current.id, legal_name: legalName, short_name: shortName,
+  });
+  if (!res.ok) return { error: message(res.detail, `The client was not added (${res.status}).`) };
+  return { client: { id: res.data.id, name: res.data.legal_name, short_name: res.data.short_name, status: "pending", created_by_name: current.name, can_confirm: false } };
+}
+
+export async function startSopSession(type: string, client: string): Promise<{ id: string; error?: undefined } | { error: string }> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson<{ id: string }>("/sop/sessions", { persona: current.id, type, client });
+  if (!res.ok) return { error: message(res.detail, `The SOP could not be started (${res.status}).`) };
+  refresh();
+  return { id: res.data.id };
+}
+
+export async function inviteSopClient(id: string, client: string, questions: string[]): Promise<{ token: string; expires_at: string; error?: undefined } | { error: string }> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson<{ token: string; expires_at: string }>(`/sop/sessions/${encodeURIComponent(id)}/invitations`, { persona: current.id, client, questions });
+  if (!res.ok) return { error: message(res.detail, `The link was not created (${res.status}).`) };
+  return res.data;
+}
+
+export async function confirmSopClient(clientId: string, sessionId: string): Promise<{ ok: true; error?: undefined } | { error: string }> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson<{ status: string }>(`/sop/clients/${encodeURIComponent(clientId)}/confirm`, { persona: current.id, session: sessionId });
+  if (!res.ok) return { error: message(res.detail, `The profile was not confirmed (${res.status}).`) };
+  refresh();
+  return { ok: true };
+}
+
+export async function generateSopSession(id: string, client: string): Promise<CreateSopOutcome> {
+  const opened = await viewSopSession(id, client);
+  if (opened.error !== undefined) return { error: opened.error };
+  if (!opened.layout) return { error: "The procedure is incomplete, so the flowchart cannot be drawn yet." };
+  const { current } = await getCurrentPersona();
+  const res = await postJson<{ seq: number }>(`/sop/sessions/${encodeURIComponent(id)}/drafts`, { persona: current.id, client, layout: opened.layout });
   if (!res.ok) return { error: message(res.detail, `The draft was not generated (${res.status}).`) };
   refresh();
   return { seq: res.data.seq };
