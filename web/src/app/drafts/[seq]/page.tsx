@@ -3,11 +3,13 @@ import { Suspense } from "react";
 
 import { DisclosureSummary, LinkArrow } from "@/components/icons";
 import { DraftPreview } from "@/components/draft-preview";
+import { SopPreview } from "@/components/sop-preview";
 import { ReviewAuditDetails, ReviewBackLink, ReviewWorkspace } from "@/components/review-workspace";
 import { SignForm } from "@/components/sign-form";
 import { Card, citationHref, ErrorNote, formatTime, Mono, PageHeader, Pill, Skeleton } from "@/components/ui";
 import { getDraft, settle, type DraftDetail } from "@/lib/api";
 import { DRAFT_STATUS, SOURCE_LABEL } from "@/lib/drafts";
+import { SOURCE_TEXT, type SopBlock } from "@/lib/sop";
 import { getCurrentPersona } from "@/lib/persona";
 
 export default function DraftPage(props: PageProps<"/drafts/[seq]">) {
@@ -40,7 +42,8 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
   const stamp = d.status === "approved" ? "APPROVED" : d.status === "rejected" ? "DRAFT · REJECTED" : "DRAFT · PENDING REVIEW";
   const viewingAsReviewer = me.can_sign && d.author !== me.id;
 
-  const evidence = (
+  const sop = d.kind === "sop";
+  const evidence = sop ? <SopEvidence d={d} /> : (
     <>
       <Card title="Key values for review">
         <FieldEvidence fields={keyFields} />
@@ -69,7 +72,10 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
   const preview = (
     <section id="draft-preview" className="min-w-0 scroll-mt-6">
       <h2 className="mb-2 text-lg font-semibold text-strong">Document preview</h2>
-      {d.preview ? (
+      {d.preview && sop ? (
+        <SopPreview blocks={d.preview as unknown as SopBlock[]}
+          stamp={d.status === "approved" ? "APPROVED FOR ISSUE TO CLIENT · STILL A DRAFT SOP" : `${stamp} · NOT COMPLIANCE-READY`} />
+      ) : d.preview ? (
         <DraftPreview blocks={d.preview} stamp={stamp} />
       ) : (
         <ErrorNote>The original template version is unavailable for preview. Download the recorded Word file to see the exact draft.</ErrorNote>
@@ -89,7 +95,9 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
       <Card title={d.can_review ? "Why it needs review" : "Next step"} aside={<Pill tone={status.tone}>{status.label}</Pill>}>
         <div className="flex flex-col gap-3 text-sm">
           {d.status === "approved" ? (
-            <p className="text-body">The approved Word file is ready to issue for client signature.</p>
+            <p className="text-body">{sop
+              ? "Approved for issue to the client as a draft SOP. The client approves the SOP in its own document system."
+              : "The approved Word file is ready to issue for client signature."}</p>
           ) : d.status === "rejected" ? (
             <p className="text-body">Reviewer’s reason: {d.review?.reason ?? "No comment recorded."}</p>
           ) : d.can_review ? (
@@ -103,7 +111,7 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
           )}
           <div className="flex flex-wrap items-center gap-2">
             {d.can_revise && (
-              <Link href={`/drafts/new?revise=${d.seq}`} className="rounded-lg action-primary px-3 py-2 font-semibold motion-safe:active:scale-[0.98]">
+              <Link href={sop ? `/drafts/sop/new?revise=${d.seq}` : `/drafts/new?revise=${d.seq}`} className="rounded-lg action-primary px-3 py-2 font-semibold motion-safe:active:scale-[0.98]">
                 Revise draft
               </Link>
             )}
@@ -172,5 +180,63 @@ function FieldEvidence({ fields }: { fields: DraftDetail["fields"] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+// An SOP draft's evidence: the client's decisions and who gave them, what still needs confirming,
+// and which requirements the draft meets.
+function SopEvidence({ d }: { d: DraftDetail }) {
+  const decisions = d.fields.filter((f) => f.by === "consultant" || (f.source as string) === "answer");
+  const applying = (d.coverage ?? []).filter((c) => c.applies);
+  return (
+    <>
+      <Card title="Answers given for this draft">
+        <dl className="divide-y divide-line-soft text-sm">
+          {decisions.map((f) => (
+            <div key={f.name} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <dt className="text-muted">{f.label}</dt>
+              <dd className="min-w-0 break-words text-strong">
+                {f.display || <span className="text-faint">Left out</span>}
+                <span className="block text-xs text-muted">
+                  {f.source ? SOURCE_TEXT[f.source as keyof typeof SOURCE_TEXT] ?? f.source : ""}
+                  {f.by ? ` · given by ${f.by === "client" ? "the client" : "a PQP consultant"}` : ""}{f.note ? ` · ${f.note}` : ""}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      {(d.warnings ?? []).length > 0 && (
+        <Card title={`To confirm before issue (${d.warnings!.length})`}>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {d.warnings!.map((w, i) => <li key={i}><span className="font-medium text-strong">{w.label}</span>: {w.message}</li>)}
+          </ul>
+        </Card>
+      )}
+      <details className="rounded-card border border-line bg-white p-4">
+        <DisclosureSummary className="font-semibold text-strong">
+          Requirement coverage ({applying.filter((c) => c.met_by.length).length} of {applying.length} met)
+        </DisclosureSummary>
+        <ul className="mt-3 space-y-1.5 text-sm">
+          {applying.map((c) => (
+            <li key={c.id}>
+              <span className="font-semibold text-strong">{c.source_title.split(":")[0]} {c.locator}</span>
+              <span className="text-muted"> · met by {c.met_by.join(", ") || "nothing"}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details className="rounded-card border border-line bg-white p-4">
+        <DisclosureSummary className="font-semibold text-strong">All values and sources ({d.fields.length})</DisclosureSummary>
+        <dl className="mt-3 divide-y divide-line-soft text-sm">
+          {d.fields.map((f) => (
+            <div key={f.name} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <dt className="text-muted">{f.label}</dt>
+              <dd className="min-w-0 break-words text-strong">{f.display}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </>
   );
 }

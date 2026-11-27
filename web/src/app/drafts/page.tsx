@@ -5,7 +5,7 @@ import { DisclosureSummary } from "@/components/icons";
 import { DraftList } from "@/components/draft-list";
 import { LinkPending } from "@/components/pending";
 import { Card, EmptyState, ErrorNote, PageHeader, Pill, Skeleton } from "@/components/ui";
-import { getDrafts, getDraftTemplates, settle } from "@/lib/api";
+import { getDrafts, getDraftTemplates, getSopTypes, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
 // The two documents planned next, shown so the scope is visible; not yet available.
@@ -21,10 +21,55 @@ export default function DraftsPage() {
         Choose a template and client, check the prefilled fields, then generate a Word draft for QP review.
         The template keeps its standard wording.
       </PageHeader>
+      <Suspense fallback={<Skeleton lines={2} />}>
+        <SopTypesSection />
+      </Suspense>
       <Suspense fallback={<Skeleton lines={4} />}>
         <Drafts />
       </Suspense>
     </>
+  );
+}
+
+// SOPs are drafted from knowledge packs (procedure, flowchart and checks from the client's answers).
+async function SopTypesSection() {
+  const persona = await settle(getCurrentPersona());
+  if (!persona.data) return null;
+  const me = persona.data.current;
+  const sop = await settle(getSopTypes(me.id));
+  if (!sop.data) return <ErrorNote>SOP drafting is unavailable: {sop.error}</ErrorNote>;
+  return (
+    <section aria-labelledby="sop-heading" className="flex flex-col gap-3">
+      <h2 id="sop-heading" className="text-xl font-semibold text-strong">Standard operating procedures</h2>
+      <div className="grid gap-4 md:grid-cols-2">
+        {sop.data.types.map((t) => (
+          <Card key={t.id} className="flex flex-col gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-semibold">{t.title}</h3>
+                <Pill tone="neutral">{t.id} · v{t.version}</Pill>
+                <Pill tone="wait">{t.status === "approved" ? "SME-approved" : "Pending SME approval"}</Pill>
+              </div>
+              <p className="mt-1 text-sm text-muted">{t.summary}</p>
+              <p className="mt-1 text-xs text-fail-text">{t.notice}</p>
+            </div>
+            {sop.data.clients.length ? (
+              <div className="mt-auto flex flex-col gap-2">
+                {sop.data.clients.map((c) => (
+                  <Link key={c.id} href={`/drafts/sop/new?type=${t.id}&client=${c.id}`}
+                    className="relative rounded-lg action-primary px-3 py-2 text-center text-sm font-semibold motion-safe:active:scale-[0.98]">
+                    <LinkPending />
+                    Draft for {c.short_name}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-auto text-sm text-muted">{me.name} reads drafts but does not write them.</p>
+            )}
+          </Card>
+        ))}
+      </div>
+    </section>
   );
 }
 

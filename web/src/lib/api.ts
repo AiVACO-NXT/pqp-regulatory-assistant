@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { SopCoverage, SopIssue, SopTypes } from "@/lib/sop";
+
 // The Python API owns all data access; the web app only calls it server-side.
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 // Hosted demo: the API answers only callers holding this key.
@@ -561,8 +563,12 @@ export type DraftDetail = {
   author_name: string;
   filename: string;
   file_sha256: string;
-  fields: Pick<DraftField, "name" | "label" | "group" | "type" | "value" | "display" | "source" | "citation" | "register_value" | "calculated_value" | "dismissed" | "rule">[];
-  preview: PreviewBlock[] | null;
+  fields: (Pick<DraftField, "name" | "label" | "group" | "type" | "value" | "display" | "source" | "citation" | "register_value" | "calculated_value" | "dismissed" | "rule">
+    & { by?: "client" | "consultant" | null; note?: string | null })[];
+  preview: PreviewBlock[] | null;   // an SOP draft (kind "sop") carries SopBlock[] here
+  kind?: "sop";
+  warnings?: SopIssue[];
+  coverage?: SopCoverage[] | null;
   status: DraftStatus;
   can_review: boolean;
   can_revise: boolean;
@@ -588,3 +594,4 @@ export const getDraftTemplates = (persona: string) => getJson<DraftTemplates>(`/
 export const getDrafts = (persona: string) => getJson<DraftSummary[]>(`/drafts?persona=${q(persona)}`);
 export const getDraft = (persona: string, seq: number) => getJson<DraftDetail>(`/drafts/${seq}?persona=${q(persona)}`);
 export const getDraftCount = (persona: string) => getJson<{ waiting: number }>(`/drafts/count?persona=${q(persona)}`);
+export const getSopTypes = (persona: string) => getJson<SopTypes>(`/sop/types?persona=${q(persona)}`);
