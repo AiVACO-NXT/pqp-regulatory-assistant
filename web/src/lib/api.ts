@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { LibraryEntry, LibraryPack } from "@/lib/library";
 import type { SopCoverage, SopInvitationView, SopIssue, SopSessionSummary, SopTypes } from "@/lib/sop";
 
 // The Python API owns all data access; the web app only calls it server-side.
@@ -31,6 +32,10 @@ export async function postJson<T>(
 
 export function getRaw(path: string): Promise<Response> {
   return fetch(`${API_URL}${path}`, { headers: KEY });
+}
+
+export function postRaw(path: string, body: unknown): Promise<Response> {
+  return fetch(`${API_URL}${path}`, { method: "POST", headers: { "content-type": "application/json", ...KEY }, body: JSON.stringify(body) });
 }
 
 const q = encodeURIComponent;
@@ -605,3 +610,6 @@ export async function getInvitation(token: string): Promise<SopInvitationView | 
   if (!res.ok) throw new Error(`API invitation returned ${res.status}`);
   return res.json();
 }
+
+export const getLibrary = (persona: string) => getJson<LibraryEntry[]>(`/library?persona=${q(persona)}`);
+export const getLibraryPack = (persona: string, id: string) => getJson<LibraryPack>(`/library/packs/${q(id)}?persona=${q(persona)}`);

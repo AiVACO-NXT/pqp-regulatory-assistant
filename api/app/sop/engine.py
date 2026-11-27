@@ -50,6 +50,15 @@ def _refused(code: str, message: str, issues=None) -> drafting.DraftRefused:
     return drafting.DraftRefused(code, message, issues)
 
 
+def _approvals(conn: psycopg.Connection, type_id: str) -> dict:
+    """The regions the current version of this pack is SME-approved for (knowledge pack library)."""
+    from app import library
+    try:
+        return library.approvals(conn, f"sop.{type_id}", packs.load_pack(type_id)["sha256"])
+    except PackError:
+        return {}
+
+
 def _client(client_id: str) -> dict:
     client = drafting.load_register()["clients"].get(client_id)
     if client is None:
@@ -59,7 +68,7 @@ def _client(client_id: str) -> dict:
 
 def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = None, *,
              today: date | None = None, draft_ref: str | None = None, client: dict | None = None,
-             profile: dict | None = None) -> dict:
+             profile: dict | None = None, approvals: dict | None = None) -> dict:
     """`client` and `profile` are the client's library record and confirmed profile (the demo register's
     when not given). Only this client's profile ever prefills an answer."""
     try:
@@ -131,8 +140,14 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
                              "message": f"Flowchart labels print at {print_pt} pt on A4 landscape. "
                                         "Consider fewer lanes or shorter role titles."})
 
+    # APP-06: the notice goes only when this pack version is SME-approved for every region of the client
+    markets = set(values.get("markets") or [])
+    approved_for = set(approvals or {})
+    approved = bool(markets) and ("ALL" in approved_for or markets <= approved_for)
     blocks, coverage = doc.assemble(pack, scope, ctx, instance, included, rules=rules, today=today.isoformat(),
                                     draft_ref=draft_ref, diagram=diagram_block, client_name=client["legal_name"])
+    if approved:
+        blocks = [b for b in blocks if b["kind"] != "notice"]
     for c in coverage:
         if c["applies"] and not c["met_by"]:
             issues.append({"code": "Q-01", "where": c["id"], "label": f"Requirement {c['locator']}",
@@ -164,7 +179,10 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
 
     sop = pack["sop"]
     return {
-        "pack": packs.summary(pack) | {"files": pack["files"], "engine": pack["engine"]},
+        "pack": packs.summary(pack) | {"files": pack["files"], "engine": pack["engine"]}
+                | ({"status": "approved", "notice": ""} if approved else {}),
+        "approval": {"approved": approved, "regions": sorted(markets),
+                     "approvals": {r: (approvals or {})[r] for r in sorted(approved_for & (markets | {"ALL"}))}},
         "client": client_id, "client_name": client["short_name"],
         "questions": items, "rules": {"flags": rules["flags"], "cite": rules["cite"], "fired": rules["fired"]},
         "procedure": {"model_sha": model_sha, "title": sop["title"],
@@ -202,7 +220,8 @@ def evaluate_for(conn: psycopg.Connection, persona_id: str, type_id: str, client
     number = None
     if revises is not None:
         number = drafting.revision_parent(conn, p, type_id, client_id, revises)["number"]
-    return evaluate(type_id, client_id, answers, layout, draft_ref=number, client=record, profile=record["profile"])
+    return evaluate(type_id, client_id, answers, layout, draft_ref=number, client=record, profile=record["profile"],
+                    approvals=_approvals(conn, type_id))
 
 
 def _recorded_answers(result: dict) -> dict:
@@ -223,8 +242,9 @@ def _files(result: dict, layout: dict, *, stamp: str, approved: bool, footer: st
 
 def _footer(result: dict, number: str, version: int) -> str:
     pack = result["pack"]
+    end = " · Not a compliance-ready document" if pack["status"] != "approved" else " · SME-approved knowledge pack"
     return (f"{number} · Document version {version} · Knowledge pack {pack['id']} v{pack['version']} "
-            f"({pack['status'].replace('_', ' ')}) · Not a compliance-ready document")
+            f"({pack['status'].replace('_', ' ')}){end}")
 
 
 def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str, answers: dict,
@@ -250,7 +270,7 @@ def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id:
     number, version = (parent["number"], parent.get("version", 1) + 1) if parent else (
         drafting.next_number(conn, pack["sop"], today.year), 1)
     result = evaluate(type_id, client_id, answers, layout, today=today, draft_ref=number, client=record,
-                      profile=record["profile"])
+                      profile=record["profile"], approvals=_approvals(conn, type_id))
     if not result["ready"]:
         raise _refused("not_ready", "The draft is not ready.",
                        [{"label": i["label"], "issue": i["message"]} for i in result["issues"]])
@@ -272,6 +292,7 @@ def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id:
         "layout": layout,
         "diagram_png_sha256": hashlib.sha256(png).hexdigest(),
         "warnings": result["warnings"],
+        "approval": result["approval"],   # APP-07: the client's regions and the approvals the draft rests on
         "coverage": [{"id": c["id"], "applies": c["applies"], "met_by": c["met_by"]} for c in result["coverage"]],
     }
     if record["source"] == "library":   # a client added in the app: keep what the draft was built for
@@ -290,7 +311,8 @@ def _rebuild(payload: dict) -> dict | None:
     record = payload.get("client_record")
     return evaluate(payload["template"]["id"], payload["client"], answers, payload.get("layout"),
                     today=date.fromisoformat(payload["date"]), draft_ref=payload["number"],
-                    client=record, profile=record["profile"] if record else None)
+                    client=record, profile=record["profile"] if record else None,
+                    approvals=(payload.get("approval") or {}).get("approvals"))
 
 
 def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dict]:

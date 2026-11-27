@@ -33,7 +33,9 @@ def cmd_set_password(user: str) -> None:
     if getpass.getpass("Repeat it: ") != password:
         sys.exit("Refused: the two entries differ.")
     with connect() as conn:
-        updated = conn.execute("UPDATE users SET signing_password_hash = %s WHERE id = %s AND can_sign",
+        # signers, and any PQP staff member who signs knowledge pack decisions as an SME
+        updated = conn.execute("UPDATE users SET signing_password_hash = %s WHERE id = %s "
+                               "AND (can_sign OR (tenant_id = 'pqp' AND role <> 'auditor'))",
                                (hash_password(password), user)).rowcount
         if not updated:
             sys.exit(f"Refused: {user} does not exist or may not sign.")

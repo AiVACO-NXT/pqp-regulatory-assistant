@@ -87,9 +87,9 @@ def assemble(pack: dict, scope: dict, ctx: TextContext, instance: dict, included
             phases, opening, closing = step_items(instance)
             if s.get("diagram") == "start":   # the flowchart first, then the steps in a table per phase
                 blocks.append(diagram)
-                opening = " ".join(filter(None, [opening, f"{diagram['caption'].split(':')[0]} shows the whole procedure; "
-                                                          "the tables below give each step, the role responsible for it "
-                                                          "and where it leads."]))
+                guide = (f"{diagram['caption'].split(':')[0]} shows the whole procedure; the tables below give each "
+                         "step, the role responsible for it and where it leads.")
+                opening = " ".join(filter(None, [opening, guide]))
             if opening:
                 blocks.append({"kind": "p", "segments": [{"text": opening}]})
             for phase in phases:

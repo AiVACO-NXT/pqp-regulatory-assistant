@@ -1,3 +1,4 @@
+import base64
 import csv
 import hmac
 import io
@@ -14,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import drafting
+from app import drafting, library
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -690,6 +691,133 @@ def sop_invitation_answers(token: str, req: SopInvitationAnswers) -> dict:
 @app.post("/sop/invitations/{token}/submit")
 def sop_invitation_submit(token: str) -> dict:
     return _workspace(True, sop_workspace.submit_invitation, token)
+
+
+# --- the knowledge pack library: review, feedback, reference templates, SME decisions (app/library) ---
+
+class LibraryExample(BaseModel):
+    persona: str = Field(max_length=64)
+    region: str = Field(max_length=8)
+    layout: dict | None = None
+
+
+class LibraryFeedback(BaseModel):
+    persona: str = Field(max_length=64)
+    item_kind: str = Field(max_length=20)
+    item_id: str = Field(max_length=120)
+    body: str = Field(max_length=5000)
+    proposed_text: str | None = Field(default=None, max_length=5000)
+
+
+class LibraryFeedbackStatus(BaseModel):
+    persona: str = Field(max_length=64)
+    status: str = Field(max_length=20)
+    reason: str | None = Field(default=None, max_length=2000)
+    resolved_in: int | None = None
+
+
+class LibraryReference(BaseModel):
+    persona: str = Field(max_length=64)
+    filename: str = Field(max_length=255)
+    content_type: str = Field(max_length=120)
+    content_base64: str
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class LibraryDelete(BaseModel):
+    persona: str = Field(max_length=64)
+    reason: str = Field(max_length=2000)
+
+
+class LibraryDecision(BaseModel):
+    persona: str = Field(max_length=64)
+    version: int = Field(gt=0)
+    regions: list[str] = Field(max_length=10)
+    decision: str = Field(max_length=20)
+    password: str = Field(max_length=200)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+def _library(write: bool, fn, *args):
+    with (pool if write else read_pool).connection() as conn:
+        try:
+            out = fn(conn, *args)
+        except library.LibraryRefused as e:
+            raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from e
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+        except SignatureRefused as e:
+            conn.commit()   # every refused signature is recorded
+            raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from e
+        if write:
+            conn.commit()
+    return out
+
+
+@app.get("/library")
+def library_list(persona: str) -> list[dict]:
+    """Every knowledge pack, with its approval status per region (a new content state is registered here)."""
+    return _library(True, library.library, persona)
+
+
+@app.get("/library/packs/{pack_id}")
+def library_pack(pack_id: str, persona: str) -> dict:
+    return _library(True, library.pack_detail, persona, pack_id)
+
+
+@app.post("/library/packs/{pack_id}/example")
+def library_example(pack_id: str, req: LibraryExample) -> dict:
+    """The worked example for a fictional client in one region. Records nothing."""
+    out = _library(False, library.worked_example, req.persona, pack_id, req.region, req.layout)
+    return {k: v for k, v in out.items() if not k.startswith("_")}
+
+
+@app.post("/library/packs/{pack_id}/example.docx")
+def library_example_docx(pack_id: str, req: LibraryExample) -> Response:
+    name, content = _library(False, library.example_docx, req.persona, pack_id, req.region, req.layout)
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"content-disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/library/packs/{pack_id}/feedback")
+def library_feedback(pack_id: str, req: LibraryFeedback) -> dict:
+    return _library(True, library.add_feedback, req.persona, pack_id, req.item_kind, req.item_id, req.body,
+                    req.proposed_text)
+
+
+@app.post("/library/feedback/{feedback_id}/status")
+def library_feedback_status(feedback_id: int, req: LibraryFeedbackStatus) -> dict:
+    return _library(True, library.set_feedback_status, req.persona, feedback_id, req.status, req.reason, req.resolved_in)
+
+
+@app.post("/library/packs/{pack_id}/references")
+def library_reference_upload(pack_id: str, req: LibraryReference) -> dict:
+    try:
+        content = base64.b64decode(req.content_base64, validate=True)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail={"code": "invalid", "message": "The file could not be read."}) from e
+    return _library(True, library.upload_reference, req.persona, pack_id, req.filename, req.content_type, content,
+                    req.note)
+
+
+@app.get("/library/references/{reference_id}")
+def library_reference_open(reference_id: int, persona: str) -> Response:
+    """A reference template, for PQP staff only; every opening is recorded."""
+    name, content_type, content = _library(True, library.open_reference, persona, reference_id)
+    return Response(content, media_type=content_type,
+                    headers={"content-disposition": f'attachment; filename="{name}"', "cache-control": "no-store"})
+
+
+@app.post("/library/references/{reference_id}/delete")
+def library_reference_delete(reference_id: int, req: LibraryDelete) -> dict:
+    return _library(True, library.delete_reference, req.persona, reference_id, req.reason)
+
+
+@app.post("/library/packs/{pack_id}/decisions")
+def library_decision(pack_id: str, req: LibraryDecision) -> dict:
+    """An SME's signed decision on the current version, for the chosen regions."""
+    return _library(True, library.decide, req.persona, pack_id, req.version, req.regions, req.decision, req.password,
+                    req.reason)
 
 
 @app.get("/q9")

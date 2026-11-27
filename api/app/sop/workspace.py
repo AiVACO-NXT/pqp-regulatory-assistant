@@ -202,9 +202,11 @@ def _session(conn: psycopg.Connection, p: drafting.Persona, session_id: str, cli
     return s
 
 
-def _evaluate(s: dict, client: dict, layout: dict | None = None, draft_ref: str | None = None) -> dict:
+def _evaluate(s: dict, client: dict, layout: dict | None = None, draft_ref: str | None = None,
+              conn: psycopg.Connection | None = None) -> dict:
     return engine.evaluate(s["type_id"], s["client_id"], s["answers"], layout, client=client,
-                           profile=client["profile"], draft_ref=draft_ref)
+                           profile=client["profile"], draft_ref=draft_ref,
+                           approvals=engine._approvals(conn, s["type_id"]) if conn is not None else None)
 
 
 def start_session(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str) -> str:
@@ -258,7 +260,7 @@ def session_view(conn: psycopg.Connection, persona_id: str, session_id: str, lay
     client = client_record(conn, s["client_id"])
     if client is None:
         raise _refused("unknown", "This SOP's client is no longer in the client library.")
-    result = engine.public(_evaluate(s, client, layout))
+    result = engine.public(_evaluate(s, client, layout, conn=conn))
     if client["status"] != "confirmed":
         result["ready"] = False
         result["issues"] = [*result["issues"], {"code": "C-01", "where": None, "label": "Client profile",

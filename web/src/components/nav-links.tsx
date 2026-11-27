@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, BookOpen, ClipboardCheck, FilePlus, FileSearch, Inbox, LayoutDashboard,
+  Activity, BookOpen, ClipboardCheck, FilePlus, FileSearch, Inbox, Layers, LayoutDashboard,
   Link as Connection, ListChecks, MessageSquare, Route, ShieldCheck, TriangleAlert, Users, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,11 +18,12 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
   const drafts = { href: "/drafts", label: "Draft a document", icon: FilePlus };
   const howItWorks = { href: "/how-it-works", label: "How a question is handled", icon: Route };
   const library = { href: "/documents", label: "Document library", icon: BookOpen };
+  const packs = { href: "/library", label: "Knowledge packs", icon: Layers };
   const teamInput = { href: "/team-input", label: "Team input", icon: Users, badge: teamWaiting };
   if (role === "qa_analyst") {
     return [
       { heading: "Work", links: [{ href: "/", label: "Ask", icon: MessageSquare }, { href: "/runs", label: "Question records", icon: FileSearch }, drafts, teamInput] },
-      { heading: "Evidence", links: [howItWorks, library, { href: "/q9", label: "ICH Q9 alignment", icon: ShieldCheck }] },
+      { heading: "Evidence", links: [howItWorks, library, packs, { href: "/q9", label: "ICH Q9 alignment", icon: ShieldCheck }] },
     ];
   }
   if (role === "qa_manager") {
@@ -35,7 +36,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
         teamInput,
       ] },
       { heading: "Evidence", links: [
-        howItWorks, library,
+        howItWorks, library, packs,
         { href: "/controls", label: "Controls and validation", icon: ClipboardCheck },
         { href: "/q9", label: "ICH Q9 alignment", icon: ShieldCheck },
         { href: "/assurance", label: "Rules and checks", icon: ListChecks },
@@ -45,7 +46,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
   if (role === "team_member") {
     return [
       { heading: "Work", links: [teamInput, drafts] },
-      { heading: "Evidence", links: [howItWorks, library] },
+      { heading: "Evidence", links: [howItWorks, library, packs] },
     ];
   }
   return [
@@ -56,7 +57,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
       teamInput,
     ] },
     { heading: "Evidence", links: [
-      howItWorks, library,
+      howItWorks, library, packs,
       { href: "/controls", label: "Controls and validation", icon: ClipboardCheck },
       { href: "/proof", label: "Proof and value", icon: ClipboardCheck },
       { href: "/q9", label: "ICH Q9 alignment", icon: ShieldCheck },
