@@ -1,6 +1,6 @@
 # SOP drafting engine: findings, architecture and assumptions
 
-**Status:** phase 1 built (quality risk management, Appendix B); see "Implementation status" in §22. The rest is the agreed design.
+**Status:** phase 1 built (quality risk management, Appendix B), with the flowchart, document layout and conversational start revised on 27 November 2026; see "Implementation status" in §22. The rest is the agreed design.
 **Date:** 26 November 2026. Every regulatory citation was checked against its official text on this date (Appendix A says how).
 **Scope:** the Drafts section (`/drafts`, `api/app/drafting.py`, `drafting/`), extended from one contract template (the audit statement of work) to standard operating procedures (SOPs).
 
@@ -77,6 +77,10 @@ A template-and-rules engine that generalises the existing SOW drafting design (�
 ### Decisions taken (26 November 2026)
 
 First SOP: **quality risk management** (Appendix B). Jurisdictions: **GB, EU and US**. LLM: a **self-hosted open-weight model**. Diagrams: **swimlanes**. Questionnaire answers come from **the client and PQP consultants**, and each answer records who gave it. **No SME is available yet**, so packs stay pending SME approval and every draft is marked not compliance-ready. Boundary: **drafting only** (generate, review, export). §25 has the details and the working rules.
+
+### Decisions taken (27 November 2026)
+
+Flowcharts run **left to right, with the roles as rows**, on **one A4 landscape page** whenever the labels stay legible, with lightly coloured boxes. Drafting **starts as a conversation**: what the person is looking for, which document, which client, then that document's own questions; the full forms stay as an alternative. SOP documents gain a **document control table, a table of contents and tables** for definitions, responsibilities, records and references, in one type hierarchy. §25 has the details.
 
 ---
 
@@ -1330,8 +1334,8 @@ The diagram shows the same step numbers on its boxes, as the EMA SOPs do, so a r
   "schema": "gxp.diagram-view/v1",
   "procedure": "EV-01.deviation@0.1.0#<model_sha>",
   "style": "swimlane",                 // swimlane | numbered-flowchart | step-table
-  "orientation": "lanes-as-columns",   // flow top→bottom (A4 portrait) | lanes-as-rows (landscape)
-  "page": {"size": "A4", "orientation": "portrait"},
+  "orientation": "lanes-as-rows",      // flow left→right (A4 landscape) | lanes-as-columns (portrait)
+  "page": {"size": "A4", "orientation": "landscape"},
   "lane_order": ["init", "area", "qa", "inv", "qah", "qp"],
   "phase_bands": true,
   "records": "icon",                   // icon | hidden
@@ -1388,7 +1392,7 @@ The layout output (`gxp.layout/v1`) contains, for each node, a box (x, y, width,
 **Proposed layout, in three stages:**
 
 - **Stage A, order (ELK).** Run ELK Layered on the *flat* graph, with no lane containers.
-  - `elk.direction` follows the flow, which is down for lanes as columns.
+  - `elk.direction` follows the flow, which is right for lanes as rows (down for lanes as columns).
   - `considerModelOrder` keeps the step order stable across runs.
   - Partitions are phases, when phase bands are shown.
   - `rework` edges are marked so that cycle breaking reverses them, and loops point backwards.
@@ -1398,6 +1402,8 @@ The layout output (`gxp.layout/v1`) contains, for each node, a box (x, y, width,
   2. Place each node inside its lane band at its ELK layer.
   3. Where several nodes of one lane share a layer, keep ELK's order.
   4. Compact the empty space.
+
+  *As built for lanes as rows (27 November 2026):* each step takes the leftmost free column of its lane that the flow allows, in ELK's order, and phases are bands of whole columns. Two kinds of sharing keep the chart narrow: a hand-over to another role drops straight down or up within one column when the lanes in between are free, and a short run of one role's steps may stack in one column (a decision only ends a stack, with its end point). Several variants (no stacking, stacks of two or three, with and without drops) are laid out, and the one that prints largest on the page is kept, preferring fewer crossings within 3%.
 - **Stage C, routing.** Two candidates go into the spike:
   - **C1:** a second ELK pass with interactive layering, crossing minimisation and node placement, seeded with the stage B coordinates, using ELK's orthogonal routing. Accepted only if ELK keeps every node inside its lane, which we check.
   - **C2:** our own orthogonal router. Nodes sit on a lane-by-layer grid, so edges can be routed through the channels between layers and lanes, with rework loops on the outer edge and escalations on a dedicated channel.
@@ -1405,6 +1411,8 @@ The layout output (`gxp.layout/v1`) contains, for each node, a box (x, y, width,
   Whichever wins, the layout is stored, and nudges from the view model are applied after it.
 
   *Phase 1 build:* C2 is implemented and passes the S1 criteria on the quality risk management procedure. Every box is in its lane, no connector crosses a box, and the result is identical across runs. That gives 10 crossings and 40 bends for 21 steps in 5 lanes. ELK therefore orders the steps (stage A) and our router draws the connectors. C1 (ELK's own routing on the lane positions) is still to be tried.
+
+  *Lanes as rows (27 November 2026):* the router puts vertical runs in the gaps between columns and long horizontal runs in channels above and below each lane's boxes, each on its own track. A decision gives each outcome its own corner, and an outcome label that has no room beside a corner moves the loop to another corner rather than widen the chart. Connector labels are placed by the layout, so the screen and the Word file put them in the same place. On QS-03 the chart needs 10 columns, with 9 crossings and 25 bends.
 
 **Spike S1 (before any build), with exit criteria.** Lay out three real procedures: deviation (§17.3), change control and complaints. Each lane style is tried in both orientations. A routing option passes if:
 
@@ -1450,13 +1458,15 @@ Dragging a box into another lane asks "Make QA responsible for step 5.3.1?" befo
 ### 18.6 Print output and page rules
 
 - **One renderer.** The SVG renderer in the API draws both the preview image and the Word image from the stored layout, which extends the existing "one renderer" rule. React Flow is the interactive view, not the signed artefact.
-- **Word.** A PNG at print resolution goes in the Flowchart appendix, and in a landscape section when the view is landscape. The SVG and the model JSON are kept with the draft's audit record. Word's own SVG embedding (`svgBlip` with a PNG fallback) can be added later; python-docx 1.2 cannot do it natively.
+- **Word.** A PNG at print resolution opens the Procedure section, on a landscape page of its own (273 × 155 mm for the chart, with its caption and key); the numbered steps follow on portrait pages, one table per phase (responsible role, step, action, and where the step leads). The SVG and the model JSON are kept with the draft's audit record. Word's own SVG embedding (`svgBlip` with a PNG fallback) can be added later; python-docx 1.2 cannot do it natively.
 - **Page fit.**
 
   | Page | Lanes | Steps per page |
   |---|---|---|
+  | A4 landscape (default) | Up to 5 (lanes as rows) | About 20 to 25 on one page |
   | A4 portrait | Up to 5 (lanes as columns) | Up to about 25 |
-  | Landscape | Up to 7 | — |
+
+  A chart too wide for one landscape page at the legibility floor is cut between columns, at a phase boundary where one is close, and every page repeats the lane titles.
 
   Beyond these limits, the engine offers, in order:
   1. collapse sub-processes;
@@ -1464,7 +1474,7 @@ Dragging a box into another lane asks "Make QA responsible for step 5.3.1?" befo
   3. split into an overview diagram plus one diagram per phase;
   4. switch to the numbered-flowchart style, with the role printed in each box, which is EMA-like and has no lanes;
   5. the step table.
-- **Legibility.** Boxes carry short labels keyed to the step numbers, as public SOP flowcharts do, and the full instruction stays in the text. Labels print at no less than 7 pt (check D-04; the phase 1 procedure prints at 7.4 pt). The output is black-and-white safe: meaning is never carried by colour alone. Shape and line style carry it, and colour only reinforces it.
+- **Legibility.** Boxes carry short labels keyed to the step numbers, as public SOP flowcharts do, and the full instruction stays in the text. Labels print at no less than 6 pt (check D-04). QS-03 prints on one landscape page at 6.4 pt; the earlier portrait layout printed at 7.4 pt but needed two pages. Text in boxes is wider than it is tall, so a left-to-right flow costs more page width per step than a top-to-bottom one costs height; one page is reached by sharing columns, not by the orientation itself. The output is black-and-white safe: meaning is never carried by colour alone. Shape and line style carry it, and colour only reinforces it.
 - **Quality metrics** are recorded with each layout and shown to the author: edge crossings, bends per edge, label overflow, steps per page, lanes per page. Thresholds trigger the offers above.
 
 ### 18.7 Visual language
@@ -1472,9 +1482,9 @@ Dragging a box into another lane asks "Make QA responsible for step 5.3.1?" befo
 | Element | Shape | Line or fill | Note |
 |---|---|---|---|
 | Start, end | Rounded pill | Solid border; end has a heavier border | |
-| Task | Rectangle, small radius | White fill; step number in a corner badge | Role implied by the lane, or printed in numbered-flowchart style |
-| Decision | Diamond (or hexagon if the label is long) | White | Outcome labels on the edges |
-| Sub-process | Rectangle with double side bars | Shows the client's SOP code | |
+| Task | Rectangle, small radius | Light blue fill; step number above the label | Role implied by the lane, or printed in numbered-flowchart style |
+| Decision | Diamond (or hexagon if the label is long) | Light amber fill | Outcome labels beside the corner they leave from |
+| Sub-process | Rectangle with double side bars | Light lavender fill; shows the client's SOP code | |
 | Timer and deadline | Clock badge on the guarded box or phase | — | Escalation edges start from it |
 | Record | Small document icon on the task | — | The form ID is shown on hover and in the table |
 | External lane | Lane with a dashed border | Light hatch | |
@@ -1614,7 +1624,7 @@ Decision 3: self-host an open-weight model.
 | D-01 | Layout valid: nodes inside lanes, no overlaps, edges attached correctly | Yes |
 | D-02 | Quality metrics within thresholds, or an override is recorded | Warning |
 | D-03 | Diagram and text match: same nodes, step numbers and roles (true by construction; checked anyway) | Yes |
-| D-04 | Flowchart labels print at 7 pt or more on A4 | Warning |
+| D-04 | Flowchart labels print at 6 pt or more on A4 landscape (one page when possible, otherwise cut between columns) | Warning |
 
 ### 20.2 Human review gates
 
@@ -1726,6 +1736,13 @@ SME approval of the pack (gate H0) waits until an SME is available.
 - **Engine** in `api/app/sop/`: no LLM calls.
 - **Layout and views:** ELK layout in `web/src/lib/sop-layout.ts`; the editor at `/drafts/sop/new`, with a live preview, a React Flow swimlane view and the checks.
 - **Outputs:** Word export with the flowchart split over A4 pages; the existing draft list, detail page and e-signature review.
+
+Revised on 27 November 2026:
+
+- **Flowchart:** lanes as rows, read left to right, on one A4 landscape page (QS-03 at 6.4 pt), lightly coloured boxes; layouts carry schema `gxp.layout/v2` and engine `sop-engine/0.2`. Drafts made with the earlier engine show as made from a changed template: they can be read and downloaded, and a new version is generated to approve one.
+- **Word document:** page header with the client, title, number, stamp and notice; footer with page X of Y; document control table; a table of contents that Word fills with page numbers when the file is opened; tables for definitions, responsibilities, records, references and related procedures; Arial throughout (title 20 pt, sections 13 pt, phases 11 pt, body 10 pt, tables 9 pt).
+- **Any client:** PQP's client library (`sop_clients`, migration 012), SOPs in progress saved per client (`/drafts/sop/s/<id>`), and 24-hour client invitations (`/respond/<token>`, outside the workspace); see decisions 11 and 12.
+- **Conversational start** at `/drafts`: what the person is looking for (SOW, SOP or everything), which document, which client, then the document's own questions one at a time, with the preview beside them. Typed requests are matched by keywords, without AI. The full forms remain.
 - **Tests:** `tests/test_sop.py` and `tests/test_sop_db.py`, with database tests rolled back.
 
 Not built yet:
@@ -1758,7 +1775,7 @@ The decisions of 26 November 2026 (§25) settle A3 (drafting only), A4 (GB, EU a
 | A5 | Consultants operate the questionnaire in wave 1 | Today's drafting roles | You (decision 5) | Client-facing screens, plus a review of the client's answers |
 | A6 | Most clients impose their own SOP template | Public survey: a client's SOP-on-SOPs can prescribe headings | SME B1 | Presentation profiles move earlier (into phase 2) |
 | A7 | 15 public SOPs reflect industry structure well enough for the universal sections | Consistent core across very different organisations | SME B2, with example client SOPs | Adjust the universal sections; the schema already allows this |
-| A8 | Default print format: A4 portrait, at most 5 lanes and about 25 steps per page | Typical SOP page; legibility at 9 pt | SME F2–F3; you (decision 4) | Different page rules; the engine already supports both orientations |
+| A8 | Default print format: A4 landscape, lanes as rows, one page for up to 5 lanes and about 20 to 25 steps, labels at 6 pt or more | One page asked for (decision 8); 6 pt is small but legible in print | SME F2–F3; you (decisions 4 and 8) | Different page rules or a larger floor: the chart is then cut across pages |
 | A9 | The private model will be smaller or slower than hosted frontier models | Typical private hosting | You (decision 3); `drafting_eval` | If it is stronger, more slots become possible, still checked |
 | A10 | Packs cite in-force texts only; the EU drafts are shown as "upcoming" | They are drafts (§11.3) | SME E5 | Earlier pack revisions |
 | A11 | SOP drafting with human acceptance is a non-critical GMP use in draft Annex 22's terms | Outputs have no effect until a person approves them | SME G3; clients' QA | Validation evidence for the platform grows |
@@ -1854,6 +1871,11 @@ Recorded on 26 November 2026.
 | 5 | Who answers the questionnaire | **The client and PQP consultants** | Every answer records who gave it: client or consultant, with an optional note. A policy decision given by a consultant shows as "proposed by consultant, client to confirm" and is listed for the reviewer (§7.3) |
 | 6 | SME access | **None yet** | The working rules below apply until an SME is available |
 | 7 | Platform boundary | **Drafting only:** generate, review and export SOPs. Clients approve them in their own systems | Assumption A3 is settled |
+| 8 | Flowchart orientation and page (27 November 2026) | **Left to right, lanes as rows, one A4 landscape page, lightly coloured boxes** | Layout stage B shares columns to fit one page (§18.3); the legibility floor is 6 pt (D-04); the chart is cut between columns only when one page cannot hold it |
+| 9 | How drafting starts (27 November 2026) | **A conversation:** what are you looking for (SOW, SOP, all), then the document's own questions | The questions come from the templates and packs; no LLM call drives the conversation. Reading a pasted client request for an SOW stays an optional AI step whose values are shown for checking |
+| 11 | Who may prepare SOPs, and for whom (27 November 2026) | **Anyone at PQP who drafts, for any client in the library or a new one.** SOPs only; statements of work keep the engagement rule | The consultant first names the client: from the library, or new. A new client is pending until a PQP person other than its creator confirms its profile; no SOP is generated before that, and only a confirmed profile is reused. Every SOP in progress is saved and tied to its client for good (`sop_sessions`), every change names the client on screen and is refused for any other, and prefilled values come only from the same client's profile or the pack's public suggestions |
+| 12 | The client's part (27 November 2026) | **The consultant sends chosen questions with a 24-hour link** (copied into their own email) | The client sees only those questions, saves as it goes, and sends them; it then sees only "Your SOP is being prepared. PQP will present the final SOP." Its answers return to the consultant marked as given by the client. Only the link's hash is stored; creating clients, confirming them, sending links and the client's answers are in the audit log |
+| 10 | SOP document layout (27 November 2026) | **Document control table, table of contents, tabular definitions and lists, one type hierarchy; the procedure section opens with the flowchart and gives the steps as a table per phase** | The same blocks drive the preview and the Word file. The client's own Word template (presentation profiles) stays in phase 3 |
 
 **Working rules until an SME is available:**
 
