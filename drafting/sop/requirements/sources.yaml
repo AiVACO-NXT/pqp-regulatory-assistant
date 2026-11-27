@@ -1,0 +1,59 @@
+# Documents the packs cite. `corpus` is the local copy that pack_check reads to verify quotes; a
+# source without one was checked against the official text on the date in `verified` and is shown
+# as such. `jurisdictions: [international]` applies everywhere. `absent` lists words that must NOT
+# occur in the corpus copy (a checked negative claim, e.g. "Part 211 says nothing about risk").
+
+sources:
+  ICH-Q9R1:
+    title: "ICH Q9(R1): Quality Risk Management"
+    version: "Step 4, 18 January 2023"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-q9r1.pdf
+  ICH-Q10:
+    title: "ICH Q10: Pharmaceutical Quality System"
+    version: "Step 4, 4 June 2008"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-q10.pdf
+  EU-GMP-CH1:
+    title: "EudraLex Volume 4, Part I, Chapter 1: Pharmaceutical Quality System"
+    version: "in operation since 31 January 2013"
+    jurisdictions: [EU, GB]
+    strength: gmp_guideline
+    corpus: null
+    url: https://health.ec.europa.eu/system/files/2016-11/vol4-chap1_2013-01_en_0.pdf
+    verified: "Quotes checked against the official text on 26 November 2026 (not yet in the corpus)."
+  EU-GMP-ANX1:
+    title: "EudraLex Volume 4, Annex 1: Manufacture of Sterile Medicinal Products"
+    version: "2022, in force since 25 August 2023"
+    jurisdictions: [EU, GB]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-annex-1.pdf
+  EU-GMP-ANX11:
+    title: "EudraLex Volume 4, Annex 11: Computerised Systems"
+    version: "2011, in force since 30 June 2011"
+    jurisdictions: [EU, GB]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-annex-11.pdf
+  EU-GMP-ANX16:
+    title: "EudraLex Volume 4, Annex 16: Certification by a Qualified Person and Batch Release"
+    version: "2015, in force since 15 April 2016"
+    jurisdictions: [EU, GB]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-annex-16.pdf
+  US-CFR-211:
+    title: "21 CFR Part 211: Current Good Manufacturing Practice for Finished Pharmaceuticals"
+    version: "eCFR, 18 November 2026"
+    jurisdictions: [US]
+    strength: law
+    corpus: corpus/public/US-CFR-211_v2026-11-18.md
+    absent: [risk]
+  FDA-Q9R1:
+    title: "FDA guidance for industry: Q9(R1) Quality Risk Management"
+    version: "May 2023, docket FDA-2022-D-0705"
+    jurisdictions: [US]
+    strength: guidance
+    corpus: null
+    url: https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q9r1-quality-risk-management
+    verified: "Issue as final FDA guidance (May 2023) confirmed on fda.gov on 26 November 2026."

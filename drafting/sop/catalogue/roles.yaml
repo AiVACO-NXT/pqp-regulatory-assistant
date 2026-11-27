@@ -1,0 +1,27 @@
+# Canonical roles. Packs refer only to these; each client maps them to its own titles (question
+# `roles`). One client title may hold several roles. `basis` names the requirement that defines the
+# role where one exists; the rest are industry practice (P).
+
+roles:
+  R-INIT:
+    name: Initiator
+    description: Any trained person who identifies a need for quality risk management.
+    basis: [P]
+  R-DM:
+    name: Decision maker
+    description: >-
+      Person(s) with the competence and authority to make appropriate and timely quality risk
+      management decisions.
+    basis: [Q9R1-7-decision-maker, Q9R1-4.1-decision-makers]
+  R-QRMLEAD:
+    name: QRM lead
+    description: Leads a quality risk management activity and, for higher formality, facilitates it.
+    basis: [Q9R1-4.2-leader]
+  R-QRMTEAM:
+    name: Risk assessment team
+    description: Experts from the areas concerned, with people who know the risk management process.
+    basis: [Q9R1-4.1-team]
+  R-QA:
+    name: Quality assurance
+    description: Staff of the quality unit.
+    basis: [P]

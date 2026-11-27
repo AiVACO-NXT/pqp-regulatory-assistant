@@ -1,0 +1,309 @@
+"""Evaluate, generate and record SOP drafts.
+
+evaluate()   pure and repeatable: answers (+ a stored layout) -> questionnaire state, procedure model,
+             document blocks with the diagram, coverage, and the issues that block generation.
+             Records nothing; the editor calls it as the person answers.
+generate()   evaluates again, refuses unless everything is ready, assigns the draft number, writes the
+             Word file and records a `draft` audit entry (kind "sop") holding every value used, who
+             gave it, the pack fingerprint, the layout and the file hashes. The existing draft list,
+             detail page and e-signature review read that entry through detail_view() and
+             approved_file().
+
+The pack's status is recorded with every draft; until an SME approves a pack, every draft carries its
+notice that it is not a compliance-ready document.
+"""
+
+import hashlib
+import re
+from datetime import date
+
+import psycopg
+
+from app import drafting
+from app.audit import append_event
+from app.review import SignatureRefused
+from app.sop import diagram as dg
+from app.sop import document as doc
+from app.sop import pack as packs
+from app.sop import procedure as pr
+from app.sop import questions as qs
+from app.sop import rules as rl
+from app.sop import word
+from app.sop.pack import PackError
+from app.sop.text import TextContext, display, plain
+
+# The consultancy's approval releases a draft to the client; it never makes the SOP approved.
+DRAFT_STAMP = "DRAFT SOP · PENDING INTERNAL REVIEW"
+ISSUE_STAMP = "APPROVED FOR ISSUE TO CLIENT · STILL A DRAFT SOP"
+MEANINGS = {
+    "approve": "Approved internally for issue to the client as a draft SOP: checked against the knowledge pack and "
+               "the client's answers. Not a compliance-ready document; the client approves the SOP in its own system",
+    "reject": "Rejected: not released, returned to its author",
+}
+
+NOT_IMPERATIVE = re.compile(r"\b(should|may|might|could)\b", re.I)
+CLAIMS = re.compile(r"\b(required by (?:law|regulation|21 CFR|the FDA|EU GMP)|in compliance with|is compliant|"
+                    r"ensures? compliance|fully compliant)\b", re.I)
+
+
+def _refused(code: str, message: str, issues=None) -> drafting.DraftRefused:
+    return drafting.DraftRefused(code, message, issues)
+
+
+def _client(client_id: str) -> dict:
+    client = drafting.load_register()["clients"].get(client_id)
+    if client is None:
+        raise _refused("unknown", f"No client called {client_id!r} in the register.")
+    return client
+
+
+def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = None, *,
+             today: date | None = None, draft_ref: str | None = None) -> dict:
+    try:
+        pack = packs.load_pack(type_id)
+    except PackError as e:
+        raise _refused("unknown", str(e)) from e
+    client = _client(client_id)
+    profile = packs.client_profile(client_id)
+    today = today or date.today()
+
+    # answers first, then the rules they trigger, then answers again (defaults may come from rules)
+    values, _ = qs.resolve(pack["questions"], answers, profile, {})
+    first = rl.run(pack["tables"], values, profile)
+    values, items = qs.resolve(pack["questions"], answers, profile, first["flags"])
+    rules = rl.run(pack["tables"], values, profile)
+    scope = {"answers": values, "rules": rules["flags"], "profile": profile}
+
+    sections, tables, included = doc.numbering(pack["sop"], scope)
+    sop_question = next((q for q in pack["questions"] if q["type"] == "sop_refs"), {})
+    ctx = TextContext(questions={q["id"]: q for q in pack["questions"]}, values=values,
+                      client=client["short_name"], roles=values.get("roles") or {},
+                      role_names={k: v["name"] for k, v in pack["roles"].items()},
+                      sections=sections, tables=tables, sop_index=values.get("sop_refs") or {},
+                      sop_titles=sop_question.get("sop_types", {}))
+    instance = pr.instantiate(pack["procedure"], scope, ctx, sections.get("procedure", "?"))
+    dg.measure(instance)
+    model_sha = pr.model_sha(instance)
+
+    issues: list[dict] = []
+    warnings: list[dict] = []
+    for item in items:
+        if item.get("issue"):
+            issues.append({"code": "Q", "where": item["id"], "label": item["text"], "message": item["issue"]})
+        if item.get("warning"):
+            warnings.append({"code": "Q-policy", "where": item["id"], "label": item["text"], "message": item["warning"]})
+    roles_item = next((i for i in items if i["type"] == "roles"), None)
+    if roles_item is not None:   # R-01: the roles this client's procedure actually uses
+        roles_item["roles"] = [{"role": l["role"], "name": l["role_name"], "title": (values.get("roles") or {}).get(l["role"])}
+                               for l in instance["lanes"]]
+        missing = [r["name"] for r in roles_item["roles"] if not r["title"]]
+        if missing and not roles_item.get("issue"):
+            roles_item["issue"] = "Give the client's title for: " + ", ".join(missing) + "."
+            issues.append({"code": "R-01", "where": "roles", "label": roles_item["text"], "message": roles_item["issue"]})
+    waiting = [q["text"] for q in items for r in pack["procedure"].get("routes", [])
+               if q["id"] == r["source"] and q["visible"] and q["value"] is None]
+    if waiting:  # the procedure's branches come from these answers: check the model once they exist
+        issues.append({"code": "M-00", "where": None, "label": "Procedure",
+                       "message": "The procedure is incomplete until this is answered: " + "; ".join(waiting)})
+    else:
+        issues += [i | {"label": f"Procedure step {i['where']}" if i.get("where") else "Procedure"}
+                   for i in pr.checks(instance)]
+
+    layout_issues = dg.check_layout(instance, layout, model_sha)
+    caption = f"Figure 1: {pack['sop']['title']}, swimlane flowchart. Step numbers match section {sections.get('procedure', '?')}."
+    if layout_issues:
+        diagram_block = {"kind": "diagram", "status": "pending" if not layout else "invalid", "caption": caption,
+                         "issues": [i["message"] for i in layout_issues]}
+    else:
+        drawing = dg.draw(instance, layout, caption)
+        diagram_block = {"kind": "diagram", "status": "ready", "caption": caption, "svg": dg.to_svg(drawing),
+                         "width": drawing["width"], "height": drawing["height"],
+                         "print_pt": dg.label_pt(drawing, word.TEXT_W_MM)}
+        if diagram_block["print_pt"] < dg.MIN_LABEL_PT:
+            warnings.append({"code": "D-04", "where": None, "label": "Flowchart",
+                             "message": f"Flowchart labels print at {diagram_block['print_pt']} pt on A4. "
+                                        "Consider fewer lanes or shorter role titles."})
+
+    blocks, coverage = doc.assemble(pack, scope, ctx, instance, included, rules=rules, today=today.isoformat(),
+                                    draft_ref=draft_ref, diagram=diagram_block, client_name=client["legal_name"])
+    for c in coverage:
+        if c["applies"] and not c["met_by"]:
+            issues.append({"code": "Q-01", "where": c["id"], "label": f"Requirement {c['locator']}",
+                           "message": f"No part of the draft meets {c['source_title'].split(':')[0]} {c['locator']}."})
+    markets = set(values.get("markets") or [])
+    for sid in rules["cite"]:
+        juris = set(pack["sources"][sid]["jurisdictions"])
+        if "international" not in juris and not juris & markets:
+            issues.append({"code": "Q-04", "where": sid, "label": "References",
+                           "message": f"{pack['sources'][sid]['title']} is cited outside its jurisdiction."})
+    for b in blocks:
+        texts = [plain(b["segments"])] if b["kind"] == "p" else (
+            [plain(i["segments"]) for i in b["items"]] if b["kind"] == "steps" else [])
+        for t in texts:
+            if CLAIMS.search(t):
+                issues.append({"code": "T-05", "where": None, "label": "Wording",
+                               "message": f"Wording claims compliance: \"{CLAIMS.search(t).group(0)}\"."})
+        if b["kind"] == "steps":
+            for i in b["items"]:
+                m = NOT_IMPERATIVE.search(plain(i["segments"]))
+                if m:
+                    warnings.append({"code": "T-03", "where": i["step"], "label": f"Step {i['step']}",
+                                     "message": f"Write steps as instructions: \"{m.group(0)}\" is not imperative (EU GMP 4.4)."})
+    for sop_type, title in ctx.gaps.items():
+        warnings.append({"code": "X-01", "where": sop_type, "label": "Related procedures",
+                         "message": f"{title}: the client has no procedure for this yet. The draft names it as a gap."})
+    issues += [{"code": "D-01", "where": i.get("where"), "label": "Flowchart", "message": i["message"]}
+               for i in layout_issues]
+
+    sop = pack["sop"]
+    return {
+        "pack": packs.summary(pack) | {"files": pack["files"], "engine": pack["engine"]},
+        "client": client_id, "client_name": client["short_name"],
+        "questions": items, "rules": {"flags": rules["flags"], "cite": rules["cite"], "fired": rules["fired"]},
+        "procedure": {"model_sha": model_sha, "title": sop["title"],
+                      "lanes": [{"id": l["id"], "role": l["role"], "label": l["label"], "lines": l["lines"]}
+                                for l in instance["lanes"]],
+                      "header": instance["header"],
+                      "phases": instance["phases"],
+                      "nodes": [{k: n[k] for k in ("id", "kind", "lane", "phase", "step", "text", "label", "lines", "w", "h")}
+                                for n in instance["nodes"]],
+                      "edges": [{k: e.get(k) for k in ("id", "from", "to", "kind", "label")} for e in instance["edges"]]},
+        "preview": blocks, "coverage": coverage, "issues": issues, "warnings": warnings,
+        "layout_ok": not layout_issues, "ready": not issues,
+        "_instance": instance,
+    }
+
+
+def public(result: dict) -> dict:
+    """What the API returns (the instance is internal)."""
+    return {k: v for k, v in result.items() if not k.startswith("_")}
+
+
+# --- recording a draft -------------------------------------------------------------------------
+
+def evaluate_for(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str, answers: dict,
+                 layout: dict | None, revises: int | None = None) -> dict:
+    p = drafting.persona(conn, persona_id)
+    if not drafting.may_draft(p, client_id):
+        raise _refused("not_allowed", "You cannot draft documents for this client.")
+    number = None
+    if revises is not None:
+        number = drafting.revision_parent(conn, p, type_id, client_id, revises)["number"]
+    return evaluate(type_id, client_id, answers, layout, draft_ref=number)
+
+
+def _recorded_answers(result: dict) -> dict:
+    """Every value used, with where it came from and who gave it: enough to rebuild the draft exactly."""
+    return {q["id"]: {"value": q["value"], "source": q["source"], "by": q["by"], "note": q.get("note")}
+            for q in result["questions"] if q["visible"] and q["value"] is not None}
+
+
+def _files(result: dict, layout: dict, *, stamp: str, approved: bool, footer: str, author: str,
+           signature: str | None = None) -> tuple[bytes, bytes]:
+    drawing = dg.draw(result["_instance"], layout, next(b for b in result["preview"] if b["kind"] == "diagram")["caption"])
+    pages = dg.print_pages(drawing, layout, result["_instance"], page_w_mm=word.TEXT_W_MM,
+                           page_h_mm=word.FIGURE_H_MM, next_page_h_mm=word.NEXT_FIGURE_H_MM)
+    content = word.build_docx(
+        result["preview"], stamp=stamp, approved=approved, footer=footer,
+        title=f"{result['procedure']['title']} (draft)", author=author, pages=pages, signature=signature)
+    return content, b"".join(p[0] for p in pages)
+
+
+def _footer(result: dict, number: str, version: int) -> str:
+    pack = result["pack"]
+    return (f"{number} · Document version {version} · Knowledge pack {pack['id']} v{pack['version']} "
+            f"({pack['status'].replace('_', ' ')}) · Not a compliance-ready document")
+
+
+def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str, answers: dict,
+             layout: dict | None, *, revises: int | None = None, today: date | None = None) -> dict:
+    """Check everything again, assign the number, write the Word draft and record it. Caller commits."""
+    p = drafting.persona(conn, persona_id)
+    if not drafting.may_draft(p, client_id):
+        raise _refused("not_allowed", "You cannot draft documents for this client.")
+    try:
+        pack = packs.load_pack(type_id)
+    except PackError as e:
+        raise _refused("unknown", str(e)) from e
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('audit_log'))")  # number and entry in one step
+    today = today or date.today()
+    parent = drafting.revision_parent(conn, p, type_id, client_id, revises) if revises is not None else None
+    number, version = (parent["number"], parent.get("version", 1) + 1) if parent else (
+        drafting.next_number(conn, pack["sop"], today.year), 1)
+    result = evaluate(type_id, client_id, answers, layout, today=today, draft_ref=number)
+    if not result["ready"]:
+        raise _refused("not_ready", "The draft is not ready.",
+                       [{"label": i["label"], "issue": i["message"]} for i in result["issues"]])
+    client = _client(client_id)
+    content, png = _files(result, layout, stamp=DRAFT_STAMP, approved=False,
+                          footer=_footer(result, number, version), author=p.name)
+    filename = drafting._filename(number, client, "DRAFT", version)
+    sha = drafting._store_file(conn, filename, content)
+    payload = {
+        "kind": "sop",
+        "template": {"id": type_id, "version": pack["sop"]["version"], "sha256": pack["sha256"],
+                     "status": pack["sop"]["status"], "engine": pack["engine"]},
+        "number": number, "client": client_id, "tenant": p.tenant_id, "persona": p.id, "filename": filename,
+        "file_sha256": sha, "version": version, "revises": revises, "date": today.isoformat(),
+        "notice": result["pack"]["notice"],
+        "answers": _recorded_answers(result),
+        "rules": result["rules"],
+        "model_sha": result["procedure"]["model_sha"],
+        "layout": layout,
+        "diagram_png_sha256": hashlib.sha256(png).hexdigest(),
+        "warnings": result["warnings"],
+        "coverage": [{"id": c["id"], "applies": c["applies"], "met_by": c["met_by"]} for c in result["coverage"]],
+    }
+    recorded = append_event(conn, f"user:{p.id}", "draft", payload)
+    return {"seq": recorded["seq"], "number": number, "filename": filename, "file_sha256": sha,
+            "receipt": {"audit_seq": recorded["seq"], "audit_hash": recorded["hash"]}}
+
+
+def _rebuild(payload: dict) -> dict | None:
+    """Evaluate a recorded draft again from exactly the values it recorded; None if its pack changed."""
+    pack = packs.load_pack(payload["template"]["id"])
+    if pack["sha256"] != payload["template"]["sha256"]:
+        return None
+    answers = {k: {"value": v["value"], "by": v["by"], "note": v.get("note")} for k, v in payload["answers"].items()}
+    return evaluate(payload["template"]["id"], payload["client"], answers, payload.get("layout"),
+                    today=date.fromisoformat(payload["date"]), draft_ref=payload["number"])
+
+
+def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dict]:
+    """What the draft detail page shows for an SOP draft: template view, recorded answers, preview."""
+    pack = packs.load_pack(payload["template"]["id"])
+    result = _rebuild(payload)
+    questions = {q["id"]: q for q in pack["questions"]}
+    fields = []
+    for qid, a in payload["answers"].items():
+        q = questions.get(qid, {"text": qid, "group": None, "type": "text"})
+        fields.append({"name": qid, "label": q["text"], "group": q.get("group"), "type": q.get("type"),
+                       "value": a["value"], "display": _answer_text(q, a["value"]), "source": a["source"],
+                       "by": a["by"], "note": a.get("note")})
+    template = {"id": pack["id"], "title": pack["sop"]["title"], "notice": payload["notice"],
+                "version": payload["template"]["version"], "unchanged": result is not None,
+                "status": payload["template"]["status"]}
+    extra = {"kind": "sop", "warnings": payload.get("warnings", []),
+             "coverage": result["coverage"] if result else None}
+    return template, fields, (public(result)["preview"] if result else None), extra
+
+
+def _answer_text(q: dict, value) -> str:
+    if q.get("type") == "table":
+        return f"{len(value)} rows"
+    if q.get("type") in ("roles", "sop_refs"):
+        return "; ".join(f"{k}: {v}" for k, v in value.items())
+    return display(q, value)
+
+
+def approved_file(payload: dict, signature: str, signer_name: str) -> tuple[str, bytes]:
+    """The approved Word file, rebuilt from the recorded values with the signature in the header."""
+    result = _rebuild(payload)
+    if result is None:
+        raise SignatureRefused("not_in_force", "The knowledge pack changed after this draft was made. "
+                                               "Generate the draft again from the current pack.")
+    client = _client(payload["client"])
+    version = payload.get("version", 1)
+    content, _ = _files(result, payload["layout"], stamp=ISSUE_STAMP, approved=True,
+                        footer=_footer(result, payload["number"], version), author=signer_name, signature=signature)
+    return drafting._filename(payload["number"], client, "APPROVED", version), content

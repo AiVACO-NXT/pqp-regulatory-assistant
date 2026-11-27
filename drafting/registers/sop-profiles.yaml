@@ -1,0 +1,51 @@
+# Organisation profiles for SOP drafting (questionnaire layers L1-L4), keyed by the client ids in
+# clients.yaml.
+#
+# Synthetic: written for this demo to match the fictional clients in clients.yaml and the demo
+# library. Titles, systems and SOP codes are invented. In use, the client confirms its profile and
+# every SOP draft records the values it used and who gave them.
+
+notice: Fictional organisation profiles, written for this demo.
+
+profiles:
+  halcyra:                      # Bluefield Therapeutics, Inc.: clinical-stage gene therapy sponsor
+    org_types: [virtual_sponsor]
+    markets: [US, GB]           # US company; trial BLF-201-102 runs at UK sites
+    sterile: false              # manufactures nothing itself; its contract manufacturers do
+    computerised_systems: true
+    qp_certification: false     # the investigational product is QP-certified by the importer, not by Bluefield
+    sites: Bluefield's head office in Boston, Massachusetts, and its oversight of contract manufacturers and clinical supply
+    owner_department: Quality Assurance
+    review_interval: 2
+    systems:
+      qrm: the quality risk log in Bluefield's electronic quality management system
+    roles:
+      R-INIT: Process owner
+      R-DM: Director of Quality Assurance
+      R-QRMLEAD: QA Manager
+      R-QRMTEAM: Risk assessment team (QA, CMC and Clinical Supply)
+      R-QA: Quality Assurance
+    sop_index:
+      EV-04: BLF-QA-SOP-006 Change Control
+      EV-03: BLF-QA-SOP-007 Corrective and Preventive Action
+
+  ferrowmoor:                   # Kingsley Pharma Services Ltd: UK sterile contract manufacturer
+    org_types: [contract_manufacturer]
+    markets: [GB, US]           # aseptic filling; one product is supplied to the US market
+    sterile: true
+    computerised_systems: true
+    qp_certification: true
+    sites: Kingsley's aseptic filling site in the United Kingdom
+    owner_department: Quality
+    review_interval: 3
+    systems:
+      qrm: the risk management module of Kingsley's eQMS
+    roles:
+      R-INIT: Process owner
+      R-DM: Head of Quality
+      R-QRMLEAD: QA Risk Lead
+      R-QRMTEAM: Cross-functional risk team (Production, Engineering, QC, Microbiology, QA)
+      R-QA: Quality Assurance
+    sop_index:
+      EV-04: KPS-QA-020 Change Control
+      # CAPA procedure not yet in the index: the draft lists it as a gap

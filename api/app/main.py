@@ -27,6 +27,8 @@ from app.pipeline import ChatNotFound, ask, public_view
 from app.retrieval import retrieve
 from app.review import SignatureRefused, answer_status, decide, queue
 from app.runs import audit_entries, chat_detail, list_runs, run_detail
+from app.sop import engine as sop_engine
+from app.sop import pack as sop_packs
 from app.team import TEAMS, TeamInputRefused, answer_request, ask_team, requests, waiting_count
 
 
@@ -503,6 +505,55 @@ def draft_review(seq: int, req: SignRequest) -> dict:
             raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from e
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
+        conn.commit()
+    return result
+
+
+# --- SOP drafting: an approved knowledge pack + the client's answers -> SOP draft (app/sop) ----
+
+@app.get("/sop/types")
+def sop_types(persona: str) -> dict:
+    """SOP types with their pack status, and the clients this person may draft for."""
+    with read_pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return {"types": sop_packs.summaries(), "clients": drafting.draftable_clients(p)}
+
+
+class SopInputs(BaseModel):
+    persona: str = Field(max_length=64)
+    type: str = Field(max_length=10, pattern=r"^[A-Z]{2}-\d{2}$")
+    client: str = Field(max_length=40)
+    answers: dict = Field(default_factory=dict)
+    layout: dict | None = None   # computed by the web tier (ELK); checked here before it is drawn
+    revises: int | None = Field(default=None, gt=0)
+
+
+@app.post("/sop/evaluate")
+def sop_evaluate(req: SopInputs) -> dict:
+    """Questionnaire state, procedure model, preview (with the flowchart once laid out) and every
+    check. Records nothing; no AI is called."""
+    with read_pool.connection() as conn:
+        try:
+            result = sop_engine.evaluate_for(conn, req.persona, req.type, req.client, req.answers, req.layout,
+                                             req.revises)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return sop_engine.public(result)
+
+
+@app.post("/sop/drafts")
+def sop_draft_create(req: SopInputs) -> dict:
+    """Check everything again, assign the number, write the Word draft (flowchart included) and record
+    it. The draft then goes through the same list, detail page and e-signature review as other drafts."""
+    with pool.connection() as conn:
+        try:
+            result = sop_engine.generate(conn, req.persona, req.type, req.client, req.answers, req.layout,
+                                         revises=req.revises)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
         conn.commit()
     return result
 

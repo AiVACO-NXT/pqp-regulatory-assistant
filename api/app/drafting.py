@@ -769,25 +769,31 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
     if row is None or not _visible(viewer, row[5]):
         return None
     _, at, hash_, _, _, payload, review_seq, review_hash, review = row
-    template = load_template(payload["template"]["id"])
-    same_template = template["sha256"] == payload["template"]["sha256"]
-    recorded = {f["name"]: f for f in payload["fields"]}
-    fields = [{"name": f["name"], "label": f["label"], "group": f.get("group"), "type": f.get("type", "text"),
-               **recorded[f["name"]], "display": display(f, recorded[f["name"]]["value"])}
-              for f in template["fields"] if f["name"] in recorded]
+    if payload.get("kind") == "sop":  # an SOP draft is rebuilt from its knowledge pack (app/sop)
+        from app.sop.engine import detail_view
+        template_view, fields, preview, extra = detail_view(payload)
+    else:
+        template = load_template(payload["template"]["id"])
+        same_template = template["sha256"] == payload["template"]["sha256"]
+        recorded = {f["name"]: f for f in payload["fields"]}
+        fields = [{"name": f["name"], "label": f["label"], "group": f.get("group"), "type": f.get("type", "text"),
+                   **recorded[f["name"]], "display": display(f, recorded[f["name"]]["value"])}
+                  for f in template["fields"] if f["name"] in recorded]
+        template_view = ({k: template[k] for k in ("id", "title", "notice")}
+                         | {"version": payload["template"]["version"], "unchanged": same_template})
+        preview, extra = (render(template, fields) if same_template else None), {}
     names = dict(conn.execute("SELECT id, name FROM users").fetchall())
     rejected = bool(review and review["outcome"] == "rejected")
     successor = _next_revision(conn, seq) if rejected else None
     out = {"seq": seq, "hash": hash_, "recorded_at": at.isoformat(), "number": payload["number"],
-           "template": {k: template[k] for k in ("id", "title", "notice")}
-           | {"version": payload["template"]["version"], "unchanged": same_template},
+           "template": template_view,
            "client": payload["client"], "client_name": client_name(payload["client"]), "author": payload["persona"],
            "author_name": names.get(payload["persona"], payload["persona"]),
            "filename": payload["filename"], "file_sha256": payload["file_sha256"], "fields": fields,
-           "preview": render(template, fields) if same_template else None, "status": _status(review),
+           "preview": preview, "status": _status(review),
            "version": payload.get("version", 1), "revises": payload.get("revises"), "revised_by": successor,
            "can_revise": rejected and successor is None and payload["persona"] == viewer.id and may_draft(viewer, payload["client"]),
-           "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id}
+           "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id} | extra
     if review:
         out["review"] = {"outcome": review["outcome"], "reason": review["reason"], "signature": manifestation(review),
                          "approved_filename": review.get("approved_filename"),
@@ -847,12 +853,19 @@ def _review(conn, actor, signer_id, seq, decision, password, reason) -> dict:
     if stored is None or hashlib.sha256(bytes(stored[0])).hexdigest() != payload["file_sha256"]:
         raise SignatureRefused("tampered", "The draft's Word file is missing or changed.")
 
+    sop = payload.get("kind") == "sop"  # SOP drafts: own meaning and file, built from the knowledge pack
+    if sop:
+        from app.sop.engine import MEANINGS as SOP_MEANINGS
+        from app.sop.engine import approved_file
     review = {"draft_seq": seq, "draft_hash": hash_, "outcome": "approved" if decision == "approve" else "rejected",
-              "meaning": MEANINGS[decision], "reason": reason,
+              "meaning": (SOP_MEANINGS if sop else MEANINGS)[decision], "reason": reason,
               "signer": {"id": signer_id, "name": name, "title": title},
               "signed_at": datetime.now(UTC).isoformat(), "method": "password re-entered (scrypt)",
               "content_hash": payload["file_sha256"], "requested_by": payload["persona"]}
-    if decision == "approve":
+    if decision == "approve" and sop:
+        filename, content = approved_file(payload, manifestation(review), name)
+        review |= {"approved_filename": filename, "approved_file_sha256": _store_file(conn, filename, content)}
+    elif decision == "approve":
         template = load_template(payload["template"]["id"])
         if template["sha256"] != payload["template"]["sha256"]:
             raise SignatureRefused("not_in_force", "The master template changed after this draft was made. "
