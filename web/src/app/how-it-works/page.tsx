@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { ByBadge, Card, ErrorNote, PageHeader, Skeleton } from "@/components/ui";
 import { getAssurance, settle } from "@/lib/api";
 
@@ -43,8 +44,8 @@ async function Gates() {
       live: `${n("ai_drafts")} drafts · ${n("tokens").toLocaleString("en-GB")} tokens used in total · ${n("generation_error")} AI failure(s), each refused`,
     },
     {
-      name: "Validate", by: "rules", link: ["/assurance", "The 11 checks and the lab"],
-      what: "11 checks: citations exist and are in force, quotes are word for word and long enough, numbers and product forms match the source, no decision language, no repeated injected instructions, draft guidance labelled.",
+      name: "Validate", by: "rules", link: ["/assurance", "The 12 checks and the lab"],
+      what: "12 checks: citations exist and are in force, quotes are word for word and long enough, numbers and product forms match the source, no decision language, no repeated injected instructions, draft guidance labelled, no one who must act left out.",
       who: "The checks. A serious failure stops the answer; a minor one sends it to QA.",
       live: `${n("validated")} drafts checked · ${n("stopped_by_checks")} refused by a blocking check`,
     },
@@ -62,7 +63,7 @@ async function Gates() {
     },
     {
       name: "Release", by: "rules", link: ["/reviews", "Review queue"],
-      what: "Answered straight away, held for a QA Manager's electronic signature, or not answered, exactly as the tier and checks say. A held draft is never shown to the person who asked until it is signed.",
+      what: "Answered straight away, held for a QP reviewer's electronic signature, or not answered, exactly as the tier and checks say. A held draft is never shown to the person who asked until it is signed.",
       who: "Tier 1 is answered straight away, tier 2 needs a QA signature, tier 3 is never answered.",
       live: `Answered ${n("decision_released")} · held ${n("decision_held_for_review")} · not answered ${n("decision_refused")} · signed: approved ${n("review_approved")}, rejected ${n("review_rejected")}`,
     },
@@ -86,7 +87,7 @@ async function Gates() {
                   <p className="text-strong">{g.what}</p>
                   <p className="text-muted"><span className="font-medium text-strong">Who decides:</span> {g.who}</p>
                   <p className="text-xs text-faint">Live: {g.live}</p>
-                  <Link href={g.link[0]} className="text-xs font-medium text-strong underline underline-offset-2">{g.link[1]} →</Link>
+                  <Link href={g.link[0]} className="text-xs font-medium text-strong underline underline-offset-2">{g.link[1]} <LinkArrow /></Link>
                 </div>
               </div>
             </Card>

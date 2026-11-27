@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { Card, ErrorNote, formatTime, Mono, PageHeader, Skeleton } from "@/components/ui";
 import { getSources, settle } from "@/lib/api";
 
@@ -20,12 +21,10 @@ export default function SourcesPage() {
 }
 
 const SOURCES = [
-  { format: "markdown", name: "Controlled QMS documents", path: "corpus/northbridge",
-    what: "SOPs, the AI-use policy, specifications, deviation and CAPA records and quality agreements of a fictional CDMO, written for this demo. Some belong to one client only." },
+  { format: "markdown", name: "PQP documents and converted regulations", path: "corpus/pqp, corpus/public",
+    what: "PQP company facts checked against its website, how engagements usually run (labelled industry practice), and PQP's quality system and two client engagements (synthetic, written for this demo; client documents are walled off). Also MHRA guidance and 21 CFR 211, converted from web pages with the wording unchanged." },
   { format: "pdf", name: "Public regulations and guidelines", path: "corpus/public",
-    what: "Official EU GMP and ICH texts as published (including the Annex 22 consultation draft), parsed page by page so citations carry page numbers." },
-  { format: "docx", name: "Document management system export", path: "corpus/northbridge/dms-export",
-    what: "Word files with a metadata sidecar, the way a real DMS exports them. A file with incomplete metadata (for example no status) is rejected." },
+    what: "Official EU GMP (Annexes 1, 11, 13, 16, the Annex 22 consultation draft, Part IV for advanced therapies) and ICH texts as published, parsed page by page so citations carry page numbers. PQP's own approved SOPs are PDFs too, kept outside git and ingested only on request." },
 ];
 
 async function SourceCards() {
@@ -35,7 +34,7 @@ async function SourceCards() {
 
   return (
     <>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-2">
         {SOURCES.map((s) => {
           const rows = documents.filter((d) => d.format === s.format);
           const total = rows.reduce((n, d) => n + d.count, 0);
@@ -58,7 +57,7 @@ async function SourceCards() {
         })}
       </div>
       <Card title="Last import"
-        aside={<Link href="/documents" className="text-sm text-muted hover:underline">Document library →</Link>}>
+        aside={<Link href="/documents" className="text-sm text-muted hover:underline">Document library <LinkArrow /></Link>}>
         {run ? (
           <div className="flex flex-col gap-2 text-sm">
             <p className="text-body">

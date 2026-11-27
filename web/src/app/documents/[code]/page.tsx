@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { DocText, ErrorNote, Mono, sectionAnchor, Skeleton, StatusPill } from "@/components/ui";
 import { getDocument, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
@@ -8,7 +9,7 @@ import { getCurrentPersona } from "@/lib/persona";
 export default function DocumentPage(props: PageProps<"/documents/[code]">) {
   return (
     <>
-      <Link href="/documents" className="text-sm text-muted hover:underline">← Document library</Link>
+      <Link href="/documents" className="text-sm text-muted hover:underline"><LinkArrow direction="left" /> Document library</Link>
       <Suspense fallback={<Skeleton lines={5} />}>
         <Document params={props.params} searchParams={props.searchParams} />
       </Suspense>

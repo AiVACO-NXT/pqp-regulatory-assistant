@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CheckResultIcon } from "@/components/icons";
 import { refreshPage } from "@/app/actions";
 import { Card, ErrorNote, formatTime, Mono, PageHeader, RunLink, Skeleton } from "@/components/ui";
 import { getTrust, settle } from "@/lib/api";
@@ -74,7 +75,8 @@ async function TrustContent() {
         <Card title="Audit trail integrity"
           aside={<form action={refreshPage}><button className="rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white">Re-check everything</button></form>}>
           <p className={`text-sm font-medium ${audit.ok ? "text-ok-text" : "text-fail-text"}`}>
-            {audit.ok ? `✓ Chain intact: ${audit.entries} entries verified just now` : "✕ Chain broken"}
+            <CheckResultIcon passed={audit.ok} />{" "}
+            {audit.ok ? `Chain intact: ${audit.entries} entries verified just now` : "Chain broken"}
           </p>
           {audit.head_hash && <p className="mt-1 text-xs text-faint">Latest hash <Mono>{audit.head_hash}</Mono></p>}
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
@@ -92,7 +94,7 @@ async function TrustContent() {
                 s.ok === true ? "bg-ok-bg text-ok-text ring-ok/30"
                   : s.ok === false ? "bg-fail-bg text-fail-text ring-fail/30"
                   : "bg-page text-body ring-line"}`}>
-                {s.ok === true ? "Checked live ✓" : s.ok === false ? "FAILED live check" : "Tested"}
+                {s.ok === true ? <>Checked live <CheckResultIcon passed /></> : s.ok === false ? "FAILED live check" : "Tested"}
               </span>
               <div>
                 <p className="font-medium text-strong">{s.name}</p>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { AnswerCard } from "@/components/answer-card";
 import { SignForm } from "@/components/sign-form";
 import { Card, ErrorNote, PageHeader, Skeleton } from "@/components/ui";
@@ -10,7 +11,7 @@ import { getCurrentPersona } from "@/lib/persona";
 export default function RunPage(props: PageProps<"/runs/[seq]">) {
   return (
     <>
-      <Link href="/runs" className="text-sm font-medium text-brand-text hover:underline">← Questions</Link>
+      <Link href="/runs" className="text-sm font-medium text-brand-text hover:underline"><LinkArrow direction="left" /> Questions</Link>
       <Suspense fallback={<Skeleton lines={5} />}>
         <Run params={props.params} />
       </Suspense>
@@ -28,8 +29,8 @@ async function Run({ params }: { params: PageProps<"/runs/[seq]">["params"] }) {
   if (!res?.data) {
     return (
       <ErrorNote>
-        Question #{raw} is not visible to {me.name}. A question is visible to the person who asked it, to the QA Managers
-        who cover their programme, and to auditors.
+        Question #{raw} is not visible to {me.name}. A question is visible to the person who asked it, to the QP reviewers
+        who cover their engagement, and to auditors.
       </ErrorNote>
     );
   }
@@ -41,7 +42,7 @@ async function Run({ params }: { params: PageProps<"/runs/[seq]">["params"] }) {
       <p className="-mt-2 text-sm text-muted">
         {run.standalone_question && <>A follow-up, understood as: <span className="text-strong">{run.standalone_question}</span> · </>}
         <Link href={`/c/${run.chat.id}#run-${run.seq}`} className="font-medium text-brand-text hover:underline">
-          {run.chat.turn > 1 ? "See the whole chat →" : "Open as a chat →"}
+          {run.chat.turn > 1 ? "See the whole chat" : "Open as a chat"} <LinkArrow />
         </Link>
       </p>
       <div className={run.can_review ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]" : ""}>

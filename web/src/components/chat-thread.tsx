@@ -23,16 +23,18 @@ export function ChatThread({ chatId, lastSeq, canAsk, children }: {
   const firstScroll = useRef(true);
   useEffect(() => {
     const target = document.getElementById(pending ? "pending-turn" : `run-${lastSeq}`);
-    target?.scrollIntoView({ block: pending ? "center" : "start", behavior: firstScroll.current ? "auto" : "smooth" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target?.scrollIntoView({ block: pending ? "center" : "start", behavior: firstScroll.current || reduceMotion ? "auto" : "smooth" });
     firstScroll.current = false;
   }, [pending, lastSeq]);
 
   return (
-    <section className="flex min-h-[70vh] min-w-0 flex-col gap-6">
+    <section aria-label={chatId ? "Conversation" : "Ask a question"}
+      className={`flex min-w-0 flex-col gap-5 ${chatId ? "min-h-[70vh]" : ""}`}>
       {(chatId || !pending) && children}
       {pending && <PendingTurn question={pending} />}
       {canAsk && (
-        <div className="sticky bottom-3 z-10 mt-auto">
+        <div className={chatId ? "sticky bottom-3 z-10 mt-auto" : undefined}>
           <Composer chatId={chatId} showSuggestions={!chatId && !pending} onAsk={setPending} />
         </div>
       )}

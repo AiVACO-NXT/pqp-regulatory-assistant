@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { PrintButton } from "@/components/print-button";
 import { CitationChip, ErrorNote, formatTime, Mono, Skeleton } from "@/components/ui";
 import { getRun, settle, verifyAudit } from "@/lib/api";
@@ -55,7 +56,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
           <h1 className="text-2xl font-bold tracking-tight text-strong">Run #{run.seq}: {run.question}</h1>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Link href={`/runs/${run.seq}`} className="rounded-lg px-3 py-1.5 text-sm text-body ring-1 ring-inset ring-line">← Back to run</Link>
+          <Link href={`/runs/${run.seq}`} className="rounded-lg px-3 py-1.5 text-sm text-body ring-1 ring-inset ring-line"><LinkArrow direction="left" /> Back to run</Link>
           <PrintButton />
         </div>
       </div>
@@ -96,7 +97,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
                   <td className="py-1 pr-2"><Mono>{c.id}</Mono></td>
                   <td className="py-1 pr-2">{c.title} ({c.severity === "hard" ? "blocking" : "review"})</td>
                   <td className="py-1 pr-2">{c.status}</td>
-                  <td className="py-1 text-muted">{c.detail ?? "shown to QA Managers only"}</td>
+                  <td className="py-1 text-muted">{c.detail ?? "shown to QP reviewers only"}</td>
                 </tr>
               ))}
             </tbody>
@@ -116,13 +117,13 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
           </ol>
         ) : (
           <p className="text-sm text-muted">
-            {run.outcome === "held" ? "Withheld until a QA Manager signs it." : "No document was quoted in a released answer."}
+            {run.outcome === "held" ? "Withheld until a QP reviewer signs it." : "No document was quoted in a released answer."}
           </p>
         )}
         {run.answer && (
           <div className="mt-2 rounded-lg bg-page p-3 text-sm">
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">
-              {run.answer.withheld ? "Withheld draft (QA Managers only)" : "Answer as released"}
+              {run.answer.withheld ? "Withheld draft (QP reviewers only)" : "Answer as released"}
             </p>
             <p className="text-strong">{run.answer.text}</p>
           </div>
@@ -138,7 +139,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
           </dl>
         ) : (
           <p className="text-sm text-muted">
-            {run.outcome === "held" ? "Not yet signed: waiting for a QA Manager." : "No signature required: decided by the rules."}
+            {run.outcome === "held" ? "Not yet signed: waiting for a QP reviewer." : "No signature required: decided by the rules."}
           </p>
         )}
       </Section>

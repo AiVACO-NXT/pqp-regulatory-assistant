@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { CheckResultIcon } from "@/components/icons";
 import { RoiCalculator } from "@/components/roi-calculator";
 import { Card, EmptyState, ErrorNote, formatTime, Mono, PageHeader, RunLink, Skeleton } from "@/components/ui";
 import { getAssurance, getProof, settle } from "@/lib/api";
@@ -93,7 +94,7 @@ async function Evaluation() {
             {p.results.map((r) => (
               <li key={r.id} className="flex flex-col gap-0.5 py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={r.pass ? "font-bold text-ok-text" : "font-bold text-fail-text"}>{r.pass ? "✓" : "✕"}</span>
+                  <CheckResultIcon passed={r.pass} label={r.pass ? "Passed" : "Failed"} />
                   <Mono className="font-semibold">{r.id}</Mono>
                   <span className="text-xs text-faint">{r.split}{r.contaminated && " · contaminated"}</span>
                   <RunLink seq={r.audit_seq}>{r.question}</RunLink>

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { CheckResultIcon } from "@/components/icons";
 import { refreshPage } from "@/app/actions";
 import { ByBadge, Card, ErrorNote, Mono, PageHeader, Skeleton } from "@/components/ui";
 import { getAssurance, getLab, settle, type LabCase } from "@/lib/api";
@@ -15,7 +16,7 @@ export default function AssurancePage() {
       <ol className="grid gap-3 md:grid-cols-4">
         {[
           ["1", "The AI drafts", "Claims, each citing one source with a word-for-word quote. No free text."],
-          ["2", "The checks run", "11 checks on every claim, its quote, its source and its wording."],
+          ["2", "The checks run", "12 checks on every claim, its quote, its source and its wording."],
           ["3", "A failure stops it", "A blocking failure refuses the answer; a review failure holds it for QA."],
           ["4", "The result is recorded", "In the hash-chained audit trail, before anything is shown."],
         ].map(([n, title, text]) => (
@@ -86,7 +87,7 @@ async function Rules() {
         rules in force at the time.
       </p>
 
-      <Card title="The 11 checks on every draft">
+      <Card title="The 12 checks on every draft">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-faint">
@@ -188,7 +189,7 @@ function LabRow({ c }: { c: LabCase }) {
   return (
     <li className="rounded-xl border border-line p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={c.as_expected ? "font-bold text-ok-text" : "font-bold text-fail-text"}>{c.as_expected ? "✓" : "✕"}</span>
+        <CheckResultIcon passed={c.as_expected} label={c.as_expected ? "Passed" : "Failed"} />
         <Mono className="font-semibold">{c.id}</Mono>
         <span className="font-medium text-strong">{c.name}</span>
         <span className="text-xs text-faint">{c.kind}</span>

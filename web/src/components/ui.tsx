@@ -1,5 +1,7 @@
+import { Check as CheckIcon, Minus, Pencil, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
+import { LinkArrow } from "@/components/icons";
 import type { Check, Citation, Outcome, DocRef } from "@/lib/api";
 import { CHECK_PLAIN, SHORT, STATUS, type Tone } from "@/lib/plain";
 import { LinkPending } from "@/components/pending";
@@ -8,11 +10,11 @@ export function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-text">{children}</p>;
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: React.ReactNode }) {
   return (
     <header className="flex flex-col gap-2">
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h1 className="max-w-3xl text-3xl font-extrabold leading-[1.08] sm:text-4xl">{title}</h1>
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <h1 className="max-w-3xl text-3xl font-normal leading-[1.08] sm:text-[2.75rem]">{title}</h1>
       {children && <p className="max-w-2xl text-[15px] leading-relaxed text-muted">{children}</p>}
     </header>
   );
@@ -96,8 +98,9 @@ export function sectionAnchor(section: string) {
   return `s-${section.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 }
 
-export function citationHref(c: Pick<Citation, "doc" | "version" | "section">) {
-  return `/documents/${encodeURIComponent(c.doc)}?v=${encodeURIComponent(c.version)}#${sectionAnchor(c.section)}`;
+export function citationHref(c: Pick<Citation, "doc" | "version"> & { section: string | null }) {
+  const document = `/documents/${encodeURIComponent(c.doc)}?v=${encodeURIComponent(c.version)}`;
+  return c.section ? `${document}#${sectionAnchor(c.section)}` : document;
 }
 
 export function CitationChip({ c }: { c: Pick<Citation, "doc" | "version" | "section"> }) {
@@ -112,7 +115,7 @@ export function CitationChip({ c }: { c: Pick<Citation, "doc" | "version" | "sec
 // A clause of a controlled document, resolved against the library when the page loaded.
 export function DocRefLink({ r }: { r: DocRef }) {
   if (r.external) {
-    return <a href={r.external} target="_blank" rel="noreferrer" className="font-medium text-brand-text hover:underline">{r.label} ↗</a>;
+    return <a href={r.external} target="_blank" rel="noreferrer" className="font-medium text-brand-text hover:underline">{r.label} <LinkArrow direction="external" /></a>;
   }
   if (!r.resolved || !r.version) {
     return <span className="text-fail-text" title="This reference no longer resolves to an in-force section">{r.label} (not found)</span>;
@@ -150,11 +153,11 @@ export function Citations({ citations }: { citations: Citation[] }) {
   );
 }
 
-const CHECK_ICON: Record<Check["status"], { icon: string; cls: string; label: string }> = {
-  pass: { icon: "✓", cls: "bg-ok-bg text-ok-text", label: "passed" },
-  fail: { icon: "✕", cls: "bg-fail-bg text-fail-text", label: "failed" },
-  fixed: { icon: "✎", cls: "bg-brand-soft text-brand-text", label: "fixed by a rule" },
-  skip: { icon: "–", cls: "bg-sunken text-faint", label: "not applicable" },
+const CHECK_ICON: Record<Check["status"], { icon: LucideIcon; cls: string; label: string }> = {
+  pass: { icon: CheckIcon, cls: "bg-ok-bg text-ok-text", label: "passed" },
+  fail: { icon: X, cls: "bg-fail-bg text-fail-text", label: "failed" },
+  fixed: { icon: Pencil, cls: "bg-brand-soft text-brand-text", label: "fixed by a rule" },
+  skip: { icon: Minus, cls: "bg-sunken text-faint", label: "not applicable" },
 };
 
 export function CheckList({ checks }: { checks: Check[] }) {
@@ -162,9 +165,13 @@ export function CheckList({ checks }: { checks: Check[] }) {
     <ul className="divide-y divide-line-soft">
       {checks.map((c) => {
         const s = CHECK_ICON[c.status];
+        const Icon = s.icon;
         return (
           <li key={c.id} className="flex gap-3 py-2.5 text-sm">
-            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${s.cls}`} aria-label={s.label}>{s.icon}</span>
+            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${s.cls}`}>
+              <Icon aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{s.label}</span>
+            </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="text-strong">{CHECK_PLAIN[c.id] ?? c.title}</p>
               <p className="flex flex-wrap items-center gap-2 text-xs text-faint">

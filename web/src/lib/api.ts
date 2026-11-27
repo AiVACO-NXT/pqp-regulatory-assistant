@@ -119,6 +119,7 @@ export type Gate = {
   ai_intent?: string | null;
   ai_reason?: string | null;
   followup?: string | null; // a follow-up, as the AI rewrote it into one self-contained question
+  read_as?: string | null; // the question with its document references resolved to exact codes
   llm?: Llm | null;
   prompt?: { version: string; fingerprint: string } | null;
   passages?: { doc: string; version: string; section: string; score: number; injection_flagged: boolean }[];
@@ -353,7 +354,7 @@ export type DocumentSummary = {
   effective_date: string | null;
   owner: string | null;
   client_id: string | null;
-  client_name: string | null; // whose document it is; none = NorthBridge's own, or public
+  client_name: string | null; // whose document it is; none = PQP's own, or public
   public: boolean; // a published regulation or guideline
   regulatory_status: string | null;
   record_state: string | null;
@@ -479,3 +480,111 @@ export type Sources = {
 export const getTrust = (persona: string) => getJson<Trust>(`/trust?persona=${q(persona)}`);
 export const getProof = () => getJson<Proof>("/proof");
 export const getSources = () => getJson<Sources>("/sources");
+
+// --- document drafting ----------------------------------------------------------------
+
+export type DraftSource = "fixed" | "register" | "entered" | "calculated" | "library" | "brief" | "override";
+export type Segment = { text: string; field?: string; filled?: boolean };
+export type PreviewBlock =
+  | { kind: "h1" | "h2" | "h3" | "p" | "center"; segments: Segment[] }
+  | { kind: "table"; header: Segment[][]; rows: Segment[][][] }
+  | { kind: "bullets"; items: Segment[][] }
+  | { kind: "signatures"; parties: { party: Segment[]; name: Segment[]; title: Segment[] }[] };
+
+export type DraftField = {
+  name: string;
+  label: string;
+  group: string | null;
+  type: "text" | "date" | "email" | "reference" | "choice" | "site" | "money" | "count";
+  ask: string | null;
+  hint: string | null;
+  long: boolean;
+  optional: boolean;
+  options: Record<string, string> | null;
+  applies: boolean;
+  value: string | number | null;
+  display: string;
+  source: DraftSource;
+  issue?: string;
+  rule?: string;
+  register_value?: string | null;
+  calculated_value?: string | number | null;
+  citation?: { doc: string; version: string; section: string | null };
+  dismissed?: boolean;
+};
+
+export type DraftEvaluation = {
+  template: { id: string; title: string; version: string; status: string; notice: string };
+  client: string;
+  fields: DraftField[];
+  issues: { field: string; label: string; issue: string }[];
+  ready: boolean;
+  preview: PreviewBlock[];
+};
+
+export type DraftInput = { value?: string | number | null; source?: "brief"; dismissed?: boolean };
+export type DraftInputs = Record<string, DraftInput>;
+
+export type DraftTemplates = {
+  templates: { id: string; title: string; version: string; status: string; summary: string; notice: string; problems: string[] }[];
+  clients: { id: string; name: string; short_name: string }[];
+  rate_label: string;
+  register_notice: string;
+};
+
+export type DraftStatus = "pending_review" | "approved" | "rejected";
+
+export type DraftSummary = {
+  seq: number;
+  recorded_at: string;
+  number: string;
+  version: number;
+  template: string;
+  client: string;
+  client_name: string;
+  author: string;
+  author_name: string;
+  status: DraftStatus;
+  can_review: boolean;
+};
+
+export type DraftDetail = {
+  seq: number;
+  hash: string;
+  recorded_at: string;
+  number: string;
+  version: number;
+  template: { id: string; title: string; version: string; notice: string; unchanged: boolean };
+  client: string;
+  client_name: string;
+  author: string;
+  author_name: string;
+  filename: string;
+  file_sha256: string;
+  fields: Pick<DraftField, "name" | "label" | "group" | "type" | "value" | "display" | "source" | "citation" | "register_value" | "calculated_value" | "dismissed" | "rule">[];
+  preview: PreviewBlock[] | null;
+  status: DraftStatus;
+  can_review: boolean;
+  can_revise: boolean;
+  revises: number | null;
+  revised_by: number | null;
+  review?: {
+    outcome: "approved" | "rejected";
+    reason: string | null;
+    signature: string;
+    approved_filename: string | null;
+    approved_file_sha256: string | null;
+    receipt: { audit_seq: number; audit_hash: string };
+  };
+};
+
+export type BriefReading = {
+  inputs: DraftInputs;
+  read: string[];
+  dropped: { field: string; label: string; value: string }[];
+};
+
+export const getDraftTemplates = (persona: string) => getJson<DraftTemplates>(`/drafting/templates?persona=${q(persona)}`);
+export const getDrafts = (persona: string) => getJson<DraftSummary[]>(`/drafts?persona=${q(persona)}`);
+export const getDraft = (persona: string, seq: number) => getJson<DraftDetail>(`/drafts/${seq}?persona=${q(persona)}`);
+export const getDraftCount = (persona: string) => getJson<{ waiting: number }>(`/drafts/count?persona=${q(persona)}`);

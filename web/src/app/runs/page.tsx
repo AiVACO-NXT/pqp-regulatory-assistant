@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { EmptyState, ErrorNote, formatTime, Mono, OutcomePill, PageHeader, Skeleton } from "@/components/ui";
 import { getRuns, settle, type Filter } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
@@ -19,14 +20,14 @@ const EMPTY: Record<string, string> = {
   all: "No questions yet. Ask one on the Ask page.",
   released: "Nothing answered yet. Answers that pass every check appear here.",
   held: "Nothing is waiting for QA. Investigation questions and procedures that need a person appear here.",
-  decided: "Nothing decided yet. Answers appear here once a QA Manager approves or rejects them.",
+  decided: "Nothing decided yet. Answers appear here once a QP reviewer approves or rejects them.",
   refused: "Nothing refused. Prohibited requests and drafts that fail a check appear here.",
 };
 
 const TITLE = {
   qa_analyst: ["My questions", "Everything you have asked, and what happened to it."],
-  qa_manager: ["Team questions", "Questions from the programmes you cover."],
-  auditor: ["All questions", "Every question across both programmes, including automated test runs."],
+  qa_manager: ["Team questions", "Questions from the engagements you cover."],
+  auditor: ["All questions", "Every question across both client engagements, including automated test runs."],
   team_member: ["Questions", "Team members answer team requests and do not ask questions."],
 } as const;
 
@@ -114,7 +115,8 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
           <div className="flex flex-wrap items-center gap-1.5">
             {page > 1 && (
               <Link href={pageHref(filter, page - 1)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-medium text-body hover:border-line-strong">
-                <LinkPending />← Previous
+                <LinkPending />
+                <LinkArrow direction="left" /> Previous
               </Link>
             )}
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
@@ -126,7 +128,8 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
             ))}
             {page < pages && (
               <Link href={pageHref(filter, page + 1)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-medium text-body hover:border-line-strong">
-                <LinkPending />Next →
+                <LinkPending />
+                Next <LinkArrow />
               </Link>
             )}
           </div>

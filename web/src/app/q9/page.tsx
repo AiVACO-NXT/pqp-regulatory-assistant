@@ -39,7 +39,7 @@ async function Alignment() {
         <Stat value={all} label="Questions routed" caption="by tier, excluding test runs" />
         <Stat value={grid.T1?.released ?? 0} label="Tier 1: answered straight away" caption="with sources, every check passed" tone="ok" />
         <Stat value={(grid.T2?.held ?? 0) + (grid.T2?.approved ?? 0) + (grid.T2?.rejected ?? 0)} label="Tier 2: a person signs"
-          caption="held for a QA Manager's e-signature" tone={grid.T2?.held ? "wait" : undefined} />
+          caption="held for a QP reviewer's e-signature" tone={grid.T2?.held ? "wait" : undefined} />
         <Stat value={off_route} label="Sent the wrong way" caption="shown although a person had to check it" tone={off_route ? "fail" : "ok"} />
       </div>
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { LinkArrow } from "@/components/icons";
 import { DocRefLink, ErrorNote, PageHeader, Pill, Skeleton, Stat } from "@/components/ui";
 import { getControls, settle, type ControlRow, type ControlStatus } from "@/lib/api";
 
@@ -73,7 +74,7 @@ async function Coverage() {
                     <td className="px-4 py-3">
                       {r.system.length ? <ul className="list-disc pl-4 text-body">{r.system.map((s) => <li key={s}>{s}</li>)}</ul>
                         : <span className="text-faint">None</span>}
-                      {r.evidence && <Link href={r.evidence[1]} className="mt-1 inline-block text-xs font-medium text-brand-text hover:underline">Evidence: {r.evidence[0]} →</Link>}
+                      {r.evidence && <Link href={r.evidence[1]} className="mt-1 inline-block text-xs font-medium text-brand-text hover:underline">Evidence: {r.evidence[0]} <LinkArrow /></Link>}
                     </td>
                     <td className="w-[22%] px-4 py-3">
                       <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>

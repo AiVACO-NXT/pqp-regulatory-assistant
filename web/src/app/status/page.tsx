@@ -24,7 +24,7 @@ function Alert({ tone, children }: { tone: "ok" | "error"; children: React.React
   const styles =
     tone === "ok"
       ? "border-ok/40 bg-ok-bg text-ok-text"
-      : "border-red-300 bg-red-50 text-red-700";
+      : "border-fail/40 bg-fail-bg text-fail-text";
   return <p className={`rounded-lg border px-4 py-2 text-sm ${styles}`}>{children}</p>;
 }
 

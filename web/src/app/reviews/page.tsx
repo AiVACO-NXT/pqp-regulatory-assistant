@@ -1,20 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { SignForm } from "@/components/sign-form";
-import { Card, Citations, EmptyState, ErrorNote, Mono, PageHeader, Skeleton } from "@/components/ui";
-import { getQueue, settle } from "@/lib/api";
+import { LinkArrow } from "@/components/icons";
+import { DraftList } from "@/components/draft-list";
+import { Card, EmptyState, ErrorNote, Mono, PageHeader, Skeleton } from "@/components/ui";
+import { getDraftCount, getDrafts, getQueue, getReviewCount, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
-import { plainReasons } from "@/lib/plain";
 import { LinkPending } from "@/components/pending";
 
 export default function ReviewsPage(props: PageProps<"/reviews">) {
   return (
     <>
-      <PageHeader eyebrow="Review inbox" title="Answers waiting for your signature.">
-        An answer lands here when a person has to check it first: it is about an investigation, it quotes a procedure
-        that needs someone to act, or one of the checks wants a second look. Compare the draft with its quotes, then approve or
-        reject it with your signing password.
+      <PageHeader title="Review inbox">
+        Check the source evidence, then approve or reject with your signing password.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={3} />}>
         <Inbox searchParams={props.searchParams} />
@@ -29,64 +28,68 @@ async function Inbox({ searchParams }: { searchParams: PageProps<"/reviews">["se
   const me = persona.data.current;
   const nameOf = (id: string) => persona.data.all.find((p) => p.id === id)?.name ?? id;
   if (!me.can_sign) {
-    return <EmptyState>Only a QA Manager can review and sign. Switch to Jordan Lee (QA Manager) to see the inbox.</EmptyState>;
+    return <EmptyState>Only a QP reviewer can review and sign. Switch to Elena Marsh (QP reviewer) to see the inbox.</EmptyState>;
   }
-  const queue = await settle(getQueue(me.id));
-  if (!queue.data) return <ErrorNote>API unreachable: {queue.error}</ErrorNote>;
-  const items = queue.data;
-  if (items.length === 0) {
-    return <EmptyState>Nothing waiting. Answers appear here when an analyst asks something the rules hold for QA.</EmptyState>;
-  }
-  const raw = (await searchParams).item;
-  const item = items.find((i) => String(i.ask_seq) === raw) ?? items[0];
+  const params = await searchParams;
+  if (typeof params.item === "string" && /^\d+$/.test(params.item)) redirect(`/reviews/${params.item}`);
+
+  const [answers, drafts] = await Promise.all([settle(getReviewCount(me.id)), settle(getDraftCount(me.id))]);
+  const showDrafts = params.tab === "drafts";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <nav aria-label="Waiting answers" className="flex flex-col gap-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
-        <p className="text-sm text-muted">{items.length} waiting</p>
-        {items.map((i) => (
-          <Link key={i.ask_seq} href={`/reviews?item=${i.ask_seq}`} aria-current={i === item ? "page" : undefined}
-            className={`rounded-xl border p-3 transition-colors ${i === item ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-line-strong"}`}>
+    <>
+      <nav aria-label="Review queues" className="flex flex-wrap gap-2">
+        {[
+          { label: "Answers", href: "/reviews", active: !showDrafts, count: answers.data?.waiting },
+          { label: "Document drafts", href: "/reviews?tab=drafts", active: showDrafts, count: drafts.data?.waiting },
+        ].map(({ label, href, active, count }) => (
+          <Link key={href} href={href} aria-current={active ? "page" : undefined}
+            className={`relative rounded-lg border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-white text-body"}`}>
             <LinkPending />
-            <p className="text-xs text-faint"><Mono>#{i.ask_seq}</Mono> · {nameOf(i.requested_by)}</p>
-            <p className="line-clamp-2 text-sm font-medium text-strong">{i.question}</p>
+            {label}{count != null && <span className="ml-2 text-xs text-muted">({count})</span>}
           </Link>
         ))}
       </nav>
+      {showDrafts ? <DraftQueue persona={me.id} /> : <AnswerQueue persona={me.id} nameOf={nameOf} />}
+    </>
+  );
+}
 
-      <div className="flex min-w-0 flex-col gap-5">
-        <Card>
-          <p className="text-xs text-faint"><Mono>#{item.ask_seq}</Mono> · asked by {nameOf(item.requested_by)}</p>
-          <h2 className="mt-1 text-xl font-semibold">{item.question}</h2>
-          {item.standalone_question && (
-            <p className="mt-1 text-sm text-muted">
-              A follow-up in a chat, understood as: <span className="text-strong">{item.standalone_question}</span>{" "}
-              <Link href={`/c/${item.chat_id}#run-${item.ask_seq}`} className="font-medium text-brand-text hover:underline">See the whole chat →</Link>
-            </p>
-          )}
-          <div className="mt-4 rounded-xl bg-page p-4">
-            <p className="text-sm font-semibold text-strong">Why the rules held it</p>
-            <ul className="mt-1.5 list-disc pl-5 text-sm text-body">
-              {plainReasons(item.reasons).map((r) => <li key={r}>{r}</li>)}
-            </ul>
-          </div>
-          <div className="mt-5">
-            <p className="mb-2 w-fit rounded-md bg-wait-bg px-2 py-1 text-xs font-semibold text-wait-text">Draft · not released</p>
-            <p className="text-[17px] leading-relaxed text-strong">{item.text}</p>
-          </div>
-          <div className="mt-5">
-            <p className="mb-3 text-sm font-semibold text-strong">Check it against the sources</p>
-            <Citations citations={item.citations} />
-          </div>
-          <p className="mt-4 text-xs text-faint">
-            You sign exactly this text and these citations (content <Mono>{item.content_hash.slice(0, 16)}…</Mono>).{" "}
-            <Link href={`/runs/${item.ask_seq}`} className="font-medium text-brand-text hover:underline">See all checks →</Link>
-          </p>
-        </Card>
-        <Card title="Your decision">
-          <SignForm key={item.ask_seq} askSeq={item.ask_seq} signerName={me.name} />
-        </Card>
-      </div>
-    </div>
+async function DraftQueue({ persona }: { persona: string }) {
+  const queue = await settle(getDrafts(persona));
+  if (!queue.data) return <ErrorNote>Could not load document drafts: {queue.error}</ErrorNote>;
+  const waiting = queue.data.filter((draft) => draft.can_review);
+  return (
+    <Card title={`Document drafts waiting for your signature (${waiting.length})`}>
+      {waiting.length ? <DraftList drafts={waiting} /> : <EmptyState>No document drafts are waiting for your signature.</EmptyState>}
+    </Card>
+  );
+}
+
+async function AnswerQueue({ persona, nameOf }: { persona: string; nameOf: (id: string) => string }) {
+  const queue = await settle(getQueue(persona));
+  if (!queue.data) return <ErrorNote>API unreachable: {queue.error}</ErrorNote>;
+  const items = queue.data;
+  if (items.length === 0) {
+    return <EmptyState>Nothing waiting. Answers appear here when a question requires QP review.</EmptyState>;
+  }
+  return (
+    <Card title={`Answers waiting for review (${items.length})`}>
+      <ul className="divide-y divide-line-soft">
+        {items.map((item) => (
+          <li key={item.ask_seq}>
+            <Link href={`/reviews/${item.ask_seq}`}
+              className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg px-2 py-3 hover:bg-page">
+              <LinkPending />
+              <span>
+                <span className="block font-medium text-strong">{item.question}</span>
+                <span className="text-xs text-muted">Requested by {nameOf(item.requested_by)} · <Mono>#{item.ask_seq}</Mono></span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-brand-text">Open review <LinkArrow /></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

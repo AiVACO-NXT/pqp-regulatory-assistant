@@ -26,7 +26,7 @@ const TYPE_LABEL: Record<string, string> = {
 
 type Group = { key: string; title: string; note: string; docs: DocumentSummary[] };
 
-// Whose documents they are: each client's own records, NorthBridge's shared procedures, public regulations.
+// Whose documents they are: each client's own records, PQP's shared procedures and company information, public regulations.
 function groupsOf(docs: DocumentSummary[]): Group[] {
   const byType = (a: DocumentSummary, b: DocumentSummary) =>
     (TYPE_LABEL[a.doc_type] ?? a.doc_type).localeCompare(TYPE_LABEL[b.doc_type] ?? b.doc_type) || a.code.localeCompare(b.code);
@@ -36,7 +36,7 @@ function groupsOf(docs: DocumentSummary[]): Group[] {
       key: name, title: name, note: "Client-confidential: only people assigned to this client can see or search these.",
       docs: docs.filter((d) => d.client_name === name).sort(byType),
     })),
-    { key: "shared", title: "NorthBridge procedures and policy", note: "Shared by every programme at site NB-1.",
+    { key: "shared", title: "PQP procedures, policy and company information", note: "Shared by every PQP engagement and by its licensed import and QP certification work.",
       docs: docs.filter((d) => !d.client_name && !d.public).sort(byType) },
     { key: "public", title: "Public regulations and guidelines", note: "Official published texts.",
       docs: docs.filter((d) => d.public).sort(byType) },

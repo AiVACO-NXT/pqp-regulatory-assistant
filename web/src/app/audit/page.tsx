@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CheckResultIcon, DisclosureSummary, LinkArrow } from "@/components/icons";
 import { refreshPage } from "@/app/actions";
 import { Card, EmptyState, ErrorNote, formatTime, Mono, PageHeader, Skeleton } from "@/components/ui";
 import { getAudit, settle, verifyAudit } from "@/lib/api";
@@ -32,9 +33,10 @@ async function ChainStatus() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         {res.data ? (
           <p className={`text-sm font-medium ${res.data.ok ? "text-ok-text" : "text-fail-text"}`}>
+            <CheckResultIcon passed={res.data.ok} />{" "}
             {res.data.ok
-              ? `✓ Chain intact: ${res.data.entries} entries verified just now`
-              : `✕ Chain broken at entry #${res.data.broken_at}: ${res.data.reason}`}
+              ? `Chain intact: ${res.data.entries} entries verified just now`
+              : `Chain broken at entry #${res.data.broken_at}: ${res.data.reason}`}
             {res.data.head_hash && <span className="ml-2 font-normal text-faint">head <Mono>{res.data.head_hash.slice(0, 16)}…</Mono></span>}
           </p>
         ) : (
@@ -98,7 +100,7 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
                 <td className="max-w-md px-4 py-2 text-xs">
                   {e.payload ? (
                     <details>
-                      <summary className="cursor-pointer text-body">{summarise(e.event_type, e.payload)}</summary>
+                      <DisclosureSummary className="text-body">{summarise(e.event_type, e.payload)}</DisclosureSummary>
                       <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-page p-2 text-[0.7rem]">{JSON.stringify(e.payload, null, 2)}</pre>
                     </details>
                   ) : (
@@ -114,9 +116,9 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
         </table>
       </div>
       <div className="flex gap-3 text-sm">
-        {before && <Link href="/audit" className="text-body hover:underline">← Newest</Link>}
+        {before && <Link href="/audit" className="text-body hover:underline"><LinkArrow direction="left" /> Newest</Link>}
         {oldest && oldest > 1 && entries.length === PAGE_SIZE && (
-          <Link href={`/audit?before=${oldest}`} className="text-body hover:underline">Older entries →</Link>
+          <Link href={`/audit?before=${oldest}`} className="text-body hover:underline">Older entries <LinkArrow /></Link>
         )}
       </div>
     </div>
@@ -126,6 +128,15 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
 function summarise(eventType: string, payload: Record<string, unknown>): string {
   if (eventType === "ask") return `${payload.decision}: ${String(payload.question).slice(0, 80)}`;
   if (eventType === "review") return `${payload.outcome} answer #${payload.ask_seq}`;
-  if (eventType === "signature_refused") return `refused (${payload.code}) for answer #${payload.ask_seq}`;
+  if (eventType === "signature_refused") {
+    return payload.draft_seq
+      ? `refused (${payload.code}) for draft #${payload.draft_seq}`
+      : `refused (${payload.code}) for answer #${payload.ask_seq}`;
+  }
+  if (eventType === "draft") {
+    const revision = payload.revises ? ` (v${payload.version}, revises audit #${payload.revises})` : "";
+    return `draft ${payload.number} generated for ${payload.client}${revision}`;
+  }
+  if (eventType === "draft_review") return `${payload.outcome} draft #${payload.draft_seq}`;
   return Object.keys(payload).slice(0, 4).join(", ");
 }

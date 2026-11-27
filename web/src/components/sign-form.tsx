@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { signAnswer, type SignState } from "@/app/actions";
+import { signAnswer, signDraft, type SignState } from "@/app/actions";
 
 const INITIAL: SignState = { result: null, error: null };
 
@@ -10,8 +10,14 @@ const field = "rounded-lg border border-line bg-white px-3 py-2 text-sm text-str
 
 // Electronic signature: the password is re-entered for every signature, and the
 // meaning of the signature is shown before it is applied.
-export function SignForm({ askSeq, signerName }: { askSeq: number; signerName: string }) {
-  const [state, formAction, pending] = useActionState(signAnswer.bind(null, askSeq), INITIAL);
+export function SignForm({ askSeq, draftSeq, signerName, approvalBlocked = false }: {
+  askSeq?: number; draftSeq?: number; signerName: string; approvalBlocked?: boolean;
+}) {
+  const action = draftSeq !== undefined ? signDraft.bind(null, draftSeq) : signAnswer.bind(null, askSeq ?? 0);
+  const [state, formAction, pending] = useActionState(action, INITIAL);
+  const approveMeans = draftSeq !== undefined
+    ? "checked against the client register and master template, and approved for issue to the client for signature"
+    : "reviewed against the cited sources and released for use";
 
   if (state.result) {
     return (
@@ -25,7 +31,7 @@ export function SignForm({ askSeq, signerName }: { askSeq: number; signerName: s
     <form action={formAction} aria-busy={pending} className="flex flex-col gap-3">
       <p className="text-sm leading-relaxed text-body">
         Signing as <span className="font-semibold text-strong">{signerName}</span>. Approve means{" "}
-        <em>reviewed against the cited sources and released for use</em>. Reject means it is not released.
+        <em>{approveMeans}</em>. Reject means it is not released.
       </p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-muted">Reason (required to reject)</span>
@@ -35,14 +41,14 @@ export function SignForm({ askSeq, signerName }: { askSeq: number; signerName: s
         <span className="text-muted">Signing password</span>
         <input name="password" type="password" required autoComplete="current-password" className={field} />
       </label>
-      {state.error && <p className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{state.error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button name="decision" value="approve" disabled={pending}
-          className="rounded-lg bg-ok-text px-4 py-2 text-sm font-semibold text-white transition-transform active:scale-[0.97] disabled:cursor-wait disabled:opacity-40">
+        <button name="decision" value="approve" disabled={pending || approvalBlocked}
+          className="rounded-lg bg-ok-text px-4 py-2 text-sm font-semibold text-white enabled:hover:bg-ok-deep enabled:active:bg-ok-pressed motion-safe:transition-colors motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-40">
           {pending ? "Signing…" : "Approve and sign"}
         </button>
         <button name="decision" value="reject" disabled={pending}
-          className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-fail-text ring-1 ring-inset ring-fail/40 transition-transform active:scale-[0.97] disabled:cursor-wait disabled:opacity-40">
+          className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-fail-text ring-1 ring-inset ring-fail/40 enabled:hover:bg-fail-bg enabled:active:ring-fail motion-safe:transition-colors motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-40">
           {pending ? "Signing…" : "Reject and sign"}
         </button>
       </div>
