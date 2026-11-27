@@ -58,13 +58,16 @@ def _client(client_id: str) -> dict:
 
 
 def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = None, *,
-             today: date | None = None, draft_ref: str | None = None) -> dict:
+             today: date | None = None, draft_ref: str | None = None, client: dict | None = None,
+             profile: dict | None = None) -> dict:
+    """`client` and `profile` are the client's library record and confirmed profile (the demo register's
+    when not given). Only this client's profile ever prefills an answer."""
     try:
         pack = packs.load_pack(type_id)
     except PackError as e:
         raise _refused("unknown", str(e)) from e
-    client = _client(client_id)
-    profile = packs.client_profile(client_id)
+    client = client or _client(client_id)
+    profile = packs.client_profile(client_id) if profile is None else profile
     today = today or date.today()
 
     # answers first, then the rules they trigger, then answers again (defaults may come from rules)
@@ -110,18 +113,22 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
                    for i in pr.checks(instance)]
 
     layout_issues = dg.check_layout(instance, layout, model_sha)
-    caption = f"Figure 1: {pack['sop']['title']}, swimlane flowchart. Step numbers match section {sections.get('procedure', '?')}."
+    caption = (f"Figure 1: {pack['sop']['title']}, swimlane flowchart. Each lane is a role; "
+               f"step numbers match the steps of section {sections.get('procedure', '?')}.")
+    key = ("Key: rounded box, start or end; box, a step; diamond, a decision; box with side bars, a step carried out "
+           "under another procedure; dashed line, a loop back. Colours repeat the shapes.")
     if layout_issues:
-        diagram_block = {"kind": "diagram", "status": "pending" if not layout else "invalid", "caption": caption,
+        diagram_block = {"kind": "diagram", "status": "pending" if not layout else "invalid", "caption": caption, "key": key,
                          "issues": [i["message"] for i in layout_issues]}
     else:
         drawing = dg.draw(instance, layout, caption)
-        diagram_block = {"kind": "diagram", "status": "ready", "caption": caption, "svg": dg.to_svg(drawing),
+        print_pt, print_pages = dg.print_plan(drawing, layout, word.FIG_W_MM, word.FIG_H_MM)
+        diagram_block = {"kind": "diagram", "status": "ready", "caption": caption, "key": key, "svg": dg.to_svg(drawing),
                          "width": drawing["width"], "height": drawing["height"],
-                         "print_pt": dg.label_pt(drawing, word.TEXT_W_MM)}
-        if diagram_block["print_pt"] < dg.MIN_LABEL_PT:
+                         "print_pt": print_pt, "print_pages": print_pages}
+        if print_pt < dg.MIN_LABEL_PT:
             warnings.append({"code": "D-04", "where": None, "label": "Flowchart",
-                             "message": f"Flowchart labels print at {diagram_block['print_pt']} pt on A4. "
+                             "message": f"Flowchart labels print at {print_pt} pt on A4 landscape. "
                                         "Consider fewer lanes or shorter role titles."})
 
     blocks, coverage = doc.assemble(pack, scope, ctx, instance, included, rules=rules, today=today.isoformat(),
@@ -161,13 +168,15 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
         "client": client_id, "client_name": client["short_name"],
         "questions": items, "rules": {"flags": rules["flags"], "cite": rules["cite"], "fired": rules["fired"]},
         "procedure": {"model_sha": model_sha, "title": sop["title"],
-                      "lanes": [{"id": l["id"], "role": l["role"], "label": l["label"], "lines": l["lines"]}
-                                for l in instance["lanes"]],
-                      "header": instance["header"],
+                      "lanes": [{"id": l["id"], "role": l["role"], "label": l["label"], "lines": l["lines"],
+                                 "min_h": l["min_h"]} for l in instance["lanes"]],
+                      "title_w": instance["title_w"],
+                      "page": {"w": word.FIG_W_MM, "h": word.FIG_H_MM},
                       "phases": instance["phases"],
                       "nodes": [{k: n[k] for k in ("id", "kind", "lane", "phase", "step", "text", "label", "lines", "w", "h")}
                                 for n in instance["nodes"]],
-                      "edges": [{k: e.get(k) for k in ("id", "from", "to", "kind", "label")} for e in instance["edges"]]},
+                      "edges": [{k: e.get(k) for k in ("id", "from", "to", "kind", "label", "label_w")}
+                                for e in instance["edges"]]},
         "preview": blocks, "coverage": coverage, "issues": issues, "warnings": warnings,
         "layout_ok": not layout_issues, "ready": not issues,
         "_instance": instance,
@@ -183,13 +192,17 @@ def public(result: dict) -> dict:
 
 def evaluate_for(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str, answers: dict,
                  layout: dict | None, revises: int | None = None) -> dict:
+    from app.sop import workspace
     p = drafting.persona(conn, persona_id)
-    if not drafting.may_draft(p, client_id):
-        raise _refused("not_allowed", "You cannot draft documents for this client.")
+    if not workspace.may_draft_sop(p):
+        raise _refused("not_allowed", "Only PQP people who draft documents can prepare SOPs.")
+    record = workspace.client_record(conn, client_id)
+    if record is None:
+        raise _refused("unknown", "This client is not in the client library.")
     number = None
     if revises is not None:
         number = drafting.revision_parent(conn, p, type_id, client_id, revises)["number"]
-    return evaluate(type_id, client_id, answers, layout, draft_ref=number)
+    return evaluate(type_id, client_id, answers, layout, draft_ref=number, client=record, profile=record["profile"])
 
 
 def _recorded_answers(result: dict) -> dict:
@@ -201,8 +214,7 @@ def _recorded_answers(result: dict) -> dict:
 def _files(result: dict, layout: dict, *, stamp: str, approved: bool, footer: str, author: str,
            signature: str | None = None) -> tuple[bytes, bytes]:
     drawing = dg.draw(result["_instance"], layout, next(b for b in result["preview"] if b["kind"] == "diagram")["caption"])
-    pages = dg.print_pages(drawing, layout, result["_instance"], page_w_mm=word.TEXT_W_MM,
-                           page_h_mm=word.FIGURE_H_MM, next_page_h_mm=word.NEXT_FIGURE_H_MM)
+    pages = dg.print_pages(drawing, layout, page_w_mm=word.FIG_W_MM, page_h_mm=word.FIG_H_MM)
     content = word.build_docx(
         result["preview"], stamp=stamp, approved=approved, footer=footer,
         title=f"{result['procedure']['title']} (draft)", author=author, pages=pages, signature=signature)
@@ -218,9 +230,16 @@ def _footer(result: dict, number: str, version: int) -> str:
 def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id: str, answers: dict,
              layout: dict | None, *, revises: int | None = None, today: date | None = None) -> dict:
     """Check everything again, assign the number, write the Word draft and record it. Caller commits."""
+    from app.sop import workspace
     p = drafting.persona(conn, persona_id)
-    if not drafting.may_draft(p, client_id):
-        raise _refused("not_allowed", "You cannot draft documents for this client.")
+    if not workspace.may_draft_sop(p):
+        raise _refused("not_allowed", "Only PQP people who draft documents can prepare SOPs.")
+    record = workspace.client_record(conn, client_id)
+    if record is None:
+        raise _refused("unknown", "This client is not in the client library.")
+    if record["status"] != "confirmed":
+        raise _refused("not_ready", f"{record['short_name']} is a new client: a PQP person other than the one who "
+                                    "added it must confirm its profile before an SOP is generated.")
     try:
         pack = packs.load_pack(type_id)
     except PackError as e:
@@ -230,11 +249,12 @@ def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id:
     parent = drafting.revision_parent(conn, p, type_id, client_id, revises) if revises is not None else None
     number, version = (parent["number"], parent.get("version", 1) + 1) if parent else (
         drafting.next_number(conn, pack["sop"], today.year), 1)
-    result = evaluate(type_id, client_id, answers, layout, today=today, draft_ref=number)
+    result = evaluate(type_id, client_id, answers, layout, today=today, draft_ref=number, client=record,
+                      profile=record["profile"])
     if not result["ready"]:
         raise _refused("not_ready", "The draft is not ready.",
                        [{"label": i["label"], "issue": i["message"]} for i in result["issues"]])
-    client = _client(client_id)
+    client = record
     content, png = _files(result, layout, stamp=DRAFT_STAMP, approved=False,
                           footer=_footer(result, number, version), author=p.name)
     filename = drafting._filename(number, client, "DRAFT", version)
@@ -254,6 +274,8 @@ def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id:
         "warnings": result["warnings"],
         "coverage": [{"id": c["id"], "applies": c["applies"], "met_by": c["met_by"]} for c in result["coverage"]],
     }
+    if record["source"] == "library":   # a client added in the app: keep what the draft was built for
+        payload["client_record"] = {k: record[k] for k in ("legal_name", "short_name", "profile")}
     recorded = append_event(conn, f"user:{p.id}", "draft", payload)
     return {"seq": recorded["seq"], "number": number, "filename": filename, "file_sha256": sha,
             "receipt": {"audit_seq": recorded["seq"], "audit_hash": recorded["hash"]}}
@@ -265,8 +287,10 @@ def _rebuild(payload: dict) -> dict | None:
     if pack["sha256"] != payload["template"]["sha256"]:
         return None
     answers = {k: {"value": v["value"], "by": v["by"], "note": v.get("note")} for k, v in payload["answers"].items()}
+    record = payload.get("client_record")
     return evaluate(payload["template"]["id"], payload["client"], answers, payload.get("layout"),
-                    today=date.fromisoformat(payload["date"]), draft_ref=payload["number"])
+                    today=date.fromisoformat(payload["date"]), draft_ref=payload["number"],
+                    client=record, profile=record["profile"] if record else None)
 
 
 def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dict]:
@@ -302,7 +326,10 @@ def approved_file(payload: dict, signature: str, signer_name: str) -> tuple[str,
     if result is None:
         raise SignatureRefused("not_in_force", "The knowledge pack changed after this draft was made. "
                                                "Generate the draft again from the current pack.")
-    client = _client(payload["client"])
+    if not result["layout_ok"]:
+        raise SignatureRefused("not_in_force", "The flowchart of this draft was laid out by an earlier version "
+                                               "of the engine. Generate the draft again.")
+    client = payload.get("client_record") or _client(payload["client"])
     version = payload.get("version", 1)
     content, _ = _files(result, payload["layout"], stamp=ISSUE_STAMP, approved=True,
                         footer=_footer(result, payload["number"], version), author=signer_name, signature=signature)

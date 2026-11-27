@@ -1,7 +1,7 @@
 import csv
+import hmac
 import io
 import json
-import hmac
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -10,8 +10,8 @@ from datetime import date
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import drafting
@@ -29,7 +29,15 @@ from app.review import SignatureRefused, answer_status, decide, queue
 from app.runs import audit_entries, chat_detail, list_runs, run_detail
 from app.sop import engine as sop_engine
 from app.sop import pack as sop_packs
-from app.team import TEAMS, TeamInputRefused, answer_request, ask_team, requests, waiting_count
+from app.sop import workspace as sop_workspace
+from app.team import (
+    TEAMS,
+    TeamInputRefused,
+    answer_request,
+    ask_team,
+    requests,
+    waiting_count,
+)
 
 
 @asynccontextmanager
@@ -519,7 +527,10 @@ def sop_types(persona: str) -> dict:
             p = drafting.persona(conn, persona)
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
-    return {"types": sop_packs.summaries(), "clients": drafting.draftable_clients(p)}
+        clients = sop_workspace.library(conn, p) if sop_workspace.may_draft_sop(p) else []
+    return {"types": sop_packs.summaries(),
+            "clients": [{"id": c["id"], "name": c["legal_name"], "short_name": c["short_name"], "status": c["status"],
+                         "created_by_name": c["created_by_name"], "can_confirm": c["can_confirm"]} for c in clients]}
 
 
 class SopInputs(BaseModel):
@@ -556,6 +567,129 @@ def sop_draft_create(req: SopInputs) -> dict:
             raise _drafting_error(e) from e
         conn.commit()
     return result
+
+
+# --- SOPs for any client: the client library, SOPs in progress, client invitations (app/sop/workspace)
+
+class SopClientNew(BaseModel):
+    persona: str = Field(max_length=64)
+    legal_name: str = Field(max_length=200)
+    short_name: str = Field(max_length=60)
+
+
+class SopClientConfirm(BaseModel):
+    persona: str = Field(max_length=64)
+    session: str = Field(max_length=40)
+
+
+class SopSessionNew(BaseModel):
+    persona: str = Field(max_length=64)
+    type: str = Field(max_length=10, pattern=r"^[A-Z]{2}-\d{2}$")
+    client: str = Field(max_length=40)
+
+
+class SopSessionRead(BaseModel):
+    persona: str = Field(max_length=64)
+    client: str | None = Field(default=None, max_length=40)
+    layout: dict | None = None
+
+
+class SopSessionAnswers(BaseModel):
+    persona: str = Field(max_length=64)
+    client: str = Field(max_length=40)     # the client on the person's screen: must be the session's
+    patch: dict
+
+
+class SopSessionInvite(BaseModel):
+    persona: str = Field(max_length=64)
+    client: str = Field(max_length=40)
+    questions: list[str] = Field(max_length=100)
+
+
+class SopSessionGenerate(BaseModel):
+    persona: str = Field(max_length=64)
+    client: str = Field(max_length=40)
+    layout: dict | None = None
+
+
+class SopInvitationAnswers(BaseModel):
+    patch: dict
+
+
+def _workspace(write: bool, fn, *args):
+    with (pool if write else read_pool).connection() as conn:
+        try:
+            out = fn(conn, *args)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+        if write:
+            conn.commit()
+    return out
+
+
+@app.post("/sop/clients")
+def sop_client_create(req: SopClientNew) -> dict:
+    """Add a client to the library. It stays pending until another PQP person confirms its profile."""
+    record = _workspace(True, sop_workspace.create_client, req.persona, req.legal_name, req.short_name)
+    return {k: record[k] for k in ("id", "legal_name", "short_name", "status")}
+
+
+@app.post("/sop/clients/{client_id}/confirm")
+def sop_client_confirm(client_id: str, req: SopClientConfirm) -> dict:
+    record = _workspace(True, sop_workspace.confirm_client, req.persona, client_id, req.session)
+    return {k: record[k] for k in ("id", "legal_name", "short_name", "status", "confirmed_by_name")}
+
+
+@app.post("/sop/sessions")
+def sop_session_create(req: SopSessionNew) -> dict:
+    return {"id": _workspace(True, sop_workspace.start_session, req.persona, req.type, req.client)}
+
+
+@app.get("/sop/sessions")
+def sop_session_list(persona: str) -> list[dict]:
+    return _workspace(False, sop_workspace.list_sessions, persona)
+
+
+@app.post("/sop/sessions/{session_id}/view")
+def sop_session_view(session_id: str, req: SopSessionRead) -> dict:
+    """The SOP in progress: questions, preview, checks, its client and invitation. Records nothing."""
+    return _workspace(False, sop_workspace.session_view, req.persona, session_id, req.layout, req.client)
+
+
+@app.post("/sop/sessions/{session_id}/answers")
+def sop_session_answers(session_id: str, req: SopSessionAnswers) -> dict:
+    """Save changed answers, refused unless the session belongs to the client on the person's screen."""
+    def save(conn, persona, sid, client, patch):
+        sop_workspace.save_answers(conn, persona, sid, client, patch)
+        return sop_workspace.session_view(conn, persona, sid, None, client)
+    return _workspace(True, save, req.persona, session_id, req.client, req.patch)
+
+
+@app.post("/sop/sessions/{session_id}/invitations")
+def sop_session_invite(session_id: str, req: SopSessionInvite) -> dict:
+    """A 24-hour link for the client to answer the chosen questions. The token is returned only here."""
+    return _workspace(True, sop_workspace.invite, req.persona, session_id, req.client, req.questions)
+
+
+@app.post("/sop/sessions/{session_id}/drafts")
+def sop_session_generate(session_id: str, req: SopSessionGenerate) -> dict:
+    return _workspace(True, sop_workspace.generate, req.persona, session_id, req.client, req.layout)
+
+
+@app.get("/sop/invitations/{token}")
+def sop_invitation(token: str) -> dict:
+    """What the invited client sees: only the questions sent to it."""
+    return _workspace(False, sop_workspace.invitation_view, token)
+
+
+@app.post("/sop/invitations/{token}/answers")
+def sop_invitation_answers(token: str, req: SopInvitationAnswers) -> dict:
+    return _workspace(True, sop_workspace.answer_invitation, token, req.patch)
+
+
+@app.post("/sop/invitations/{token}/submit")
+def sop_invitation_submit(token: str) -> dict:
+    return _workspace(True, sop_workspace.submit_invitation, token)
 
 
 @app.get("/q9")

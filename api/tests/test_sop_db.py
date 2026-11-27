@@ -57,9 +57,11 @@ def test_an_unfinished_sop_draft_is_refused_and_records_nothing(conn):
     assert conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0] == before
 
 
-def test_only_people_on_the_engagement_may_draft_an_sop(conn):
+def test_anyone_at_pqp_who_drafts_may_prepare_an_sop_for_any_client(conn):
+    # the Kingsley consultant may prepare Bluefield's SOP; the read-only auditor may not
+    assert engine.evaluate_for(conn, "test-consultant-ferrowmoor", "QS-03", "halcyra", {}, None)["client"] == "halcyra"
     with pytest.raises(drafting.DraftRefused) as e:
-        engine.evaluate_for(conn, "test-consultant-ferrowmoor", "QS-03", "halcyra", {}, None)
+        engine.evaluate_for(conn, "pqp-auditor", "QS-03", "halcyra", {}, None)
     assert e.value.code == "not_allowed"
 
 
@@ -78,7 +80,7 @@ def test_generate_records_every_value_and_the_draft_joins_the_shared_list(conn):
     assert detail["kind"] == "sop" and detail["template"]["unchanged"]
     kinds = {b["kind"] for b in detail["preview"]}
     assert {"notice", "steps", "diagram"} <= kinds
-    assert drafting.draft_detail(conn, "test-consultant-ferrowmoor", out["seq"]) is None  # client wall
+    assert drafting.draft_detail(conn, "test-consultant-ferrowmoor", out["seq"])["client_name"] == "Bluefield"  # all of PQP
     name, content = drafting.draft_file(conn, AUTHOR, out["seq"], "draft")
     doc = Document(io.BytesIO(content))
     header = "\n".join(p.text for p in doc.sections[0].header.paragraphs)

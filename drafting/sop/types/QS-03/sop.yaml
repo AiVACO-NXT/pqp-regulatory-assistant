@@ -69,11 +69,11 @@ sections:
           would otherwise deem unacceptable.
         basis: [Q9R1-1-not-justify]
 
-  - id: responsibilities
-    title: Responsibilities
-    generate: responsibilities
+  - id: terms
+    title: Definitions, acronyms and related documents
 
   - id: definitions
+    parent: terms
     title: Definitions
     generate: definitions
     terms:
@@ -93,11 +93,39 @@ sections:
       - Severity
       - {term: Detectability, when: {eq: [answers.use_detectability, true]}}
 
-  - id: procedure
-    title: Procedure
-    generate: procedure
+  - id: acronyms
+    parent: terms
+    title: Acronyms
+    generate: acronyms
+    acronyms:
+      - {term: CAPA, meaning: Corrective and preventive action}
+      - {term: FMEA, meaning: Failure mode effects analysis, when: {includes: [answers.tools, fmea]}}
+      - {term: FMECA, meaning: "Failure mode, effects and criticality analysis", when: {includes: [answers.tools, fmeca]}}
+      - {term: FTA, meaning: Fault tree analysis, when: {includes: [answers.tools, fta]}}
+      - {term: GMP, meaning: Good manufacturing practice}
+      - {term: HACCP, meaning: Hazard analysis and critical control points, when: {includes: [answers.tools, haccp]}}
+      - {term: HAZOP, meaning: Hazard operability analysis, when: {includes: [answers.tools, hazop]}}
+      - {term: PHA, meaning: Preliminary hazard analysis, when: {includes: [answers.tools, pha]}}
+      - {term: QA, meaning: Quality assurance}
+      - {term: QP, meaning: Qualified Person, when: {eq: [rules.qp_site, true]}}
+      - {term: QRM, meaning: Quality risk management}
+      - {term: SOP, meaning: Standard operating procedure}
+
+  - id: references
+    parent: terms
+    title: Related documents
+    generate: references
+
+  - id: general
+    title: General requirements
+
+  - id: responsibilities
+    parent: general
+    title: Responsibilities
+    generate: responsibilities
 
   - id: formality
+    parent: general
     title: Levels of formality
     blocks:
       - p: >-
@@ -117,6 +145,7 @@ sections:
         basis: [Q9R1-5.1-embedded]
 
   - id: scales
+    parent: general
     title: Risk scales
     blocks:
       - p: >-
@@ -132,6 +161,7 @@ sections:
         basis: [Q9R1-4.3-descriptors]
 
   - id: acceptance
+    parent: general
     title: Risk levels, acceptance and review
     blocks:
       - p: "{{scoring_rule}}"
@@ -149,6 +179,7 @@ sections:
         basis: [Q9R1-4.6-frequency, Q9R1-4.6-mechanism]
 
   - id: tools
+    parent: general
     title: Risk management tools
     blocks:
       - p: "The following tools may be used, as the level of formality requires:"
@@ -157,6 +188,7 @@ sections:
         basis: [Q9R1-5-tools]
 
   - id: subjectivity
+    parent: general
     title: Managing subjectivity
     blocks:
       - p: >-
@@ -167,6 +199,7 @@ sections:
         basis: [Q9R1-5.3-controls]
 
   - id: availability
+    parent: general
     title: Product availability risks
     when: {eq: [answers.include_availability, true]}
     blocks:
@@ -179,14 +212,12 @@ sections:
         basis: [Q9R1-6.1-availability]
 
   - id: records
+    parent: general
     title: Records
     generate: records
 
-  - id: references
-    title: References
-    generate: references
-
   - id: training
+    parent: general
     title: Training
     blocks:
       - p: >-
@@ -194,11 +225,11 @@ sections:
           and QRM leads and team members are trained in the tools they use, before they take part.
         basis: [Q9R1-6-training]
 
-  - id: history
-    title: Revision history
-    generate: history
+  - id: procedure
+    title: Procedure
+    generate: procedure
+    diagram: start          # the flowchart opens the section; the step tables follow
 
-  - id: flowchart
-    title: "Appendix: Flowchart"
-    appendix: true
-    generate: diagram
+  - id: history
+    title: History of changes
+    generate: history

@@ -26,11 +26,12 @@
      "basis": ["C"]}
   ],
   "phases": [
-    {"id": "initiate", "title": "Initiate"},
-    {"id": "assess", "title": "Assess the risk"},
-    {"id": "control", "title": "Control the risk"},
-    {"id": "document", "title": "Document and communicate"},
-    {"id": "review", "title": "Review"}
+    {"id": "initiate", "title": "Risk identification and initiation"},
+    {"id": "assess", "title": "Risk analysis and evaluation"},
+    {"id": "control", "title": "Risk control"},
+    {"id": "document", "title": "Risk documentation"},
+    {"id": "communicate", "title": "Risk communication"},
+    {"id": "review", "title": "Risk review"}
   ],
   "nodes": [
     {"id": "qrm.start", "kind": "start", "label": "Need for QRM identified", "lane": "init", "phase": "initiate",
@@ -94,10 +95,10 @@
        {"text": "Review and approve the QRM record."}
      ],
      "records": ["QA approval of the QRM record"], "basis": ["C"]},
-    {"id": "qrm.communicate", "kind": "task", "label": "Communicate outcome", "lane": "lead", "phase": "document",
+    {"id": "qrm.communicate", "kind": "task", "label": "Communicate outcome", "lane": "lead", "phase": "communicate",
      "text": "Communicate the outcome to {{recipients|list}}.",
      "records": ["Record of the communication"], "basis": ["Q9R1-4.5-document"]},
-    {"id": "qrm.register", "kind": "task", "label": "Enter in risk register", "lane": "lead", "phase": "document",
+    {"id": "qrm.register", "kind": "task", "label": "Enter in risk register", "lane": "lead", "phase": "communicate",
      "text": "Enter each accepted risk in the risk register with a review date set by its risk level ({{ref:table.risk_levels}}).",
      "records": ["Risk register entry with its review date"], "basis": ["Q9R1-4.6-frequency"]},
     {"id": "qrm.review", "kind": "task", "label": "Review the risk", "lane": "lead", "phase": "review",

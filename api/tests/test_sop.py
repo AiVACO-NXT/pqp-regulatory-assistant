@@ -8,6 +8,7 @@ The flowchart layout is computed by the web tier's ELK module; these tests run t
 
 import copy
 import io
+import itertools
 import json
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ import pytest
 from docx import Document
 
 from app.corpus import REPO_ROOT
-from app.sop import conditions, diagram, engine, pack_check
+from app.sop import conditions, diagram, engine, pack_check, word
 from app.sop.pack import load_pack
 from app.sop.text import plain
 
@@ -149,7 +150,7 @@ def test_every_jump_in_the_diagram_is_written_in_the_text():
     assert steps["5.3.3"] == "Then go back to 5.2.4."              # the re-assessment loop
     assert "If not accepted: go back to 5.3.1" in steps["5.3.4"]
     assert steps["5.2.6"] == "Then go to 5.3.4."                    # embedded route joins acceptance
-    assert "the procedure ends" in steps["5.5.2"]
+    assert "the procedure ends" in steps["5.6.2"]
 
 
 def test_an_unused_route_removes_its_step_and_renumbers():
@@ -195,13 +196,33 @@ def test_the_layout_is_accepted_and_the_draft_is_ready():
 
 
 @needs_node
+def test_lanes_run_across_the_page_and_the_procedure_reads_left_to_right():
+    result, _, layout = ready("halcyra")
+    lanes = layout["lanes"]
+    assert layout["schema"] == "gxp.layout/v2" and [l["id"] for l in lanes] == ["init", "dm", "lead", "team", "qa"]
+    assert all(a["y"] + a["h"] <= b["y"] + 0.5 for a, b in itertools.pairwise(lanes))     # rows, top to bottom
+    boxes = layout["nodes"]
+    for e in result["procedure"]["edges"]:
+        if e["kind"] != "rework":   # the flow never goes back to the left, except in a loop
+            assert boxes[e["to"]]["x"] + 0.5 >= boxes[e["from"]]["x"], e["id"]
+    for r in layout["edges"].values():   # no label is written over a step
+        lb = r.get("label")
+        assert lb is None or not any(min(lb["x"] + lb["w"], b["x"] + b["w"]) - max(lb["x"], b["x"]) > 1
+                                     and min(lb["y"] + lb["h"], b["y"] + b["h"]) - max(lb["y"], b["y"]) > 1
+                                     for b in boxes.values())
+
+
+@needs_node
 def test_a_box_moved_into_another_lane_or_a_stale_layout_is_refused():
     _, answers, layout = ready("halcyra")
     moved = copy.deepcopy(layout)
     lanes = {l["id"]: l for l in moved["lanes"]}
-    moved["nodes"]["qrm.appoint"]["x"] = lanes["team"]["x"] + 5
+    moved["nodes"]["qrm.appoint"]["y"] = lanes["team"]["y"] + 5
     check = engine.evaluate("QS-03", "halcyra", answers, moved, today=TODAY)
     assert any("outside its role's lane" in i["message"] for i in check["issues"])
+    old = copy.deepcopy(layout) | {"schema": "gxp.layout/v1"}
+    check = engine.evaluate("QS-03", "halcyra", answers, old, today=TODAY)
+    assert any("earlier version of the engine" in i["message"] for i in check["issues"])
     changed = answers | {"use_detectability": {"value": True, "by": "client"},
                          "detectability_scale": answers["severity_scale"]}
     stale = engine.evaluate("QS-03", "halcyra", changed, layout, today=TODAY)
@@ -219,13 +240,18 @@ def test_the_same_input_draws_the_same_svg_and_layout():
 
 
 @needs_node
-def test_print_pages_cut_no_box_and_keep_labels_legible():
+def test_the_flowchart_prints_on_one_landscape_page_or_is_cut_between_columns():
     result, _, layout = ready("ferrowmoor")
-    instance = result["_instance"]
-    drawing = diagram.draw(instance, layout, "test")
-    pages = diagram.print_pages(drawing, layout, instance, page_w_mm=170, page_h_mm=232, next_page_h_mm=244, dpi=96)
-    assert 1 <= len(pages) <= 3 and all(w <= 170.5 and h <= 245 for _, w, h in pages)
-    assert diagram.label_pt(drawing, 170) >= diagram.MIN_LABEL_PT
+    drawing = diagram.draw(result["_instance"], layout, "test")
+    pages = diagram.print_pages(drawing, layout, page_w_mm=word.FIG_W_MM, page_h_mm=word.FIG_H_MM, dpi=96)
+    assert len(pages) == 1 and pages[0][1] <= word.FIG_W_MM + 0.5 and pages[0][2] <= word.FIG_H_MM + 0.5
+    assert diagram.print_plan(drawing, layout, word.FIG_W_MM, word.FIG_H_MM) >= (diagram.MIN_LABEL_PT, 1)
+    # a page too narrow for it: several pages, each repeating the lane titles, no step cut in two
+    m, whole = diagram.print_scale(drawing, 150, word.FIG_H_MM)
+    _, cuts = diagram._cuts(drawing, layout, m, 150)
+    narrow = diagram.print_pages(drawing, layout, page_w_mm=150, page_h_mm=word.FIG_H_MM, dpi=96)
+    assert not whole and len(narrow) == len(cuts) + 1 >= 2 and all(w <= 150.5 for _, w, _ in narrow)
+    assert all(not (b["x"] < c < b["x"] + b["w"]) for c in cuts for b in layout["nodes"].values())
 
 
 # --- the Word file ------------------------------------------------------------------------------
@@ -235,13 +261,41 @@ def test_the_word_file_has_the_notice_the_steps_and_the_flowchart():
     result, _, layout = ready("ferrowmoor")
     content, _ = engine._files(result, layout, stamp=engine.DRAFT_STAMP, approved=False, footer="x", author="t")
     doc = Document(io.BytesIO(content))
-    text = "\n".join(p.text for p in doc.paragraphs)
+    cells = [c.text for t in doc.tables for row in t.rows for c in row.cells]
+    text = "\n".join([p.text for p in doc.paragraphs] + cells)
     assert "Not a compliance-ready document" in text
-    assert "5.1.1\tProcess owner: Raise a QRM request" in text
+    steps = next(t for t in doc.tables if [c.text for c in t.rows[0].cells] == ["Responsible role", "Step", "Action"])
+    first = [c.text for c in steps.rows[1].cells]
+    assert first[:2] == ["Process owner", "5.1.1"] and first[2].startswith("Raise a QRM request")
     assert "KPS-QA-020 Change Control" in text and "[Corrective and preventive action (CAPA) SOP: not yet written]" in text
     assert len(doc.inline_shapes) >= 1
     header = "\n".join(p.text for p in doc.sections[0].header.paragraphs)
     assert engine.DRAFT_STAMP in header and "not yet SME-approved" in header
+
+
+@needs_node
+def test_the_word_file_is_laid_out_as_an_sop():
+    result, _, layout = ready("halcyra")
+    content, _ = engine._files(result, layout, stamp=engine.DRAFT_STAMP, approved=False, footer="x", author="t")
+    doc = Document(io.BytesIO(content))
+    # portrait, then the procedure opening on a landscape page with the flowchart, then portrait again
+    shapes = [s.page_width > s.page_height for s in doc.sections]
+    assert shapes == [False, True, False]
+    flow = doc.sections[1]
+    assert flow.page_width > flow.page_height
+    procedure = next(p for p in doc.paragraphs if p.style.name == "Heading 1" and p.text.endswith("Procedure"))
+    assert procedure.text == "5. Procedure" and not any(p.text.startswith("Appendix") for p in doc.paragraphs)
+    body = doc.element.body.xml
+    assert 'TOC \\o "1-2"' in body and "updateFields" in doc.settings.element.xml   # contents, page numbers by Word
+    tables = {tuple(c.text for c in t.rows[0].cells): t for t in doc.tables}
+    terms = tables[("Term", "Definition", "Source")]
+    assert len(terms.rows) == 1 + 14 and terms.rows[1].cells[0].text == "Decision maker(s)"
+    assert ("Role", "Responsibilities", "Steps") in tables and ("Record", "Made at step") in tables
+    control = doc.tables[0]
+    assert control.rows[0].cells[0].text == "Title" and control.rows[0].cells[1].text == "Quality risk management"
+    # the flowchart picture fits the landscape page it is on
+    shape = doc.inline_shapes[-1]
+    assert shape.width.mm <= word.FIG_W_MM + 0.5 and shape.height.mm <= word.FIG_H_MM + 0.5
 
 
 @needs_node

@@ -16,7 +16,7 @@ import yaml
 
 from app.corpus import REPO_ROOT
 
-ENGINE_VERSION = "sop-engine/0.1"
+ENGINE_VERSION = "sop-engine/0.2"
 PACKS = REPO_ROOT / "drafting" / "sop"
 PROFILES = REPO_ROOT / "drafting" / "registers" / "sop-profiles.yaml"
 TYPE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")

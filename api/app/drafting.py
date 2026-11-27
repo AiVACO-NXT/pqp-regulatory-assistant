@@ -63,7 +63,8 @@ MEANINGS = {
     "approve": "Approved internally: checked against the client register and master template, and approved for issue to the client for signature",
     "reject": "Rejected: not released, returned to its author",
 }
-STATUS = {"not_found": 404, "not_allowed": 403, "not_ready": 422, "unknown": 404, "revision_conflict": 409}
+STATUS = {"not_found": 404, "not_allowed": 403, "not_ready": 422, "unknown": 404, "revision_conflict": 409,
+          "exists": 409, "conflict": 409, "wrong_client": 409, "invalid": 422, "closed": 410}
 
 
 class DraftRefused(Exception):
@@ -706,13 +707,22 @@ SELECT a.seq, a.recorded_at, a.hash, a.prev_hash, a.record_canonical, a.payload,
 """
 
 
-def client_name(client_id: str) -> str:
-    """The client's short name from the register, for display; the id if it has left the register."""
-    return (load_register()["clients"].get(client_id) or {}).get("short_name", client_id)
+def client_name(client_id: str, payload: dict | None = None) -> str:
+    """The client's short name: from the register, or as recorded for a client added in the app."""
+    recorded = ((payload or {}).get("client_record") or {}).get("short_name")
+    return (load_register()["clients"].get(client_id) or {}).get("short_name") or recorded or client_id
 
 
 def _visible(viewer: Persona, payload: dict) -> bool:
+    if payload.get("kind") == "sop":   # SOPs: anyone at PQP may prepare one for any client, and see it
+        return viewer.tenant_id == payload["tenant"]
     return viewer.tenant_id == payload["tenant"] and payload["client"] in viewer.client_ids
+
+
+def _may_draft_for(viewer: Persona, payload: dict) -> bool:
+    if payload.get("kind") == "sop":
+        return viewer.role in DRAFTERS and viewer.tenant_id == "pqp"
+    return may_draft(viewer, payload["client"])
 
 
 def _status(review: dict | None) -> str:
@@ -729,7 +739,7 @@ def list_drafts(conn: psycopg.Connection, viewer_id: str) -> list[dict]:
             continue
         out.append({"seq": seq, "recorded_at": at.isoformat(), "number": payload["number"],
                     "template": payload["template"]["id"], "client": payload["client"],
-                    "client_name": client_name(payload["client"]),
+                    "client_name": client_name(payload["client"], payload),
                     "author": payload["persona"], "author_name": names.get(payload["persona"], payload["persona"]),
                     "status": _status(review), "version": payload.get("version", 1),
                     "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id})
@@ -753,7 +763,7 @@ def revision_parent(conn: psycopg.Connection, author: Persona, template_id: str,
     if row is None or not _visible(author, row[5]):
         raise DraftRefused("not_found", "The draft to revise could not be found.")
     payload, review = row[5], row[8]
-    if (payload["persona"] != author.id or not may_draft(author, client_id)
+    if (payload["persona"] != author.id or not _may_draft_for(author, payload)
             or payload["template"]["id"] != template_id or payload["client"] != client_id):
         raise DraftRefused("not_allowed", "Only the author can revise this draft for the same client and template.")
     if not review or review["outcome"] != "rejected":
@@ -787,12 +797,12 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
     successor = _next_revision(conn, seq) if rejected else None
     out = {"seq": seq, "hash": hash_, "recorded_at": at.isoformat(), "number": payload["number"],
            "template": template_view,
-           "client": payload["client"], "client_name": client_name(payload["client"]), "author": payload["persona"],
+           "client": payload["client"], "client_name": client_name(payload["client"], payload), "author": payload["persona"],
            "author_name": names.get(payload["persona"], payload["persona"]),
            "filename": payload["filename"], "file_sha256": payload["file_sha256"], "fields": fields,
            "preview": preview, "status": _status(review),
            "version": payload.get("version", 1), "revises": payload.get("revises"), "revised_by": successor,
-           "can_revise": rejected and successor is None and payload["persona"] == viewer.id and may_draft(viewer, payload["client"]),
+           "can_revise": rejected and successor is None and payload["persona"] == viewer.id and _may_draft_for(viewer, payload),
            "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id} | extra
     if review:
         out["review"] = {"outcome": review["outcome"], "reason": review["reason"], "signature": manifestation(review),
