@@ -6,6 +6,7 @@ import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from datetime import date
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from app import drafting
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -20,6 +22,7 @@ from app.config import settings
 from app.db import pool, read_pool
 from app.documents import get_document, list_documents
 from app.governance import proof, sources, trust
+from app.llm import complete_json
 from app.pipeline import ChatNotFound, ask, public_view
 from app.retrieval import retrieve
 from app.review import SignatureRefused, answer_status, decide, queue
@@ -131,6 +134,7 @@ def personas() -> list[dict]:
               JOIN tenants t ON t.id = u.tenant_id
               LEFT JOIN clients c ON c.id = ANY (u.client_ids)
              WHERE NOT u.is_test  -- test accounts are for the automated evaluation only
+               AND t.active       -- retired tenants keep their history but leave the switcher
              GROUP BY u.id, t.name
              ORDER BY u.role, u.id
             """
@@ -349,6 +353,151 @@ def sign_endpoint(ask_seq: int, req: SignRequest) -> dict:
     with pool.connection() as conn:
         try:
             result = decide(conn, req.persona, ask_seq, req.decision, req.password, req.reason)
+        except SignatureRefused as e:
+            conn.commit()
+            raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from e
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        conn.commit()
+    return result
+
+
+# --- document drafting -------------------------------------------------------------------
+
+def _drafting_error(e: drafting.DraftRefused) -> HTTPException:
+    return HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e), "issues": e.issues})
+
+
+@app.get("/drafting/templates")
+def drafting_templates(persona: str) -> dict:
+    """Templates, and the clients this person may draft for (none for auditors)."""
+    with read_pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return {"templates": drafting.template_summaries(), "clients": drafting.draftable_clients(p),
+            "rate_label": drafting.load_register()["pqp"]["rate_card"]["label"],
+            "register_notice": drafting.load_register()["notice"]}
+
+
+class DraftInputs(BaseModel):
+    persona: str = Field(max_length=64)
+    template: str = Field(max_length=40, pattern=r"^[a-z0-9-]+$")
+    client: str = Field(max_length=40)
+    inputs: dict = Field(default_factory=dict)
+    revises: int | None = Field(default=None, gt=0)
+
+
+@app.post("/drafting/evaluate")
+def drafting_evaluate(req: DraftInputs) -> dict:
+    """Resolve, check and preview a draft as the person fills it in. Records nothing."""
+    with read_pool.connection() as conn:
+        try:
+            number = None
+            if req.revises is not None:
+                author = drafting.persona(conn, req.persona)
+                number = drafting.revision_parent(conn, author, req.template, req.client, req.revises)["number"]
+            return drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs, number=number)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+
+
+class BriefRequest(BaseModel):
+    persona: str = Field(max_length=64)
+    template: str = Field(max_length=40, pattern=r"^[a-z0-9-]+$")
+    client: str = Field(max_length=40)
+    brief: str = Field(min_length=10, max_length=2000)
+
+
+@app.post("/drafting/brief")
+def drafting_brief(req: BriefRequest) -> dict:
+    """Quick mode: the AI reads the brief into fields; each value is checked against the brief's words
+    and still has to be confirmed. Counts against the hourly limit like a question."""
+    if not _within_limit(req.persona):
+        raise HTTPException(status_code=429, detail="The demo's hourly limit has been reached.")
+    with read_pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, req.persona)
+            if not drafting.may_draft(p, req.client):
+                raise drafting.DraftRefused("not_allowed", "You cannot draft documents for this client.")
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    try:
+        return drafting.read_brief(drafting.load_template(req.template), drafting.load_register(), req.client,
+                                   req.brief, date.today(), complete_json)
+    except drafting.DraftRefused as e:
+        raise _drafting_error(e) from e
+    except Exception as e:  # invariant 5: no fallback model; the person fills the form instead
+        raise HTTPException(status_code=503, detail=f"The brief could not be read ({type(e).__name__}). "
+                                                    "Fill in the fields instead.") from e
+
+
+@app.post("/drafts")
+def draft_create(req: DraftInputs) -> dict:
+    """Check everything again, assign the number, write the Word draft and record it."""
+    with pool.connection() as conn:
+        try:
+            result = drafting.generate(conn, req.persona, req.template, req.client, req.inputs, revises=req.revises)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+        conn.commit()
+    return result
+
+
+@app.get("/drafts")
+def drafts_list(persona: str) -> list[dict]:
+    with read_pool.connection() as conn:
+        try:
+            return drafting.list_drafts(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+
+
+@app.get("/drafts/count")
+def drafts_waiting(persona: str) -> dict:
+    with read_pool.connection() as conn:
+        try:
+            return {"waiting": drafting.waiting_count(conn, persona)}
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+
+
+@app.get("/drafts/{seq}")
+def draft_get(seq: int, persona: str) -> dict:
+    with read_pool.connection() as conn:
+        try:
+            detail = drafting.draft_detail(conn, persona, seq)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    if detail is None:
+        raise HTTPException(status_code=404, detail="No draft with this number is visible to you.")
+    return detail
+
+
+@app.get("/drafts/{seq}/file")
+def draft_download(seq: int, persona: str, kind: str = "draft") -> Response:
+    """The recorded Word file, served only if its SHA-256 still matches the audit record."""
+    if kind not in ("draft", "approved"):
+        raise HTTPException(status_code=422, detail="kind is draft or approved")
+    with read_pool.connection() as conn:
+        try:
+            found = drafting.draft_file(conn, persona, seq, kind)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such file visible to you.")
+    filename, content = found
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
+@app.post("/drafts/{seq}/review")
+def draft_review(seq: int, req: SignRequest) -> dict:
+    """Electronic signature on a draft: approve (produces the approved Word file) or reject."""
+    with pool.connection() as conn:
+        try:
+            result = drafting.review_draft(conn, req.persona, seq, req.decision, req.password, req.reason)
         except SignatureRefused as e:
             conn.commit()
             raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from e
