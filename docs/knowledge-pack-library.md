@@ -127,7 +127,7 @@ None at present. D2 was confirmed on 27 November 2026; the audit SOW template ca
 
 ## M. Implementation status (27 November 2026)
 
-Stage 1 is built: `api/app/library.py`, migration `013_knowledge_pack_library.sql`, the pages under
+Stages 1 and 2 are built: `api/app/library.py`, migration `013_knowledge_pack_library.sql`, the pages under
 `/library`, and `tests/test_library_db.py`.
 
 | Requirement | Status |
@@ -135,13 +135,13 @@ Stage 1 is built: `api/app/library.py`, migration `013_knowledge_pack_library.sq
 | LIB-01 to LIB-06 | Built: library page with search and filters; all PQP staff see it |
 | PACK-01 to PACK-06 | Built: template, worked example per region (screen and Word), questions, requirements, regions of every item |
 | ROLE-01, ROLE-02 | Built: any PQP staff member except read-only auditors acts as an SME; every action is in the audit log |
-| FB-01 to FB-05 | Built, except that FB-05 (resolution shown in a new version) shows the status set by a person; it is not computed |
+| FB-01 to FB-05 | Built: each feedback item also shows the first later version in which its item changed, with a link to compare the two |
 | REF-01 to REF-05 | Built: Word and PDF, content checked against the file type, every upload, opening and deletion audited; deletion keeps the record and fingerprint |
 | REF-06 | Holds: no AI reads reference templates until PQP's private LLM is running |
 | VER-01, VER-04 | Built: a version is registered when the pack's content first changes, with a fingerprint per region |
-| VER-02 | Not yet: each version's content is stored, the comparison view is stage 2 |
+| VER-02 | Built (stage 2): any two versions compared item by item, grouped, with word-level differences and the regions each change applies to |
 | VER-03 | Holds: packs change only through their files (section I is stage 3) |
-| VER-05 | Not yet (stage 2) |
+| VER-05 | Built (stage 2): a draft or issued document is flagged once a newer pack version is approved for every region of its client, listing only the changes that apply to those regions; shown on the draft list, the draft page and the pack's Versions tab |
 | APP-01 to APP-09 | Built: signed decisions per region, carry-over of unaffected regions, drafts lose the notice only when every client region is approved, drafts record their approvals |
 | AUD-01 | Built for every action listed |
 | CHG-01 to CHG-05 | Not yet (stage 3) |

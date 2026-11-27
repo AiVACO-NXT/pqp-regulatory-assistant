@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { LibraryEntry, LibraryPack } from "@/lib/library";
+import type { DocumentUpdate, LibraryEntry, LibraryPack } from "@/lib/library";
 import type { SopCoverage, SopInvitationView, SopIssue, SopSessionSummary, SopTypes } from "@/lib/sop";
 
 // The Python API owns all data access; the web app only calls it server-side.
@@ -8,7 +8,7 @@ const API_URL = process.env.API_URL ?? "http://localhost:8000";
 // Hosted demo: the API answers only callers holding this key.
 const KEY: Record<string, string> = process.env.API_SHARED_KEY ? { "x-demo-key": process.env.API_SHARED_KEY } : {};
 
-async function getJson<T>(path: string): Promise<T> {
+export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { headers: KEY });
   if (!res.ok) {
     throw new Error(`API ${path} returned ${res.status}`);
@@ -553,6 +553,7 @@ export type DraftSummary = {
   author_name: string;
   status: DraftStatus;
   can_review: boolean;
+  update?: DocumentUpdate | null;   // built from an earlier knowledge pack version than one now approved
 };
 
 export type DraftDetail = {
@@ -577,6 +578,7 @@ export type DraftDetail = {
   status: DraftStatus;
   can_review: boolean;
   can_revise: boolean;
+  update?: DocumentUpdate | null;
   revises: number | null;
   revised_by: number | null;
   review?: {

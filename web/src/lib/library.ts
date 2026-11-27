@@ -14,6 +14,7 @@ export type PackFeedback = {
   id: number; version: number; item_kind: string; item_id: string; item_label: string; author: string; author_name: string;
   created_at: string; body: string; proposed_text: string | null; status: "open" | "accepted" | "not_accepted" | "resolved";
   status_reason: string | null; status_by_name: string | null; status_at: string | null; resolved_in: number | null;
+  item_changed_in?: number | null;   // FB-05: the first later version in which its item changed
 };
 
 export type PackReference = {
@@ -40,6 +41,7 @@ export type LibraryPack = Omit<LibraryEntry, "search" | "since" | "last_decision
   items: PackItem[];
   feedback: PackFeedback[];
   references: PackReference[];
+  to_update: DocumentToUpdate[];
   template: {
     sections?: { id: string; title: string; parent?: string; generate?: string; when: string | null; regions: string[] | null;
       blocks: { id: string; text: string; when: string | null; regions: string[] | null; basis: string[] }[] }[];
@@ -59,3 +61,15 @@ export const STATE_TEXT: Record<RegionState, string> = {
 };
 export const STATE_TONE: Record<RegionState, "wait" | "ok" | "fail"> = { in_review: "wait", approved: "ok", changes_requested: "fail" };
 export const REGION_SHORT: Record<string, string> = { GB: "GB", EU: "EU", US: "US", ALL: "All regions" };
+
+// Stage 2: comparing versions (VER-02) and documents built from an earlier version (VER-05).
+export type DiffRun = { op: "same" | "removed" | "added"; text: string };
+export type PackChange = {
+  kind: string; id: string; group: string; label: string; regions: string[] | null; change: "added" | "removed" | "changed";
+  text: string | null; fields: { field: string; before: string | null; after: string | null; diff: DiffRun[] }[];
+};
+export type PackComparison = { pack: string; from: number; to: number; changes: PackChange[]; regions_changed: string[]; counts: Record<string, number> };
+export type DocumentUpdate = {
+  pack: string; from_version: number | null; to_version: number; regions: string[]; count: number | null; note?: string; changes?: PackChange[];
+};
+export type DocumentToUpdate = DocumentUpdate & { seq: number; number: string; client_name: string; status: string; recorded_at: string };

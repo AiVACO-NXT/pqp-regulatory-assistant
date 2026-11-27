@@ -136,3 +136,65 @@ def test_the_worked_examples_use_the_fictional_client_in_each_region(conn):
         assert example["_result"]["approval"]["regions"] == [region]
     sow = library.worked_example(conn, SME, SOW, "ALL", None)
     assert sow["ready"], [f["name"] for f in sow["_result"]["fields"] if f.get("issue")]
+
+
+# --- stage 2: comparing versions, documents to update, feedback against later changes -------------
+
+def _new_version(monkeypatch, change) -> None:
+    kind, pack = library._load(QRM)
+    changed = copy.deepcopy(pack)
+    change(changed)
+    changed["sha256"] = library.hashlib.sha256(repr(sorted(changed["files"].items())).encode() + b"changed").hexdigest()
+    monkeypatch.setattr(library, "_load", lambda pid: (kind, changed) if pid == QRM else library_load(pid))
+
+
+library_load = library._load
+
+
+def test_two_versions_compare_item_by_item_with_word_differences(conn, monkeypatch):
+    v1 = library.ensure_version(conn, QRM)["version_no"]
+
+    def change(p):
+        block = next(b for s in p["sop"]["sections"] for b in s.get("blocks", []) if "Annex 1" in (b.get("p") or ""))
+        block["p"] = block["p"].replace("contamination control strategy", "contamination control strategy (CCS)")
+        p["questions"].append({"id": "new_question", "layer": "L6", "group": "Methods", "text": "A new question?",
+                               "type": "bool", "required": False})
+    _new_version(monkeypatch, change)
+    v2 = library.ensure_version(conn, QRM)["version_no"]
+    out = library.compare(conn, SME, QRM, v1, v2)
+    by = {(c["kind"], c["change"]): c for c in out["changes"]}
+    wording = by[("wording", "changed")]
+    assert wording["regions"] == ["EU", "GB"] and wording["group"] == "Wording and sections"
+    diff = wording["fields"][0]["diff"]
+    assert {"op": "added", "text": "(CCS)"} in diff or any(d["op"] == "added" and "(CCS)" in d["text"] for d in diff)
+    assert by[("question", "added")]["label"] == "A new question?"
+    assert out["regions_changed"] == ["EU", "GB", "US"]   # the new question applies everywhere
+    with pytest.raises(library.LibraryRefused):
+        library.compare(conn, SME, QRM, v1, v1)
+
+
+def test_a_document_needs_an_update_only_for_changes_approved_for_its_clients_regions(conn, monkeypatch):
+    v1 = library.ensure_version(conn, QRM)
+    library.decide(conn, SME, QRM, v1["version_no"], ["EU", "GB", "US"], "approved", PASSWORD, None)
+    _new_version(monkeypatch, lambda p: p["sources"]["US-CFR-211"].update(version="eCFR, revised"))
+    v2 = library.ensure_version(conn, QRM)
+    gb_draft = {"kind": "sop", "template": {"id": "QS-03", "sha256": v1["sha256"]}, "approval": {"regions": ["GB"]}}
+    us_draft = {"kind": "sop", "template": {"id": "QS-03", "sha256": v1["sha256"]}, "approval": {"regions": ["US"]}}
+    assert library.update_for(conn, us_draft) is None          # v2 is not yet approved for the US
+    library.decide(conn, SME, QRM, v2["version_no"], ["US"], "approved", PASSWORD, None)
+    us = library.update_for(conn, us_draft, with_changes=True)
+    assert us["from_version"] == v1["version_no"] and us["to_version"] == v2["version_no"]
+    assert [c["id"] for c in us["changes"]] == ["US-CFR-211"]
+    assert library.update_for(conn, gb_draft) is None          # nothing that applies to GB changed
+    old = {"kind": "sop", "template": {"id": "QS-03", "sha256": "0" * 64}, "approval": {"regions": ["US"]}}
+    assert "older than the library" in library.update_for(conn, old)["note"]
+
+
+def test_feedback_shows_the_version_in_which_its_item_changed(conn, monkeypatch):
+    v1 = library.ensure_version(conn, QRM)["version_no"]
+    fb = library.add_feedback(conn, SME, QRM, "source", "US-CFR-211", "Cite the current eCFR date.", None)
+    other = library.add_feedback(conn, SME, QRM, "question", "markets", "Fine as it is.", None)
+    _new_version(monkeypatch, lambda p: p["sources"]["US-CFR-211"].update(version="eCFR, revised"))
+    v2 = library.ensure_version(conn, QRM)["version_no"]
+    changed = library.item_changes_since(conn, QRM, library.feedback(conn, QRM))
+    assert changed[fb["id"]] == v2 and other["id"] not in changed and v2 == v1 + 1

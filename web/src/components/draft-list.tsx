@@ -19,6 +19,7 @@ export function DraftList({ drafts }: { drafts: DraftSummary[] }) {
             </span>
             <span className="flex flex-wrap items-center gap-3">
               <Pill tone={DRAFT_STATUS[d.status].tone}>{DRAFT_STATUS[d.status].label}</Pill>
+              {d.update && <Pill tone="wait">Update needed: pack version {d.update.to_version} approved</Pill>}
               {d.can_review && <span className="text-sm font-semibold text-brand-text">Open review <LinkArrow /></span>}
             </span>
           </Link>

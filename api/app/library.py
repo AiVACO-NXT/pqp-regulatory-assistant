@@ -375,7 +375,11 @@ def pack_detail(conn: psycopg.Connection, persona_id: str, pack_id: str) -> dict
         "items": [{"kind": i["kind"], "id": i["id"], "label": i["label"], "regions": i["regions"],
                    "section": i["section"]} for i in all_items],
         "feedback": feedback(conn, pack_id), "references": references(conn, pack_id),
+        "to_update": documents_to_update(conn, persona_id, pack_id),
     }
+    changed = item_changes_since(conn, pack_id, out["feedback"])
+    for f in out["feedback"]:
+        f["item_changed_in"] = changed.get(f["id"])
     if kind == "sop":
         sections = []
         for s in pack["sop"]["sections"]:
@@ -692,3 +696,185 @@ def _decide(conn, actor, persona_id, pack_id, version_no, regions, decision, pas
                      (pack_id, version_no, r, decision, persona_id, name, meaning, reason, recorded["seq"]))
     return {"pack": pack_id, "version": version_no, "regions": chosen, "decision": decision,
             "signature": f"{name} ({title}), {meaning}", "receipt": {"audit_seq": recorded["seq"], "audit_hash": recorded["hash"]}}
+
+
+# --- stage 2: comparing versions (VER-02), documents to update (VER-05), feedback against changes (FB-05)
+
+GROUPS = {"wording": "Wording and sections", "section": "Wording and sections", "question": "Questions",
+          "rule": "Rules", "step": "Procedure", "procedure": "Procedure", "requirement": "Requirements and sources",
+          "source": "Requirements and sources", "definition": "Definitions and acronyms",
+          "acronym": "Definitions and acronyms", "role": "Roles", "pack": "The pack as a whole"}
+GROUP_ORDER = list(dict.fromkeys(GROUPS.values()))
+
+
+def _snapshot(conn: psycopg.Connection, pack_id: str, version_no: int) -> dict[tuple[str, str], dict]:
+    row = conn.execute("SELECT snapshot FROM pack_versions WHERE pack_id = %s AND version_no = %s",
+                       (pack_id, version_no)).fetchone()
+    if row is None:
+        raise LibraryRefused("unknown", f"Version {version_no} of this pack is not in the library.", 404)
+    return {(i["kind"], i["id"]): i for i in row[0]["items"]}
+
+
+def _flatten(value, prefix: str = "") -> dict[str, str]:
+    """Every leaf of a value as path -> text, so two versions of an item compare field by field."""
+    out: dict[str, str] = {}
+    if isinstance(value, dict):
+        for k in sorted(value):
+            out |= _flatten(value[k], f"{prefix}.{k}" if prefix else str(k))
+    elif isinstance(value, list) and value and all(isinstance(v, (dict, list)) for v in value):
+        for i, v in enumerate(value):
+            out |= _flatten(v, f"{prefix}[{i + 1}]")
+    else:
+        out[prefix or "value"] = _text(", ".join(map(str, value)) if isinstance(value, list) else value)
+    return out
+
+
+def _word_diff(before: str, after: str) -> list[dict]:
+    """Word-level differences: kept, removed and added runs of words."""
+    import difflib
+    a, b = before.split(), after.split()
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
+        if op == "equal":
+            out.append({"op": "same", "text": " ".join(a[i1:i2])})
+        if op in ("delete", "replace"):
+            out.append({"op": "removed", "text": " ".join(a[i1:i2])})
+        if op in ("insert", "replace"):
+            out.append({"op": "added", "text": " ".join(b[j1:j2])})
+    return out
+
+
+def _applies(regions: list[str] | None, wanted: list[str] | None) -> bool:
+    return wanted is None or regions is None or ALL in wanted or bool(set(regions) & set(wanted))
+
+
+def changes_between(conn: psycopg.Connection, pack_id: str, from_v: int, to_v: int,
+                    regions: list[str] | None = None) -> list[dict]:
+    """What changed from one version to another, item by item; only items that apply to `regions` when given."""
+    before, after = _snapshot(conn, pack_id, from_v), _snapshot(conn, pack_id, to_v)
+    out = []
+    for key in sorted(set(before) | set(after), key=lambda k: (GROUP_ORDER.index(GROUPS.get(k[0], "The pack as a whole")), k)):
+        a, b = before.get(key), after.get(key)
+        if a and b and a["content"] == b["content"] and a["regions"] == b["regions"]:
+            continue
+        item = b or a
+        item_regions = None if (a and a["regions"] is None) or (b and b["regions"] is None) else \
+            sorted(set((a or {}).get("regions") or []) | set((b or {}).get("regions") or []))
+        if not _applies(item_regions, regions):
+            continue
+        fields = []
+        if a and b:
+            fa, fb = _flatten(a["content"]), _flatten(b["content"])
+            for path in sorted(set(fa) | set(fb)):
+                if fa.get(path) != fb.get(path):
+                    fields.append({"field": path, "before": fa.get(path), "after": fb.get(path),
+                                   "diff": _word_diff(fa.get(path) or "", fb.get(path) or "")})
+            if a["regions"] != b["regions"]:
+                fields.append({"field": "regions", "before": ", ".join(a["regions"] or ["all"]),
+                               "after": ", ".join(b["regions"] or ["all"]), "diff": []})
+        out.append({"kind": key[0], "id": key[1], "group": GROUPS.get(key[0], "The pack as a whole"),
+                    "label": _text(item["label"]), "regions": item_regions,
+                    "change": "added" if not a else "removed" if not b else "changed",
+                    "text": None if (a and b) else _text(" ".join(_flatten(item["content"]).values()))[:600],
+                    "fields": fields})
+    return out
+
+
+def compare(conn: psycopg.Connection, persona_id: str, pack_id: str, from_v: int, to_v: int) -> dict:
+    _staff(conn, persona_id)
+    ensure_version(conn, pack_id)
+    versions = {v["version_no"]: v for v in _versions(conn, pack_id)}
+    if from_v not in versions or to_v not in versions or from_v == to_v:
+        raise LibraryRefused("invalid", "Choose two different versions of this pack.")
+    changes = changes_between(conn, pack_id, from_v, to_v)
+    a, b = versions[from_v], versions[to_v]
+    return {"pack": pack_id, "from": from_v, "to": to_v, "changes": changes,
+            "regions_changed": sorted(r for r in b["regions"] if a["region_prints"].get(r) != b["region_prints"].get(r)),
+            "counts": {g: sum(c["group"] == g for c in changes) for g in GROUP_ORDER if any(c["group"] == g for c in changes)}}
+
+
+def _pack_of(payload: dict) -> str:
+    return f"{'sop' if payload.get('kind') == 'sop' else 'tpl'}.{payload['template']['id']}"
+
+
+def draft_regions(payload: dict) -> list[str]:
+    """The regions of the client a draft was made for (every region for a template without any)."""
+    if payload.get("kind") != "sop":
+        return [ALL]
+    regions = (payload.get("approval") or {}).get("regions") or \
+        ((payload.get("answers") or {}).get("markets") or {}).get("value") or []
+    return sorted(regions) or [ALL]
+
+
+def _approved_for(conn: psycopg.Connection, pack_id: str, version: dict, regions: list[str]) -> bool:
+    wanted = [r for r in regions if r in version["regions"]] or version["regions"]
+    held = _status(conn, pack_id, version["version_no"], version["regions"])
+    return all(held.get(r, {}).get("decision") == "approved" for r in wanted)
+
+
+def update_for(conn: psycopg.Connection, payload: dict, with_changes: bool = False,
+               cache: dict | None = None) -> dict | None:
+    """VER-05: whether a draft was built from an earlier pack version than one now approved for its
+    client's regions, and (on request) the changes that apply to those regions."""
+    pack_id = _pack_of(payload)
+    cache = cache if cache is not None else {}
+    if pack_id not in cache:   # read only: versions are registered when the library is opened
+        cache[pack_id] = _versions(conn, pack_id)
+    versions = cache[pack_id]
+    regions = draft_regions(payload)
+    built = next((v for v in versions if v["sha256"] == payload["template"]["sha256"]), None)
+    newer = [v for v in versions if built is None or v["version_no"] > built["version_no"]]
+    target = next((v for v in reversed(newer) if _approved_for(conn, pack_id, v, regions)), None)
+    if target is None or (built is not None and target["version_no"] <= built["version_no"]):
+        return None
+    out = {"pack": pack_id, "from_version": built["version_no"] if built else None, "to_version": target["version_no"],
+           "regions": regions}
+    if built is None:
+        out["note"] = ("This document was built from a pack state older than the library. Generate it again from "
+                       f"version {target['version_no']} to take up every change.")
+        out["count"] = None
+        return out
+    changes = changes_between(conn, pack_id, built["version_no"], target["version_no"], regions)
+    out["count"] = len(changes)
+    if not changes:
+        return None   # nothing that applies to this client's regions changed
+    if with_changes:
+        out["changes"] = changes
+    return out
+
+
+def documents_to_update(conn: psycopg.Connection, persona_id: str, pack_id: str) -> list[dict]:
+    """Drafts and issued documents built from an earlier version of this pack that now need an update."""
+    viewer = _staff(conn, persona_id)
+    from app.drafting import DRAFTS_SQL, _visible, client_name
+    from app.drafting import _status as draft_status
+    out, cache = [], {}
+    for seq, at, _, _, _, payload, _, _, review in conn.execute(DRAFTS_SQL + " ORDER BY a.seq DESC").fetchall():
+        if _pack_of(payload) != pack_id or not _visible(viewer, payload):
+            continue
+        update = update_for(conn, payload, cache=cache)
+        if update:
+            out.append({"seq": seq, "number": payload["number"], "client_name": client_name(payload["client"], payload),
+                        "status": draft_status(review), "recorded_at": at.isoformat()} | update)
+    return out
+
+
+def item_changes_since(conn: psycopg.Connection, pack_id: str, feedback_items: list[dict]) -> dict[int, int]:
+    """FB-05: for each feedback item, the first later version in which its item changed."""
+    versions = [v["version_no"] for v in _versions(conn, pack_id)]
+    snaps: dict[int, dict] = {}
+    out = {}
+    for f in feedback_items:
+        if f["item_kind"] == "pack":
+            continue
+        key = (f["item_kind"], f["item_id"])
+        for v in versions:
+            if v <= f["version"]:
+                continue
+            for n in (f["version"], v):
+                if n not in snaps:
+                    snaps[n] = _snapshot(conn, pack_id, n)
+            if (snaps[f["version"]].get(key) or {}).get("content") != (snaps[v].get(key) or {}).get("content"):
+                out[f["id"]] = v
+                break
+    return out

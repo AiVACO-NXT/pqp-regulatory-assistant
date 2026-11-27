@@ -765,6 +765,12 @@ def library_pack(pack_id: str, persona: str) -> dict:
     return _library(True, library.pack_detail, persona, pack_id)
 
 
+@app.get("/library/packs/{pack_id}/compare")
+def library_compare(pack_id: str, persona: str, from_version: int, to_version: int) -> dict:
+    """What changed between two versions of a pack, item by item, with word-level differences."""
+    return _library(True, library.compare, persona, pack_id, from_version, to_version)
+
+
 @app.post("/library/packs/{pack_id}/example")
 def library_example(pack_id: str, req: LibraryExample) -> dict:
     """The worked example for a fictional client in one region. Records nothing."""

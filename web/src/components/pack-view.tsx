@@ -3,11 +3,14 @@
 import { Download, MessageSquarePlus, Upload } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 
-import { addFeedback, decidePack, deleteReference, setFeedbackStatus, workedExample, type DecisionState, type Example } from "@/app/library-actions";
+import Link from "next/link";
+
+import { addFeedback, compareVersions, decidePack, deleteReference, setFeedbackStatus, workedExample, type DecisionState, type Example } from "@/app/library-actions";
 import { DraftPreview } from "@/components/draft-preview";
+import { PackChanges } from "@/components/pack-changes";
 import { SopPreview } from "@/components/sop-preview";
 import { Pill } from "@/components/ui";
-import { REGION_SHORT, STATE_TEXT, type LibraryPack, type PackFeedback } from "@/lib/library";
+import { REGION_SHORT, STATE_TEXT, type LibraryPack, type PackComparison, type PackFeedback } from "@/lib/library";
 
 // One knowledge pack, as an SME reviews it: its template, a worked example per region, the questions
 // it asks, the requirements it cites, feedback on any item, reference templates, and the signed
@@ -36,8 +39,17 @@ export function PackView({ pack, me, initialTab, notice }: {
 }) {
   const [tab, setTab] = useState<Tab>((TABS.find(([id]) => id === initialTab)?.[0]) ?? "template");
   const [commenting, setCommenting] = useState<{ kind: string; id: string; label: string } | null>(null);
+  const [preset, setPreset] = useState<PackComparison | null>(null);   // a comparison asked for from a feedback item
+  const [, startCompare] = useTransition();
+  const compareFrom = (from: number, to: number) => {
+    setTab("approval");
+    startCompare(async () => {
+      const out = await compareVersions(pack.id, from, to);
+      if (out.error === undefined) setPreset(out.comparison);
+    });
+  };
   const counts: Partial<Record<Tab, number>> = { feedback: pack.feedback.filter((f) => f.status === "open").length,
-    references: pack.references.filter((r) => !r.deleted_at).length };
+    references: pack.references.filter((r) => !r.deleted_at).length, approval: pack.to_update.length };
   const open = (kind: string, id: string, label: string) => setCommenting({ kind, id, label });
   const Comment = ({ kind, id, label }: { kind: string; id: string; label: string }) => pack.can_act ? (
     <button type="button" onClick={() => open(kind, id, label)} title="Give feedback on this item"
@@ -176,9 +188,9 @@ export function PackView({ pack, me, initialTab, notice }: {
         </section>
       )}
 
-      {tab === "feedback" && <FeedbackList pack={pack} onNew={() => open("pack", "whole", "The whole pack")} />}
+      {tab === "feedback" && <FeedbackList pack={pack} onNew={() => open("pack", "whole", "The whole pack")} onCompare={compareFrom} />}
       {tab === "references" && <References pack={pack} />}
-      {tab === "approval" && <Approval pack={pack} me={me} />}
+      {tab === "approval" && <Approval pack={pack} me={me} preset={preset} />}
     </div>
   );
 }
@@ -204,7 +216,7 @@ function FeedbackForm({ pack, item, onDone }: { pack: LibraryPack; item: { kind:
   );
 }
 
-function FeedbackList({ pack, onNew }: { pack: LibraryPack; onNew: () => void }) {
+function FeedbackList({ pack, onNew, onCompare }: { pack: LibraryPack; onNew: () => void; onCompare: (from: number, to: number) => void }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<number, string>>({});
@@ -226,6 +238,16 @@ function FeedbackList({ pack, onNew }: { pack: LibraryPack; onNew: () => void })
           </div>
           <p className="mt-2 whitespace-pre-line text-body">{f.body}</p>
           {f.proposed_text && <p className="mt-1 rounded bg-page p-2 text-body"><span className="text-xs font-semibold text-muted">Proposed wording: </span>{f.proposed_text}</p>}
+          {f.item_changed_in ? (
+            <p className="mt-1 text-xs text-ok-text">
+              This item changed in version {f.item_changed_in}.{" "}
+              <button type="button" className="font-semibold underline" onClick={() => onCompare(f.version, f.item_changed_in!)}>
+                Compare version {f.version} with {f.item_changed_in}
+              </button>
+            </p>
+          ) : f.item_kind !== "pack" && f.version < pack.version ? (
+            <p className="mt-1 text-xs text-muted">This item has not changed since version {f.version}.</p>
+          ) : null}
           {f.status_by_name && <p className="mt-1 text-xs text-muted">{FEEDBACK_TEXT[f.status]} by {f.status_by_name}{f.status_at ? `, ${when(f.status_at)}` : ""}{f.status_reason ? `: ${f.status_reason}` : ""}</p>}
           {pack.can_act && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -347,7 +369,49 @@ function ExampleView({ pack }: { pack: LibraryPack }) {
 
 const NO_DECISION: DecisionState = { error: null, signature: null };
 
-function Approval({ pack, me }: { pack: LibraryPack; me: string }) {
+function Compare({ pack, preset }: { pack: LibraryPack; preset: PackComparison | null }) {
+  const numbers = pack.versions.map((v) => v.version_no);
+  const [from, setFrom] = useState(preset?.from ?? numbers.at(-2) ?? numbers[0]);
+  const [to, setTo] = useState(preset?.to ?? numbers.at(-1) ?? numbers[0]);
+  const [result, setResult] = useState<PackComparison | null>(preset);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  const run = (a: number, b: number) => start(async () => {
+    const out = await compareVersions(pack.id, a, b);
+    if (out.error !== undefined) setError(out.error);
+    else { setError(null); setResult(out.comparison); }
+  });
+  if (numbers.length < 2) {
+    return <p className="rounded-lg bg-page p-3 text-sm text-muted">Only one version so far. When the pack changes, compare its versions here.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-card border border-line bg-white p-4 shadow-card">
+      <h2 className="font-semibold text-strong">Compare two versions</h2>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <select aria-label="From version" value={from} onChange={(e) => setFrom(Number(e.target.value))} className={`${field} w-auto`}>
+          {numbers.map((n) => <option key={n} value={n}>Version {n}</option>)}
+        </select>
+        <span className="text-muted">to</span>
+        <select aria-label="To version" value={to} onChange={(e) => setTo(Number(e.target.value))} className={`${field} w-auto`}>
+          {numbers.map((n) => <option key={n} value={n}>Version {n}</option>)}
+        </select>
+        <button type="button" disabled={busy || from === to} className={primary} onClick={() => run(from, to)}>{busy ? "Comparing…" : "Compare"}</button>
+      </div>
+      {error && <p role="alert" className="text-sm text-fail-text">{error}</p>}
+      {result && !busy && (
+        <>
+          <p className="text-sm text-body">
+            Version {result.from} to {result.to}: {result.changes.length} change{result.changes.length === 1 ? "" : "s"}
+            {result.regions_changed.length ? `, affecting ${result.regions_changed.map((r) => pack.region_names[r] ?? r).join(", ")}` : ", affecting no region's content"}.
+          </p>
+          <PackChanges changes={result.changes} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Approval({ pack, me, preset }: { pack: LibraryPack; me: string; preset: PackComparison | null }) {
   const [state, formAction, pending] = useActionState(decidePack.bind(null, pack.id, pack.version), NO_DECISION);
   const [decision, setDecision] = useState<"approved" | "changes_requested">("approved");
   const open = pack.regions.filter((r) => pack.status[r] !== "approved");
@@ -384,6 +448,25 @@ function Approval({ pack, me }: { pack: LibraryPack; me: string }) {
           <div><button type="submit" disabled={pending} className={primary}>{pending ? "Signing…" : "Sign"}</button></div>
         </form>
       )}
+      <Compare key={preset ? `${preset.from}-${preset.to}` : "latest"} pack={pack} preset={preset} />
+      <div className="flex flex-col gap-2 rounded-card border border-line bg-white p-4 shadow-card">
+        <h2 className="font-semibold text-strong">Documents to update ({pack.to_update.length})</h2>
+        {pack.to_update.length ? (
+          <ul className="flex flex-col divide-y divide-line-soft text-sm">
+            {pack.to_update.map((d) => (
+              <li key={d.seq} className="flex flex-wrap items-center gap-2 py-2">
+                <Link href={`/drafts/${d.seq}`} className="font-semibold text-brand-text hover:underline">{d.number}</Link>
+                <span className="text-body">{d.client_name} ({d.regions.map((r) => REGION_SHORT[r] ?? r).join(", ")})</span>
+                <span className="ml-auto text-xs text-muted">
+                  {d.from_version ? `built from version ${d.from_version}; ${d.count} change${d.count === 1 ? "" : "s"} for its regions in approved version ${d.to_version}` : d.note}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">None: every draft and issued document is built from the latest version approved for its client&apos;s regions.</p>
+        )}
+      </div>
       <h2 className="font-semibold text-strong">Versions</h2>
       <ol className="flex flex-col gap-3">
         {[...pack.versions].reverse().map((v) => (

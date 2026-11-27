@@ -733,7 +733,10 @@ def list_drafts(conn: psycopg.Connection, viewer_id: str) -> list[dict]:
     viewer = persona(conn, viewer_id)
     test_ids = {r[0] for r in conn.execute("SELECT id FROM users WHERE is_test")}
     names = dict(conn.execute("SELECT id, name FROM users").fetchall())
-    out = []
+    from app import (
+        library,  # VER-05: documents built from an earlier pack version than one now approved
+    )
+    out, packs_seen = [], {}
     for seq, at, _, _, _, payload, _, _, review in conn.execute(DRAFTS_SQL + " ORDER BY a.seq DESC").fetchall():
         if not _visible(viewer, payload) or (payload["persona"] in test_ids and payload["persona"] != viewer.id):
             continue
@@ -742,7 +745,8 @@ def list_drafts(conn: psycopg.Connection, viewer_id: str) -> list[dict]:
                     "client_name": client_name(payload["client"], payload),
                     "author": payload["persona"], "author_name": names.get(payload["persona"], payload["persona"]),
                     "status": _status(review), "version": payload.get("version", 1),
-                    "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id})
+                    "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id,
+                    "update": library.update_for(conn, payload, cache=packs_seen)})
     return out
 
 
@@ -803,13 +807,19 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
            "preview": preview, "status": _status(review),
            "version": payload.get("version", 1), "revises": payload.get("revises"), "revised_by": successor,
            "can_revise": rejected and successor is None and payload["persona"] == viewer.id and _may_draft_for(viewer, payload),
-           "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id} | extra
+           "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id,
+           "update": _update(conn, payload)} | extra
     if review:
         out["review"] = {"outcome": review["outcome"], "reason": review["reason"], "signature": manifestation(review),
                          "approved_filename": review.get("approved_filename"),
                          "approved_file_sha256": review.get("approved_file_sha256"),
                          "receipt": {"audit_seq": review_seq, "audit_hash": review_hash}}
     return out
+
+
+def _update(conn: psycopg.Connection, payload: dict) -> dict | None:
+    from app import library
+    return library.update_for(conn, payload, with_changes=True)
 
 
 def draft_file(conn: psycopg.Connection, viewer_id: str, seq: int, kind: str) -> tuple[str, bytes] | None:

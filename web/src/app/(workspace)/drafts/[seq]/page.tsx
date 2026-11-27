@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { DisclosureSummary, LinkArrow } from "@/components/icons";
 import { DraftPreview } from "@/components/draft-preview";
+import { PackChanges } from "@/components/pack-changes";
 import { SopPreview } from "@/components/sop-preview";
 import { ReviewAuditDetails, ReviewBackLink, ReviewWorkspace } from "@/components/review-workspace";
 import { SignForm } from "@/components/sign-form";
@@ -92,6 +93,19 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
       <PageHeader eyebrow={d.template.title} title={`${d.number} · ${d.client_name}`}>
         Version {d.version} · Prepared by {d.author_name} on {formatTime(d.recorded_at)}.
       </PageHeader>
+      {d.update && (
+        <Card title="Knowledge pack updated: this document needs an update">
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-body">
+              {d.update.from_version
+                ? `It was built from version ${d.update.from_version} of the knowledge pack. Version ${d.update.to_version} is now SME-approved for the client's regions (${d.update.regions.join(", ")}), with ${d.update.count} change${d.update.count === 1 ? "" : "s"} that apply to them. Revise or generate it again to take them up.`
+                : d.update.note}
+            </p>
+            {d.update.changes && <PackChanges changes={d.update.changes} />}
+            <Link href={`/library/${d.update.pack}`} className="w-fit font-semibold text-brand-text hover:underline">Open the knowledge pack <LinkArrow /></Link>
+          </div>
+        </Card>
+      )}
       <Card title={d.can_review ? "Why it needs review" : "Next step"} aside={<Pill tone={status.tone}>{status.label}</Pill>}>
         <div className="flex flex-col gap-3 text-sm">
           {d.status === "approved" ? (
