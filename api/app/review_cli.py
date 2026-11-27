@@ -1,10 +1,10 @@
 """QA review and electronic signature from the command line.
 
-    uv run python -m app.review_cli set-password qa-manager     # prompts; never pass a password as an argument
-    uv run python -m app.review_cli queue qa-manager
-    uv run python -m app.review_cli sign 131 --as qa-manager --approve
-    uv run python -m app.review_cli sign 131 --as qa-manager --reject --reason "Cites the wrong section"
-    uv run python -m app.review_cli status 131 --as qa-analyst-a
+    uv run python -m app.review_cli set-password qp-reviewer     # prompts; never pass a password as an argument
+    uv run python -m app.review_cli queue qp-reviewer
+    uv run python -m app.review_cli sign 131 --as qp-reviewer --approve
+    uv run python -m app.review_cli sign 131 --as qp-reviewer --reject --reason "Cites the wrong section"
+    uv run python -m app.review_cli status 131 --as consultant-halcyra
 
 Passwords are read with a hidden prompt and stored only as a scrypt hash.
 """
