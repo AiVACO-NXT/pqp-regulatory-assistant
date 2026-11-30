@@ -12,7 +12,7 @@ be met by at least one included block, step or role. A requirement left uncovere
 
 from app.sop.conditions import holds
 from app.sop.procedure import step_items
-from app.sop.text import TextContext, labels, segments
+from app.sop.text import TextContext, labels, plain, segments
 
 JURISDICTION_NAMES = {"international": "International", "EU": "European Union", "GB": "Great Britain",
                       "US": "United States"}
@@ -133,6 +133,8 @@ def assemble(pack: dict, scope: dict, ctx: TextContext, instance: dict, included
                 blocks.append({"kind": "bullets", "field": qid,
                                "items": [[{"text": t, "field": qid, "filled": True}] for t in labels(q, answers.get(qid) or [])]
                                or [[{"text": f"[{qid.replace('_', ' ')}]", "field": qid, "filled": False}]]})
+            elif "table" in b and "from" not in b["table"]:   # fixed in the pack, rows by condition
+                blocks.append(_fixed_table(b["table"], ctx, scope))
             elif "table" in b:
                 blocks.append(_answer_table(b["table"], ctx))
     # the contents list: every section heading and the procedure's phases, in order
@@ -167,6 +169,16 @@ def _control_rows(pack: dict, answers: dict, draft_ref: str | None) -> list[dict
             ("Applies to", answers.get("sites") or "[sites]", True),
             ("Approval", "Recorded in the client's document system. This draft is not approved.", True)]
     return [{"label": k, "text": v, "wide": wide} for k, v, wide in rows]
+
+
+def _fixed_table(spec: dict, ctx: TextContext, scope: dict) -> dict:
+    """A table written in the pack (statuses, for instance); a row may hold only when its condition does,
+    and its cells may use placeholders such as the client's title for a role."""
+    number = ctx.tables.get(spec["id"])
+    rows = [[plain(segments(cell, ctx)) for cell in row["cells"]]
+            for row in spec["rows"] if holds(row.get("when"), scope)]
+    return {"kind": "table", "id": spec["id"], "caption": f"Table {number}: {spec['caption']}" if number else spec["caption"],
+            "header": spec["header"], "rows": rows}
 
 
 def _answer_table(spec: dict, ctx: TextContext) -> dict:

@@ -2,8 +2,9 @@
 
 From the pack's model (drafting/sop/types/<id>/procedure.json) and the client's answers:
 
-  1. keep the nodes whose `when` holds; a dropped step with one way out is bypassed (its incoming
-     edges go to its successor), so an optional step disappears cleanly from text and diagram;
+  1. keep the nodes and edges whose `when` holds; a dropped step with one way out is bypassed (its
+     incoming edges go to its successor), so an optional step disappears cleanly from text and
+     diagram, and a conditional edge gives clients of one kind a path of their own;
   2. expand routes: a decision whose outcomes are the client's own categories (e.g. formality
      levels) gets one outgoing edge per route actually used, labelled with the client's names;
   3. keep only lanes that have steps, labelled with the client's titles;
@@ -34,7 +35,7 @@ def _variant(spec, scope: dict) -> str:
 
 def instantiate(model: dict, scope: dict, ctx: TextContext, section_number: str) -> dict:
     nodes = {n["id"]: n for n in model["nodes"] if holds(n.get("when"), scope)}
-    edges = [dict(e) for e in model["edges"]]
+    edges = [dict(e) for e in model["edges"] if holds(e.get("when"), scope)]   # an edge may hold only for some clients
     outcomes: dict[str, list[dict]] = {n["id"]: list(n.get("outcomes") or []) for n in nodes.values()}
 
     for route in model.get("routes", []):
@@ -86,10 +87,23 @@ def instantiate(model: dict, scope: dict, ctx: TextContext, section_number: str)
                       "mapped": bool(ctx.roles.get(lane["role"])), "duties": segments(duties, ctx) if duties else [],
                       "basis": lane.get("basis", [])})
 
+    # A phase left with no steps for this client (only its start or end) would be an empty heading:
+    # its start or end joins the nearest phase that has steps, the next one for a start.
+    order = [p["id"] for p in model["phases"]]
+    stepped = [pid for pid in order if any(n["phase"] == pid and n["kind"] in STEP_KINDS
+                                           for n in model["nodes"] if n["id"] in nodes)]
+    home = {}
+    for n in model["nodes"]:
+        if n["id"] in nodes and stepped and n["phase"] not in stepped:
+            i = order.index(n["phase"])
+            later = [pid for pid in stepped if order.index(pid) > i]
+            earlier = [pid for pid in stepped if order.index(pid) < i]
+            home[n["id"]] = (later[0] if later and n["kind"] != "end" else (earlier[-1] if earlier else later[0]))
+
     phases, out_nodes = [], []
     phase_of = {}
     for phase in model["phases"]:
-        members = [n for n in model["nodes"] if n["id"] in nodes and n["phase"] == phase["id"]]
+        members = [n for n in model["nodes"] if n["id"] in nodes and home.get(n["id"], n["phase"]) == phase["id"]]
         if not members:
             continue
         number = f"{section_number}.{len(phases) + 1}"

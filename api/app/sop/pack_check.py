@@ -52,14 +52,20 @@ def corpus_text(rel: str) -> str:
     if path.suffix == ".pdf":
         # a document printed in two columns (its meta file says `columns: 2`) is read column by
         # column, or the extracted lines interleave both columns and no quote can match
+        # A document whose lines are numbered in the margin (`line_numbers: true`) has those numbers
+        # removed, or a quote running over two lines would contain one.
         meta = path.with_suffix(".meta.yaml")
-        columns = (yaml.safe_load(meta.read_text()) or {}).get("columns", 1) if meta.is_file() else 1
+        info = (yaml.safe_load(meta.read_text()) or {}) if meta.is_file() else {}
         with pdfplumber.open(path) as pdf:
-            if columns == 2:
-                return "\n".join((page.crop((0, 0, page.width / 2, page.height)).extract_text() or "") + "\n"
-                                 + (page.crop((page.width / 2, 0, page.width, page.height)).extract_text() or "")
-                                 for page in pdf.pages)
-            return "\n".join(page.extract_text() or "" for page in pdf.pages)
+            if info.get("columns", 1) == 2:
+                text = "\n".join((page.crop((0, 0, page.width / 2, page.height)).extract_text() or "") + "\n"
+                                  + (page.crop((page.width / 2, 0, page.width, page.height)).extract_text() or "")
+                                  for page in pdf.pages)
+            else:
+                text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+        if info.get("line_numbers"):
+            text = re.sub(r"(?m)^\s*\d{1,4}\s+", "", text)
+        return text
     return path.read_text()
 
 
@@ -192,6 +198,14 @@ def check(type_id: str) -> tuple[list[str], list[str]]:
             used_basis |= set(b.get("basis") or [])
             for text in ([b["p"]] if "p" in b else []) + (b["bullets"] if isinstance(b.get("bullets"), list) else []):
                 problems += [f"{where}: {m}" for m in _placeholders(text, known_q, sections, tables, sop_types)]
+            if isinstance(b.get("table"), dict) and "from" not in b["table"]:   # a fixed table
+                spec = b["table"]
+                for j, row in enumerate(spec.get("rows", []), 1):
+                    if len(row.get("cells", [])) != len(spec.get("header", [])):
+                        problems.append(f"{where} row {j}: {len(row.get('cells', []))} cells for {len(spec.get('header', []))} columns")
+                    problems += check_paths(row.get("when"), f"{where} row {j}")
+                    for text in row.get("cells", []):
+                        problems += [f"{where} row {j}: {m}" for m in _placeholders(text, known_q, sections, tables, sop_types)]
             ref = (b.get("bullets") or b.get("table") or {}).get("from") if isinstance(b.get("bullets") or b.get("table"), dict) else None
             if ref and ref not in known_q:
                 problems.append(f"{where}: reads unknown question {ref}")
@@ -222,6 +236,7 @@ def check(type_id: str) -> tuple[list[str], list[str]]:
     for e in proc["edges"]:
         if e["from"] not in node_ids or e["to"] not in node_ids:
             problems.append(f"edge {e['id']}: unknown node")
+        problems += check_paths(e.get("when"), f"edge {e['id']}")
     for r in proc.get("routes", []):
         q = next((q for q in pack["questions"] if q["id"] == r["source"]), None)
         if q is None or q["type"] != "table" or r["by"] not in {c["key"] for c in q["columns"]}:
