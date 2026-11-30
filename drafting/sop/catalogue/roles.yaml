@@ -117,6 +117,10 @@ roles:
     name: Production
     description: Staff of the production department, who make each batch and review its record first.
     basis: [P]
+  R-QC:
+    name: Quality Control
+    description: The quality control laboratory and its head, independent of production.
+    basis: [P]
   R-RP:
     name: Responsible Person (GDP)
     description: The person named on a wholesale distribution authorisation as responsible for GDP (EU GDP 2.2).

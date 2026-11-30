@@ -59,6 +59,7 @@ profiles:
       R-OUTOWNER: CMC or Clinical Supply lead
       R-PURCH: Procurement
       R-ARCHIVIST: QA Records Coordinator
+      R-QC: CMC (oversight of contract laboratories)
     sop_index:
       DC-01: BLF-QA-SOP-001 Document Control
       QS-03: BLF-QA-SOP-004 Quality Risk Management
@@ -122,6 +123,7 @@ profiles:
       R-PURCH: Purchasing
       R-ARCHIVIST: QA Archivist
       R-PROD: Production
+      R-QC: Quality Control
     sop_index:
       DC-01: KPS-QA-001 Document Control
       QS-03: KPS-QA-011 Quality Risk Management

@@ -1800,6 +1800,12 @@ Each batch ends with its packs passing `pack_check`, golden tests for both synth
 - **One pack for inspections and client audits.** QS-07 covers AU-04: hosting a competent authority's inspection and a customer's audit follow the same steps, and a contract acceptor gets the contract-giver audit and inspection provisions.
 - **Pack checks.** A fixed table's rows must have as many cells as its header has columns; the check caught an unquoted comma that split a row.
 
+**Batch 5 status (30 November 2026).** Built: EV-05, LB-01, LB-02, LB-03, LB-04 and LB-05. The 40 packs built so far all pass `pack_check` and `tests/test_sop_packs.py`; the behaviour specific to batch 5, and the FDA data integrity guidance added to DC-04, EV-12 and FE-08, is tested in `tests/test_sop_batch5_rules.py`. Every pack is `sme_review`.
+
+- **Sources.** EU GMP Chapter 6, the revised Annex 19 (C(2026) 4135, applying in the EU since 24 September 2026), ICH Q1 (Step 4, 17 November 2026; regional implementation pending, so ICH Q1A(R2) to Q1E remain the applied texts until then), ICH Q2(R2), ICH Q14, FDA's OOS guidance (Revision 1, 2022) and FDA's data integrity guidance (2018) are now in `corpus/public/`. The Commission and FDA files were saved by hand.
+- **Annex 19 in Great Britain.** The revision applies in the EU; whether the MHRA has adopted it is to be confirmed, so a GB client's retention samples rest on EU GMP 6.14 and practice, and a US client's on 21 CFR 211.170.
+- **A Quality Control role.** The laboratory SOPs give QC its own lane; a client without a laboratory maps it to whoever oversees its contract laboratories.
+
 **Phase 3: the client's own presentation.** Client presentation profiles (the client's Word template) and revision mode (import the client's current SOP, with quotes).
 
 **Phase 4: the private LLM and its evaluation.** The regulatory watch workflow. A pack-authoring screen, if editing YAML proves too slow for SMEs.
