@@ -1,7 +1,6 @@
 # Requirements for data integrity incidents (EV-12). One quote each, word for word from the source
 # (pack_check verifies every quote against the corpus copy). `class`: U universal, R regime-specific.
-# PIC/S PI 041-1 and WHO TRS 1033 Annex 4 (not kept in the corpus) and FDA's data integrity guidance
-# (2018, not in the corpus yet) are not quoted here.
+# PIC/S PI 041-1 and WHO TRS 1033 Annex 4 are not kept in the corpus and are not quoted here.
 
 requirements:
   - id: Q10-3.2.2-di
@@ -55,5 +54,24 @@ requirements:
       The establishment of, and adherence to, written policies that hold individuals accountable and
       responsible for actions initiated under their electronic signatures, in order to deter record and
       signature falsification.
+    class: R
+    applies_when: {includes: [answers.markets, US]}
+  - id: FDA-DI-falsification
+    source: FDA-DI-QA
+    locator: "Q18"
+    quote: >-
+      Regardless of intent or how or from whom the information was received, suspected or known falsification
+      or alteration of records required under parts 210, 211, and 212 must be fully investigated under the CGMP
+      quality system to determine the effect of the event on patient safety, product quality, and data
+      reliability; to determine the root cause; and to ensure the necessary corrective actions are taken
+    class: R
+    applies_when: {includes: [answers.markets, US]}
+  - id: FDA-DI-remediate
+    source: FDA-DI-QA
+    locator: "Q18"
+    quote: >-
+      FDA encourages you to demonstrate that you have effectively remediated your problems by investigating to
+      determine the problem's scope and root causes, conducting a scientifically sound risk assessment of its
+      potential effects
     class: R
     applies_when: {includes: [answers.markets, US]}

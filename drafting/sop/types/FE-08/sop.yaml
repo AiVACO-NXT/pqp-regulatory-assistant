@@ -3,7 +3,6 @@
 # Built from public regulatory texts only. Every block names its basis (requirement IDs from
 # requirements/computerised.yaml, or an evidence class). Placeholders as in QS-03. Status stays
 # `sme_review` until a subject matter expert approves the pack; until then every draft carries `notice`.
-# FDA's data integrity guidance (2018) is not in the corpus yet.
 
 id: FE-08
 title: Computerised systems
@@ -89,7 +88,7 @@ sections:
       - p: >-
           Audit trails record who created, changed or deleted GMP data, when, and why, without obscuring what
           was there before. They are reviewed {{audit_trail_review}}.
-        basis: [ANX11-9, CFR-11.10e]
+        basis: [ANX11-9, CFR-11.10e, FDA-DI-audit-review]
       - p: >-
           Data are backed up regularly, and restoring them is tested {{restore_test}}.
         basis: [ANX11-7.2, CFR-211.68b-backup]

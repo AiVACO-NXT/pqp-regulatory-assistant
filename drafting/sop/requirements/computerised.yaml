@@ -222,3 +222,11 @@ requirements:
       to, anyone else.
     class: R
     applies_when: {all: [{includes: [answers.markets, US]}, {eq: [answers.e_signatures, true]}]}
+  - id: FDA-DI-audit-review
+    source: FDA-DI-QA
+    locator: "Q8"
+    quote: >-
+      Personnel responsible for record review under CGMP should review the audit trails that capture changes
+      to data associated with the record as they review the rest of the record
+    class: R
+    applies_when: {includes: [answers.markets, US]}

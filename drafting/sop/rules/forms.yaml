@@ -12,5 +12,5 @@ tables:
         then: {cite: [MHRA-GXP-DI]}
         basis: MHRA GXP data integrity guidance 5.1 and 6.7
       - when: {includes: [answers.markets, US]}
-        then: {cite: [US-CFR-211]}
-        basis: 21 CFR 211.188(a)
+        then: {cite: [US-CFR-211, FDA-DI-QA]}
+        basis: 21 CFR 211.188(a); FDA data integrity guidance Q6 (blank forms)

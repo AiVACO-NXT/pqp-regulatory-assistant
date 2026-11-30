@@ -77,11 +77,11 @@ sections:
           Every controlled copy carries a unique number and is recorded in {{forms_log}} with the person it was
           issued to, the date and the purpose. Bound notebooks have numbered pages and are issued by Document
           Control, so that an unofficial notebook or a missing page can be detected.
-        basis: [MHRA-DI-6.7-forms, MHRA-DI-6.7-notebooks, MHRA-DI-5.1-proformas]
+        basis: [MHRA-DI-6.7-forms, MHRA-DI-6.7-notebooks, MHRA-DI-5.1-proformas, FDA-DI-Q6-forms]
       - p: >-
-          A spoiled copy is voided, not destroyed, and returned with the completed ones. Issued forms are
-          reconciled {{reconciliation}}.
-        basis: [MHRA-DI-6.7-forms, MHRA-DI-5.1-proformas, C]
+          A spoiled copy is voided, not destroyed, and kept with the completed ones as part of the record, with the
+          written reason it was replaced. Issued forms are reconciled {{reconciliation}}.
+        basis: [MHRA-DI-6.7-forms, MHRA-DI-5.1-proformas, FDA-DI-Q6-forms, FDA-DI-Q6-replaced, C]
 
   - id: records
     parent: general

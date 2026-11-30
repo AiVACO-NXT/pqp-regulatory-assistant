@@ -32,7 +32,7 @@
      "records": ["Containment and classification"], "basis": ["ANX11-13-incidents", "C"]},
     {"id": "di.investigate", "kind": "task", "label": "Investigate", "lane": "di", "phase": "investigate",
      "text": "Investigate what happened and why, extend the investigation to other records, batches, products and systems associated with the failure, and record its conclusions ({{sop:EV-01}}).",
-     "records": ["Investigation report"], "basis": ["ANX11-13-incidents", "CFR-211.192-extend-di"]},
+     "records": ["Investigation report"], "basis": ["ANX11-13-incidents", "CFR-211.192-extend-di", "FDA-DI-falsification", "FDA-DI-remediate"]},
     {"id": "di.impact", "kind": "decision", "label": "Significant?", "lane": "qa", "phase": "investigate",
      "text": "Assess the impact on product quality, patient safety, released batches, test results and regulatory submissions, and decide whether the incident is significant.",
      "outcomes": [{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}],
