@@ -207,3 +207,45 @@ sources:
     jurisdictions: [US]
     strength: law
     corpus: corpus/public/US-CFR-11_v2026-11-25.md
+  ICH-Q1:
+    title: "ICH Q1: Stability Testing of Drug Substances and Drug Products"
+    version: "Step 4, 17 November 2026 (regional implementation pending)"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-q1.pdf
+  ICH-Q2R2:
+    title: "ICH Q2(R2): Validation of Analytical Procedures"
+    version: "Step 4, 1 November 2023"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-q2r2.pdf
+  ICH-Q14:
+    title: "ICH Q14: Analytical Procedure Development"
+    version: "Step 4, 1 November 2023"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-q14.pdf
+  EU-GMP-CH6:
+    title: "EudraLex Volume 4, Part I, Chapter 6: Quality Control"
+    version: "in operation since 1 October 2014"
+    jurisdictions: [EU, GB]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-chapter-6.pdf
+  EU-GMP-ANX19:
+    title: "EudraLex Volume 4, Annex 19: Reference and Retention Samples"
+    version: "revised, C(2026) 4135; applies since 24 September 2026"
+    jurisdictions: [EU]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-annex-19-2026.pdf
+  FDA-OOS:
+    title: "FDA: Investigating Out-of-Specification (OOS) Test Results for Pharmaceutical Production"
+    version: "Revision 1, May 2022"
+    jurisdictions: [US]
+    strength: guidance
+    corpus: corpus/public/fda-oos-2022.pdf
+  FDA-DI-QA:
+    title: "FDA: Data Integrity and Compliance With Drug CGMP, Questions and Answers"
+    version: "December 2018"
+    jurisdictions: [US]
+    strength: guidance
+    corpus: corpus/public/fda-di-qa-2018.pdf

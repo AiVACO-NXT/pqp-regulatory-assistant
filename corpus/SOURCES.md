@@ -94,6 +94,19 @@ Added for batch 4 (2026-11-30): computerised systems and electronic records.
 |---|---|---|---|---|
 | `US-CFR-11_v2026-11-25.md` | US FDA (eCFR) | US | eCFR text current as of 25 November 2026 | `4c326852f3853ed5…` |
 
+Added for batch 5 (2026-11-30): laboratory, stability and samples; and FDA's data integrity guidance. The
+Commission and FDA files were saved by hand (both sites refuse automated downloads).
+
+| File | Issuer | Applies in | Status | SHA-256 |
+|---|---|---|---|---|
+| `eu-gmp-chapter-6.pdf` | European Commission | EU, GB | In operation since 1 October 2014 | `b2df47d34d1b72a0…` |
+| `eu-gmp-annex-19-2026.pdf` | European Commission | EU | Revised, C(2026) 4135; applies since 24 September 2026 (GB position to be confirmed) | `f1f7a7110f28ff5e…` |
+| `ich-q1.pdf` | ICH | international | Step 4, 17 November 2026; regional implementation pending | `1bed1e87ec5ee2f9…` |
+| `ich-q2r2.pdf` | ICH | international | Step 4, 1 November 2023 | `d935618fd3c51d2f…` |
+| `ich-q14.pdf` | ICH | international | Step 4, 1 November 2023 | `d2e15ab7244ab8e6…` |
+| `fda-oos-2022.pdf` | US FDA | US | Revision 1, May 2022 | `610ddda142912b1d…` |
+| `fda-di-qa-2018.pdf` | US FDA | US | December 2018 | `1b5074c592ed7503…` |
+
 Consolidated texts are documentation tools; the Official Journal texts are
 authentic. Great Britain still applies the 2010 Annex 13 to investigational
 medicinal products, and the safety features of Regulation 2016/161 do not apply
