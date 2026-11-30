@@ -75,6 +75,25 @@ regulatory reporting.
 | `US-CFR-314.81_v2026-11-24.md` | US FDA (eCFR) | US | eCFR text current as of 24 November 2026 | `f89e2116fd9cf8f4…` |
 | `US-CFR-600.14_v2026-11-24.md` | US FDA (eCFR) | US | eCFR text current as of 24 November 2026 | `d13974b513715d6a…` |
 
+Added for batch 3 (2026-11-30): release, import and clinical supply, falsified
+medicines and safety features. The EU legislation comes from EUR-Lex, which does
+not allow automated downloads, so these copies were saved by hand.
+
+| File | Issuer | Applies in | Status | SHA-256 |
+|---|---|---|---|---|
+| `eu-reg-2017-1569.pdf` | European Commission | EU, NI | Delegated Regulation (EU) 2017/1569, Official Journal text; applies since 31 January 2022 | `763e81c7cd7aa873…` |
+| `eu-gmp-imp-guidelines.pdf` | European Commission | EU, NI | C(2017) 8179 final, 8 December 2017; applies since 31 January 2022 | `57882e9538660fea…` |
+| `eu-reg-2016-161.pdf` | European Commission | EU | Delegated Regulation (EU) 2016/161, consolidated text of 1 January 2022 | `4e078f575a92b526…` |
+| `eu-dir-2001-83-consolidated.pdf` | European Union | EU | Directive 2001/83/EC, consolidated text of 1 January 2025 | `198f4bd0745b39ea…` |
+| `ich-e6r3.pdf` | ICH | international | Step 4, 6 January 2025 | `e6ce19e36ce7d2e2…` |
+| `US-CFR-312_v2026-11-25.md` | US FDA (eCFR) | US | Subparts A and D, eCFR text current as of 25 November 2026 | `433733972cac52a8…` |
+
+Consolidated texts are documentation tools; the Official Journal texts are
+authentic. Great Britain still applies the 2010 Annex 13 to investigational
+medicinal products, and the safety features of Regulation 2016/161 do not apply
+in Great Britain and were disapplied in Northern Ireland from 1 January 2025
+(to be confirmed before relying on it).
+
 The eCFR parts are converted from the eCFR XML to Markdown with the wording
 unchanged, one section per § number (each file's `converted` field says so).
 
