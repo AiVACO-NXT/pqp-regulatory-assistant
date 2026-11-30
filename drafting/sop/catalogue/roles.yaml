@@ -121,6 +121,14 @@ roles:
     name: Quality Control
     description: The quality control laboratory and its head, independent of production.
     basis: [P]
+  R-ENG:
+    name: Engineering
+    description: The people who install, calibrate and maintain equipment, facilities and utilities.
+    basis: [P]
+  R-VAL:
+    name: Validation
+    description: The people who plan and carry out qualification and validation.
+    basis: [P]
   R-RP:
     name: Responsible Person (GDP)
     description: The person named on a wholesale distribution authorisation as responsible for GDP (EU GDP 2.2).

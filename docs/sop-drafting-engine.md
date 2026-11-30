@@ -1806,6 +1806,11 @@ Each batch ends with its packs passing `pack_check`, golden tests for both synth
 - **Annex 19 in Great Britain.** The revision applies in the EU; whether the MHRA has adopted it is to be confirmed, so a GB client's retention samples rest on EU GMP 6.14 and practice, and a US client's on 21 CFR 211.170.
 - **A Quality Control role.** The laboratory SOPs give QC its own lane; a client without a laboratory maps it to whoever oversees its contract laboratories.
 
+**Batch 6 status (30 November 2026).** Built: FE-01, FE-02, FE-03, FE-04, FE-05 and PR-02. The 46 packs built so far all pass `pack_check` and `tests/test_sop_packs.py`; the behaviour specific to batch 6 is tested in `tests/test_sop_batch6_rules.py`. Every pack is `sme_review`.
+
+- **Sources.** These packs rest on Annex 15, EU GMP 4.29, the EU GDP guidelines (3.2) and 21 CFR 211, all already in the corpus. EU GMP Chapter 3 (premises and equipment) and FDA's process validation guidance (2011) are not in the corpus; when they are added, FE-02, FE-03, FE-05 and PR-02 gain their detail.
+- **Engineering and Validation roles.** Equipment work has its own lanes; a client without its own plant maps them, and Production, to whoever oversees its contract manufacturers.
+
 **Phase 3: the client's own presentation.** Client presentation profiles (the client's Word template) and revision mode (import the client's current SOP, with quotes).
 
 **Phase 4: the private LLM and its evaluation.** The regulatory watch workflow. A pack-authoring screen, if editing YAML proves too slow for SMEs.

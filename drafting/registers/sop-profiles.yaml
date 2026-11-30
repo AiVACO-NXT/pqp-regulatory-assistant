@@ -60,6 +60,9 @@ profiles:
       R-PURCH: Procurement
       R-ARCHIVIST: QA Records Coordinator
       R-QC: CMC (oversight of contract laboratories)
+      R-PROD: CMC (oversight of contract manufacturers)
+      R-ENG: CMC (oversight of contract manufacturers)
+      R-VAL: CMC (oversight of contract manufacturers)
     sop_index:
       DC-01: BLF-QA-SOP-001 Document Control
       QS-03: BLF-QA-SOP-004 Quality Risk Management
@@ -124,6 +127,8 @@ profiles:
       R-ARCHIVIST: QA Archivist
       R-PROD: Production
       R-QC: Quality Control
+      R-ENG: Engineering
+      R-VAL: Validation
     sop_index:
       DC-01: KPS-QA-001 Document Control
       QS-03: KPS-QA-011 Quality Risk Management
