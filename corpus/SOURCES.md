@@ -43,7 +43,49 @@ US Government work. The MHRA Orange Guide is a paid publication and is not used.
 
 Known gap: Annex 1 and Part IV are cited by chapter, not by paragraph, because
 the PDF parser only finds their chapter headings. The EU GDP guidelines
-(2013/C 343/01) are not yet included because EUR-Lex blocks automated download.
+(2013/C 343/01), which EUR-Lex does not serve to automated downloads, were added
+by hand with the SOP knowledge packs below.
+
+### Added for the SOP knowledge packs (downloaded 2026-11-27)
+
+The texts the batch 1 SOP packs cite (document control, training, deviation,
+CAPA, change control, data integrity), so that `app.sop.pack_check` verifies
+every quote locally.
+
+| File | Issuer | Applies in | Status | SHA-256 |
+|---|---|---|---|---|
+| `eu-gmp-chapter-1.pdf` | European Commission | EU, GB | In operation since 31 January 2013 | `11e87c3246abeaac…` |
+| `eu-gmp-chapter-2.pdf` | European Commission | EU, GB | In operation since 16 February 2014 | `8e7395cbde5e1d08…` |
+| `eu-gmp-chapter-4.pdf` | European Commission | EU, GB | In operation since 30 June 2011 | `2a5cc412db411d5b…` |
+| `eu-gmp-chapter-5.pdf` | European Commission | EU, GB | In operation since 1 March 2015 | `c14625cc4e8b071f…` |
+| `eu-gmp-chapter-8.pdf` | European Commission | EU, GB | In operation since 1 March 2015 | `cb18358083b2f42b…` |
+| `eu-gmp-annex-15.pdf` | European Commission | EU, GB | In operation since 1 October 2015 | `1c3dbbbdf058fd2e…` |
+| `eu-gdp-2013-c343-01.pdf` | European Commission | EU, GB | Published 23 November 2013 | `5f21209254b7de17…` |
+| `ich-q7.pdf` | ICH | international | Step 4, 10 November 2000 | `f28aff02d31b7edf…` |
+| `mhra-gxp-data-integrity-2018.pdf` | MHRA (gov.uk) | GB | Revision 1, March 2018 | `e05dda11a93324c4…` |
+
+Added for batch 2 (2026-11-27): outsourcing, self-inspection, recalls and
+regulatory reporting.
+
+| File | Issuer | Applies in | Status | SHA-256 |
+|---|---|---|---|---|
+| `eu-gmp-chapter-7.pdf` | European Commission | EU, GB | In operation since 31 January 2013 | `5db9b63e58f6d70c…` |
+| `eu-gmp-chapter-9.pdf` | European Commission | EU, GB | Unrevised; the chapter states no date | `5ab3990863e77eca…` |
+| `US-CFR-7C_v2026-11-24.md` | US FDA (eCFR) | US | eCFR text current as of 24 November 2026 | `392e54c55534e08f…` |
+| `US-CFR-314.81_v2026-11-24.md` | US FDA (eCFR) | US | eCFR text current as of 24 November 2026 | `f89e2116fd9cf8f4…` |
+| `US-CFR-600.14_v2026-11-24.md` | US FDA (eCFR) | US | eCFR text current as of 24 November 2026 | `d13974b513715d6a…` |
+
+The eCFR parts are converted from the eCFR XML to Markdown with the wording
+unchanged, one section per § number (each file's `converted` field says so).
+
+Reuse as above: EU documents under Commission Decision 2011/833/EU, the MHRA
+guidance under the Open Government Licence v3.0, ICH guidelines with ICH's
+copyright acknowledged. The GDP guidelines are printed in two columns, which
+the text extractor interleaves: quotes from them need column-aware extraction.
+
+Not kept here: PIC/S PI 041-1 (data integrity) allows reproduction for internal
+use only, and the WHO data integrity guideline (TRS 1033, Annex 4) is published
+for non-commercial reuse. Packs cite them as checked against the official text.
 
 ## PQP Group (`pqp/`)
 
