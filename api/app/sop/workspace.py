@@ -8,11 +8,12 @@ and nothing can move an answer to another client:
   * every change names the client the person is looking at, and is refused if it is not the
     session's client (a stale tab or a mix-up stops here, before anything is saved);
   * answers are stored with their session only; the only prefilled values are the same client's own
-    confirmed profile and the knowledge pack's public suggestions, never another client's answers;
+    profile and the knowledge pack's public suggestions, never another client's answers;
   * an invitation link reaches one session, and only the questions the consultant sent with it.
 
-A new client is pending until a PQP person other than its creator confirms its profile. Until then
-SOPs can be prepared for it, but none can be generated, and its profile is not reused.
+One PQP person may add a client and generate SOPs for it straight away (decision 11, revised): the
+client is confirmed when it is added. Each SOP generated for it saves the company facts it used into
+the client's profile, so the next SOP starts from them.
 """
 
 import hashlib
@@ -86,12 +87,9 @@ def library(conn: psycopg.Connection, viewer: drafting.Persona) -> list[dict]:
     """Every client an SOP can be prepared for, confirmed ones first."""
     if viewer.tenant_id != "pqp":
         return []
-    out = [c | {"can_confirm": False} for c in _register_clients().values()]
-    for r in conn.execute(CLIENTS_SQL + " ORDER BY lower(c.short_name)").fetchall():
-        c = _row(r)
-        out.append(c | {"can_confirm": c["status"] == "pending" and c["created_by"] != viewer.id
-                        and may_draft_sop(viewer)})
-    out.sort(key=lambda c: (c["status"] != "confirmed", c["short_name"].lower()))
+    out = list(_register_clients().values())
+    out += [_row(r) for r in conn.execute(CLIENTS_SQL + " ORDER BY lower(c.short_name)").fetchall()]
+    out.sort(key=lambda c: c["short_name"].lower())
     return [{k: v for k, v in c.items() if k != "profile"} for c in out]
 
 
@@ -118,8 +116,9 @@ def create_client(conn: psycopg.Connection, persona_id: str, legal_name: str, sh
     client_id, n = base, 2
     while client_id in used or len(client_id) < 2:
         client_id, n = f"{base}-{n}", n + 1
-    conn.execute("INSERT INTO sop_clients (id, tenant_id, legal_name, short_name, created_by) VALUES (%s, 'pqp', %s, %s, %s)",
-                 (client_id, legal, short, p.id))
+    conn.execute("INSERT INTO sop_clients (id, tenant_id, legal_name, short_name, status, created_by, confirmed_by, "
+                 "confirmed_at) VALUES (%s, 'pqp', %s, %s, 'confirmed', %s, %s, now())",
+                 (client_id, legal, short, p.id, p.id))
     append_event(conn, f"user:{p.id}", "sop_client_created",
                  {"client": client_id, "legal_name": legal, "short_name": short, "tenant": "pqp"})
     return client_record(conn, client_id)
@@ -138,34 +137,6 @@ def profile_from(pack: dict, values: dict) -> dict:
             node = node.setdefault(part, {})
         node[last] = value
     return profile
-
-
-def confirm_client(conn: psycopg.Connection, persona_id: str, client_id: str, session_id: str) -> dict:
-    """Confirm a new client's profile, as given in one of its SOPs. Never by the person who created it."""
-    p = _drafter(conn, persona_id)
-    row = conn.execute(CLIENTS_SQL + " AND c.id = %s FOR UPDATE OF c", (client_id,)).fetchone()
-    if row is None:
-        raise _refused("unknown", "This client is not in the client library.")
-    client = _row(row)
-    if client["status"] == "confirmed":
-        raise _refused("conflict", f"{client['short_name']}'s profile is already confirmed.")
-    if client["created_by"] == p.id:
-        raise _refused("not_allowed", "A PQP person other than the one who added this client must confirm its profile.")
-    s = _session(conn, p, session_id, client_id)
-    result = _evaluate(s, client)
-    pack = packs.load_pack(s["type_id"])
-    layers = {q["id"] for q in pack["questions"] if q.get("profile")}
-    open_items = [q["text"] for q in result["questions"] if q["id"] in layers and q["visible"] and q.get("issue")]
-    if open_items:
-        raise _refused("not_ready", "The profile is not complete yet.",
-                       [{"label": t, "issue": "Answer this first."} for t in open_items])
-    values = {q["id"]: q["value"] for q in result["questions"] if q["visible"]}
-    profile = profile_from(pack, values)
-    conn.execute("UPDATE sop_clients SET status = 'confirmed', profile = %s, confirmed_by = %s, confirmed_at = now() "
-                 "WHERE id = %s", (Jsonb(profile), p.id, client_id))
-    append_event(conn, f"user:{p.id}", "sop_client_confirmed",
-                 {"client": client_id, "session": str(s["id"]), "profile": profile, "created_by": client["created_by"]})
-    return client_record(conn, client_id)
 
 
 # --- SOPs in progress ----------------------------------------------------------------------------
@@ -222,14 +193,22 @@ def start_session(conn: psycopg.Connection, persona_id: str, type_id: str, clien
     return str(row[0])
 
 
+GENERATED = "This SOP was generated already, so its answers can no longer change. Open the draft from the drafts list."
+
+
 def save_answers(conn: psycopg.Connection, persona_id: str, session_id: str, client_id: str, patch: dict) -> None:
-    """Merge changed answers into the session. Each answer records who gave it; None removes one."""
+    """Merge changed answers into the session. Each answer records who gave it; None removes one.
+    A consultant who checks a client's answer sends it back unchanged with `checked`: it stays the
+    client's answer, and the note says who checked it."""
     p = _drafter(conn, persona_id)
     s = _session(conn, p, session_id, client_id, lock=True)
-    _merge(conn, s, patch, by_client=False)
+    if s["draft_seq"] is not None:   # the draft records these answers: they never change afterwards
+        raise _refused("conflict", GENERATED)
+    _merge(conn, s, patch, by_client=False, checker=p.name)
 
 
-def _merge(conn: psycopg.Connection, s: dict, patch: dict, *, by_client: bool, allowed: set[str] | None = None) -> None:
+def _merge(conn: psycopg.Connection, s: dict, patch: dict, *, by_client: bool, allowed: set[str] | None = None,
+           checker: str | None = None) -> None:
     pack = packs.load_pack(s["type_id"])
     ids = {q["id"] for q in pack["questions"]}
     if not isinstance(patch, dict) or not patch or len(patch) > len(ids):
@@ -245,6 +224,15 @@ def _merge(conn: psycopg.Connection, s: dict, patch: dict, *, by_client: bool, a
             raise _refused("invalid", "An answer needs a value.")
         by = "client" if by_client else (given.get("by") if given.get("by") in ("client", "consultant") else "consultant")
         note = CLIENT_NOTE if by_client else (str(given.get("note") or "").strip()[:300] or None)
+        if not by_client and note and note.startswith(CLIENT_NOTE):   # only the client's link writes that note
+            note = None
+        prev = s["answers"].get(qid) or {}
+        if (not by_client and given.get("checked") is True and checker and prev.get("by") == "client"
+                and (prev.get("note") or "").startswith(CLIENT_NOTE) and prev.get("value") == given["value"]):
+            # a consultant checked the client's own answer, unchanged: it stays the client's
+            answers[qid] = {"value": prev["value"], "by": "client", "note": f"{CLIENT_NOTE}; checked by {checker}",
+                            "checked": True}
+            continue
         answers[qid] = {"value": given["value"], "by": by, "note": note}
     conn.execute("UPDATE sop_sessions SET answers = %s, updated_at = now() WHERE id = %s", (Jsonb(answers), s["id"]))
     s["answers"] = answers
@@ -261,11 +249,6 @@ def session_view(conn: psycopg.Connection, persona_id: str, session_id: str, lay
     if client is None:
         raise _refused("unknown", "This SOP's client is no longer in the client library.")
     result = engine.public(_evaluate(s, client, layout, conn=conn))
-    if client["status"] != "confirmed":
-        result["ready"] = False
-        result["issues"] = [*result["issues"], {"code": "C-01", "where": None, "label": "Client profile",
-                                                "message": "A PQP person other than the one who added this client "
-                                                           "must confirm its profile before the SOP is generated."}]
     invitation = conn.execute(
         "SELECT i.questions, i.created_at, i.expires_at, i.submitted_at, u.name FROM sop_invitations i "
         "JOIN users u ON u.id = i.created_by WHERE i.session_id = %s ORDER BY i.id DESC LIMIT 1", (s["id"],)).fetchone()
@@ -277,9 +260,7 @@ def session_view(conn: psycopg.Connection, persona_id: str, session_id: str, lay
                     "can_edit": may_draft_sop(p) and s["draft_seq"] is None,
                     "answers": s["answers"]},
         "client_record": {k: client[k] for k in ("id", "legal_name", "short_name", "status", "source",
-                                                  "created_by", "created_by_name")}
-                         | {"can_confirm": client["status"] == "pending" and client["created_by"] != p.id
-                            and may_draft_sop(p)},
+                                                  "created_by", "created_by_name")},
         "invitation": None if invitation is None else {
             "questions": invitation[0], "created_at": invitation[1].isoformat(), "expires_at": invitation[2].isoformat(),
             "submitted_at": invitation[3].isoformat() if invitation[3] else None, "created_by_name": invitation[4],
@@ -321,7 +302,36 @@ def generate(conn: psycopg.Connection, persona_id: str, session_id: str, client_
         raise _refused("conflict", "This SOP was generated already. Open the draft from the documents list.")
     out = engine.generate(conn, p.id, s["type_id"], s["client_id"], s["answers"], layout, today=today)
     conn.execute("UPDATE sop_sessions SET draft_seq = %s, updated_at = now() WHERE id = %s", (out["seq"], s["id"]))
+    # the draft records these answers: a client link still open can no longer change them
+    conn.execute("UPDATE sop_invitations SET expires_at = now() WHERE session_id = %s AND submitted_at IS NULL "
+                 "AND expires_at > now()", (s["id"],))
+    _save_profile(conn, p, s, out["seq"])
     return out
+
+
+def _merged(old: dict, new: dict) -> dict:
+    out = dict(old)
+    for k, v in new.items():
+        out[k] = _merged(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def _save_profile(conn: psycopg.Connection, p: drafting.Persona, s: dict, seq: int) -> None:
+    """Keep the company facts an SOP was generated with in its client's profile, for the next SOP.
+    Each SOP type adds its own systems, roles and procedures; the shared facts take the latest values."""
+    row = conn.execute("SELECT profile FROM sop_clients WHERE id = %s FOR UPDATE", (s["client_id"],)).fetchone()
+    if row is None:   # one of the demo clients, whose profile is kept in drafting/registers/
+        return
+    client = client_record(conn, s["client_id"])
+    pack = packs.load_pack(s["type_id"])
+    values = {q["id"]: q["value"] for q in _evaluate(s, client)["questions"] if q["visible"]}
+    facts = profile_from(pack, values)
+    if not facts:
+        return
+    profile = _merged(row[0] or {}, facts)
+    conn.execute("UPDATE sop_clients SET profile = %s WHERE id = %s", (Jsonb(profile), s["client_id"]))
+    append_event(conn, f"user:{p.id}", "sop_client_profile_saved",
+                 {"client": s["client_id"], "session": str(s["id"]), "draft": seq, "type": s["type_id"], "facts": facts})
 
 
 # --- invitations: the client answers the questions sent to it ------------------------------------
@@ -384,6 +394,8 @@ def invitation_view(conn: psycopg.Connection, token: str) -> dict:
             "expires_at": inv["expires_at"].isoformat()}
     if inv["submitted_at"]:
         return head | {"status": "submitted", "questions": []}
+    if s["draft_seq"] is not None:   # PQP generated the SOP: nothing more to answer through this link
+        return head | {"status": "closed", "questions": []}
     if inv["expires_at"] <= datetime.now(UTC):
         return head | {"status": "expired", "questions": []}
     sent = set(inv["questions"])
@@ -400,18 +412,22 @@ def invitation_view(conn: psycopg.Connection, token: str) -> dict:
     return head | {"status": "open", "questions": questions}
 
 
+def _open(inv: dict, s: dict) -> None:
+    """A link works for 24 hours, until the client sends its answers, and never once the SOP is generated."""
+    if inv["submitted_at"] or inv["expires_at"] <= datetime.now(UTC) or s["draft_seq"] is not None:
+        raise _refused("closed", "This link can no longer be used. Ask your PQP consultant for a new one.")
+
+
 def answer_invitation(conn: psycopg.Connection, token: str, patch: dict) -> dict:
     inv, s, _ = _invitation(conn, token, lock=True)
-    if inv["submitted_at"] or inv["expires_at"] <= datetime.now(UTC):
-        raise _refused("closed", "This link can no longer be used. Ask your PQP consultant for a new one.")
+    _open(inv, s)
     _merge(conn, s, patch, by_client=True, allowed=set(inv["questions"]))
     return invitation_view(conn, token)
 
 
 def submit_invitation(conn: psycopg.Connection, token: str) -> dict:
     inv, s, client = _invitation(conn, token, lock=True)
-    if inv["submitted_at"] or inv["expires_at"] <= datetime.now(UTC):
-        raise _refused("closed", "This link can no longer be used. Ask your PQP consultant for a new one.")
+    _open(inv, s)
     sent = set(inv["questions"])
     asked = [q for q in _evaluate(s, client)["questions"] if q["id"] in sent and q["visible"]]
     missing = [q for q in asked if q.get("issue")]

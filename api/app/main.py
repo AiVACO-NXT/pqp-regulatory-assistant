@@ -531,7 +531,7 @@ def sop_types(persona: str) -> dict:
         clients = sop_workspace.library(conn, p) if sop_workspace.may_draft_sop(p) else []
     return {"types": sop_packs.summaries(),
             "clients": [{"id": c["id"], "name": c["legal_name"], "short_name": c["short_name"], "status": c["status"],
-                         "created_by_name": c["created_by_name"], "can_confirm": c["can_confirm"]} for c in clients]}
+                         "created_by_name": c["created_by_name"]} for c in clients]}
 
 
 class SopInputs(BaseModel):
@@ -576,11 +576,6 @@ class SopClientNew(BaseModel):
     persona: str = Field(max_length=64)
     legal_name: str = Field(max_length=200)
     short_name: str = Field(max_length=60)
-
-
-class SopClientConfirm(BaseModel):
-    persona: str = Field(max_length=64)
-    session: str = Field(max_length=40)
 
 
 class SopSessionNew(BaseModel):
@@ -630,15 +625,9 @@ def _workspace(write: bool, fn, *args):
 
 @app.post("/sop/clients")
 def sop_client_create(req: SopClientNew) -> dict:
-    """Add a client to the library. It stays pending until another PQP person confirms its profile."""
+    """Add a client to the library. It can be used straight away; its profile is saved with its SOPs."""
     record = _workspace(True, sop_workspace.create_client, req.persona, req.legal_name, req.short_name)
     return {k: record[k] for k in ("id", "legal_name", "short_name", "status")}
-
-
-@app.post("/sop/clients/{client_id}/confirm")
-def sop_client_confirm(client_id: str, req: SopClientConfirm) -> dict:
-    record = _workspace(True, sop_workspace.confirm_client, req.persona, client_id, req.session)
-    return {k: record[k] for k in ("id", "legal_name", "short_name", "status", "confirmed_by_name")}
 
 
 @app.post("/sop/sessions")

@@ -5,13 +5,14 @@ client's answers out of another client's SOP. Every test runs in a transaction t
 """
 
 import os
+import shutil
 
 import psycopg
 import pytest
 
 from app import drafting
 from app.db import connect
-from app.sop import engine, workspace
+from app.sop import workspace
 from app.sop.pack import load_pack, load_profiles
 
 pytestmark = pytest.mark.skipif(not os.environ.get("RUN_DB_TESTS"), reason="set RUN_DB_TESTS=1 to run")
@@ -49,12 +50,12 @@ def _value(view: dict, qid: str):
     return next(q for q in view["questions"] if q["id"] == qid)["value"]
 
 
-def test_a_new_client_joins_the_library_pending_and_only_once(conn):
+def test_one_person_adds_a_client_and_it_can_be_used_straight_away(conn):
     client = _new(conn)
-    assert client["status"] == "pending" and client["source"] == "library"
+    assert client["status"] == "confirmed" and client["source"] == "library"
+    assert client["confirmed_by"] == CREATOR   # no second PQP person is needed (decision 11, revised)
     listed = {c["id"]: c for c in workspace.library(conn, drafting.persona(conn, COLLEAGUE))}
-    assert listed[client["id"]]["can_confirm"] and "halcyra" in listed   # the demo clients stay listed
-    assert not {c["id"]: c for c in workspace.library(conn, drafting.persona(conn, CREATOR))}[client["id"]]["can_confirm"]
+    assert client["id"] in listed and "halcyra" in listed   # the demo clients stay listed
     with pytest.raises(drafting.DraftRefused) as e:
         _new(conn, "NORTHWIND  biologics ltd", "NW")
     assert e.value.code == "exists"
@@ -133,23 +134,25 @@ def test_a_link_stops_working_after_24_hours_and_a_new_link_replaces_the_old(con
     assert e.value.code == "closed"
 
 
-def test_a_new_client_is_confirmed_by_someone_else_before_an_sop_is_generated(conn):
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for the ELK layout")
+def test_the_person_who_added_a_client_generates_its_sop_and_its_profile_is_kept(conn):
+    from tests.test_sop import accepted_defaults, layout_for
     client = _new(conn)
     sid = workspace.start_session(conn, CREATOR, "QS-03", client["id"])
-    with pytest.raises(drafting.DraftRefused) as e:   # not by the person who added it
-        workspace.confirm_client(conn, CREATOR, client["id"], sid)
-    assert e.value.code == "not_allowed"
-    with pytest.raises(drafting.DraftRefused) as e:   # nor before the profile is complete
-        workspace.confirm_client(conn, COLLEAGUE, client["id"], sid)
-    assert e.value.code == "not_ready"
-    with pytest.raises(drafting.DraftRefused) as e:   # and no SOP can be generated meanwhile
-        engine.generate(conn, CREATOR, "QS-03", client["id"], {}, None)
-    assert e.value.code == "not_ready" and "confirm" in str(e.value)
-    assert any(i["code"] == "C-01" for i in workspace.session_view(conn, CREATOR, sid)["issues"])
-    workspace.save_answers(conn, CREATOR, sid, client["id"], _profile_answers())
-    confirmed = workspace.confirm_client(conn, COLLEAGUE, client["id"], sid)
-    assert confirmed["status"] == "confirmed" and confirmed["profile"]["roles"]["R-DM"] == "Director of Quality Assurance"
-    # the next SOP for this client starts from its confirmed profile, given by the client
+    answers = accepted_defaults("halcyra") | _profile_answers()
+    workspace.save_answers(conn, CREATOR, sid, client["id"], answers)
+    view = workspace.session_view(conn, CREATOR, sid)
+    assert not any(i["code"] == "C-01" for i in view["issues"])
+    layout = layout_for(view["procedure"])
+    out = workspace.generate(conn, CREATOR, sid, client["id"], layout)
+    assert out["seq"]
+    saved = workspace.client_record(conn, client["id"])["profile"]
+    assert saved["roles"]["R-DM"] == "Director of Quality Assurance" and saved["systems"]["qrm"]
+    event = conn.execute("SELECT payload FROM audit_log WHERE event_type = 'sop_client_profile_saved' "
+                         "ORDER BY seq DESC LIMIT 1").fetchone()[0]
+    assert event["client"] == client["id"] and event["draft"] == out["seq"]
+    # the next SOP for this client, whoever prepares it, starts from that profile
     later = workspace.session_view(conn, COLLEAGUE, workspace.start_session(conn, COLLEAGUE, "QS-03", client["id"]))
     owner = next(q for q in later["questions"] if q["id"] == "owner_department")
     assert owner["value"] == "Quality Assurance" and owner["source"] == "register"
+
