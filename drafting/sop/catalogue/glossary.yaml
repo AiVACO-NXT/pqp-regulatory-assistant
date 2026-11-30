@@ -101,3 +101,47 @@ terms:
       characteristics of the data are maintained throughout the data life cycle.
     source: MHRA-GXP-DI
     locator: "6.4"
+  - term: Certification of the finished product batch
+    definition: >-
+      The certification in a register or equivalent document by a QP, as defined in Article 51 of
+      Directive 2001/83/EC, as amended, and Article 55 of Directive 2001/82/EC, and represents the
+      quality release of the batch before the batch is released for sale or distribution.
+    source: EU-GMP-ANX16
+    locator: "5, Glossary"
+  - term: Confirmation
+    definition: >-
+      A signed statement by a QP that a process or test has been conducted in accordance with GMP and
+      the relevant marketing authorisation or clinical trial authorisation, product specification file
+      and/or technical agreement, as applicable, as agreed in writing with the QP responsible for
+      certifying the finished product batch before release. The QP providing a confirmation takes
+      responsibility for those activities being confirmed.
+    source: EU-GMP-ANX16
+    locator: "5, Glossary"
+  - term: Qualified Person (QP)
+    definition: >-
+      The person defined in Article 48 of Directive 2001/83/EC, as amended, and Article 52 of Directive
+      2001/82/EC.
+    source: EU-GMP-ANX16
+    locator: "5, Glossary"
+  - term: Blinding
+    definition: >-
+      A procedure in which one or more parties to the trial are kept unaware of the treatment
+      assignment(s).
+    source: EU-GMP-ANX13
+    locator: "Glossary"
+  - term: Unblinding
+    definition: Unblinding shall mean the disclosure of the identity of blinded products.
+    source: EU-GMP-ANX13
+    locator: "Glossary"
+  - term: Unique identifier
+    definition: >-
+      the safety feature enabling the verification of the authenticity and the identification of an
+      individual pack of a medicinal product
+    source: EU-REG-2016-161
+    locator: "Article 3(2)(a)"
+  - term: Anti-tampering device
+    definition: >-
+      the safety feature allowing the verification of whether the packaging of a medicinal product has
+      been tampered with
+    source: EU-REG-2016-161
+    locator: "Article 3(2)(b)"

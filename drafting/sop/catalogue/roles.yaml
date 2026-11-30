@@ -113,6 +113,10 @@ roles:
     name: Self-inspector
     description: A trained, designated person who inspects areas independent of their own work.
     basis: [P]
+  R-PROD:
+    name: Production
+    description: Staff of the production department, who make each batch and review its record first.
+    basis: [P]
   R-RP:
     name: Responsible Person (GDP)
     description: The person named on a wholesale distribution authorisation as responsible for GDP (EU GDP 2.2).

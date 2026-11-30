@@ -90,6 +90,7 @@ profiles:
       management_review: the management review records in Kingsley's eQMS
       approved_suppliers: the approved supplier list in Kingsley's ERP system
       archive: the QA archive room and the archive module of Kingsley's eQMS
+      qp_register: the QP certification register in Kingsley's eQMS
     roles:
       R-INIT: Process owner
       R-DM: Head of Quality
@@ -120,6 +121,7 @@ profiles:
       R-OUTOWNER: Business owner
       R-PURCH: Purchasing
       R-ARCHIVIST: QA Archivist
+      R-PROD: Production
     sop_index:
       DC-01: KPS-QA-001 Document Control
       QS-03: KPS-QA-011 Quality Risk Management

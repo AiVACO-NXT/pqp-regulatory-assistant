@@ -147,3 +147,57 @@ sources:
     corpus: null
     url: https://www.fda.gov/regulatory-information/search-fda-guidance-documents/q9r1-quality-risk-management
     verified: "Issue as final FDA guidance (May 2023) confirmed on fda.gov on 26 November 2026."
+  EU-GMP-ANX13:
+    title: "EudraLex Volume 4, Annex 13: Investigational Medicinal Products"
+    version: "2010"
+    jurisdictions: [GB]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-annex-13.pdf
+  EU-REG-2017-1569:
+    title: "Commission Delegated Regulation (EU) 2017/1569: GMP for investigational medicinal products for human use"
+    version: "OJ L 238, 16 September 2017; applies since 31 January 2022"
+    jurisdictions: [EU]
+    strength: law
+    corpus: corpus/public/eu-reg-2017-1569.pdf
+  EU-GMP-IMP:
+    title: "Detailed Commission guidelines on good manufacturing practice for investigational medicinal products for human use"
+    version: "C(2017) 8179 final, 8 December 2017"
+    jurisdictions: [EU]
+    strength: gmp_guideline
+    corpus: corpus/public/eu-gmp-imp-guidelines.pdf
+  EU-REG-2016-161:
+    title: "Commission Delegated Regulation (EU) 2016/161: safety features on the packaging of medicinal products for human use"
+    version: "consolidated text of 1 January 2022"
+    jurisdictions: [EU]
+    strength: law
+    corpus: corpus/public/eu-reg-2016-161.pdf
+  EU-DIR-2001-83:
+    title: "Directive 2001/83/EC on the Community code relating to medicinal products for human use"
+    version: "consolidated text of 1 January 2025"
+    jurisdictions: [EU]
+    strength: law
+    corpus: corpus/public/eu-dir-2001-83-consolidated.pdf
+  ICH-E6R3:
+    title: "ICH E6(R3): Guideline for Good Clinical Practice"
+    version: "Step 4, 6 January 2025"
+    jurisdictions: [international]
+    strength: guidance
+    corpus: corpus/public/ich-e6r3.pdf
+  US-CFR-312:
+    title: "21 CFR Part 312: Investigational New Drug Application"
+    version: "eCFR, 25 November 2026 (Subparts A and D in the corpus)"
+    jurisdictions: [US]
+    strength: law
+    corpus: corpus/public/US-CFR-312_v2026-11-25.md
+  MHRA-IMP-IMPORT:
+    title: "MHRA: Importing investigational medicinal products (IMP) from countries on a list to Great Britain"
+    version: "Published 12 February 2025 (to be checked against the amended Clinical Trials Regulations)"
+    jurisdictions: [GB]
+    strength: guidance
+    corpus: corpus/public/MHRA-IMP-IMPORT_v2025-02-12.md
+  MHRA-CT-GMP:
+    title: "MHRA: Clinical trials for medicines: good manufacturing practice and radiopharmaceutical investigational medicinal products"
+    version: "Effective 28 April 2026"
+    jurisdictions: [GB]
+    strength: guidance
+    corpus: corpus/public/MHRA-CT-GMP_v2026-04-28.md
