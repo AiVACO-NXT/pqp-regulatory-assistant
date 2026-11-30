@@ -1811,6 +1811,10 @@ Each batch ends with its packs passing `pack_check`, golden tests for both synth
 - **Sources.** These packs rest on Annex 15, EU GMP 4.29, the EU GDP guidelines (3.2) and 21 CFR 211, all already in the corpus. EU GMP Chapter 3 (premises and equipment) and FDA's process validation guidance (2011) are not in the corpus; when they are added, FE-02, FE-03, FE-05 and PR-02 gain their detail.
 - **Engineering and Validation roles.** Equipment work has its own lanes; a client without its own plant maps them, and Production, to whoever oversees its contract manufacturers.
 
+**Batch 7 status (30 November 2026).** Built: MA-01, MA-02, MA-03, MA-04, PR-01, PR-05, PR-06, PK-01, PK-02, DC-05, DC-06, EV-09 and PE-03. The 59 packs built so far all pass `pack_check` and `tests/test_sop_packs.py`; the behaviour specific to batch 7, with each pack checked for an EU-only and a US-only client, is tested in `tests/test_sop_batch7_rules.py`. Every pack is `sme_review`.
+
+- **Sources.** EU GMP Chapters 2, 4 and 5, Annex 1 (aseptic gowning), the EU GDP guidelines (returns), Directive 2001/83/EC (labelling changes) and 21 CFR 211, all already in the corpus. No US rule on notifying supply constraints (section 506C of the FD&C Act) or on labelling changes (21 CFR 314.70) is in the corpus, so those US sides rest on practice.
+
 **Phase 3: the client's own presentation.** Client presentation profiles (the client's Word template) and revision mode (import the client's current SOP, with quotes).
 
 **Phase 4: the private LLM and its evaluation.** The regulatory watch workflow. A pack-authoring screen, if editing YAML proves too slow for SMEs.
