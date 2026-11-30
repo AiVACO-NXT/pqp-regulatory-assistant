@@ -1,61 +1,74 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-roboto), "Segoe UI", system-ui, sans-serif;
-  --font-display: var(--font-montserrat), var(--font-roboto), system-ui, sans-serif;
+  --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), "SFMono-Regular", ui-monospace, monospace;
 }
 
+/* Bright: a woodland-green navigation with light yellow text on a mint page, white cards, hot magenta for actions
+   and links (and nowhere else, so the eye finds them), text in a deep green ink rather than black.
+   Status colours are bright and conventional (green, amber, red); magenta is a hue none of them uses, so a
+   button never reads as a status.
+   `nav-*` colour the navigation; `ink` is the dark accent for small chips and secondary dark buttons. */
 @theme static {
-  --color-ink: #30253a;
-  --color-ink-2: #48354e;
-  --color-ink-line: #77647e;
-  --color-nav-text: #fff8f2;
-  --color-nav-muted: #ded0df;
+  --color-nav: #001405;
+  --color-nav-2: #3f7a4b;
+  --color-nav-hover: #386d44;
+  --color-nav-line: #5b8a63;
+  --color-nav-text: #fae35f;
+  --color-nav-muted: #efe39a;
 
-  --color-canvas: #f3ede5;
-  --color-white: #fffcf8;
-  --color-page: #f8f2eb;
-  --color-sunken: #eee5dc;
-  --color-line: #d6c9ce;
-  --color-line-soft: #e9dedb;
-  --color-line-strong: #928191;
+  --color-ink: #0e3d26;
+  --color-ink-2: #145a37;
+  --color-ink-line: #2f7a52;
 
-  --color-strong: #30223a;
-  --color-body: #473b49;
-  --color-muted: #5a4d5c;
-  --color-faint: #675969;
+  --color-canvas: #f1f5a9;
+  --color-white: #ffffff;
+  --color-page: #f2fbf6;
+  --color-sunken: #e3f3e9;
+  --color-line: #c4e3d0;
+  --color-line-soft: #e3f3e9;
+  --color-line-strong: #7e8c82;
+  --color-line-control: #b9d6c4;
+  --color-disabled: #e2ebe5;
+  --color-disabled-text: #4f5d54;
 
-  --color-brand: #794e78;
-  --color-brand-action: #684263;
-  --color-brand-text: #613b5f;
-  --color-brand-deep: #53334f;
-  --color-brand-pressed: #41263f;
-  --color-brand-soft: #f3e9f2;
-  --color-brand-tint: #e8d7e7;
+  --color-strong: #0e2a1b;
+  --color-body: #2c3e33;
+  --color-muted: #4a5d51;
+  --color-faint: #56685c;
 
-  --color-accent: #925c42;
-  --color-accent-soft: #f4e5d9;
+  --color-brand: #d6006f;
+  --color-brand-action: #d6006f;
+  --color-brand-text: #b0005c;
+  --color-brand-deep: #b0005c;
+  --color-brand-pressed: #8a0048;
+  --color-brand-soft: #ffe6f2;
+  --color-brand-tint: #ffc2e0;
 
-  --color-ok: #387553;
-  --color-ok-bg: #e2eee5;
-  --color-ok-text: #255739;
-  --color-ok-deep: #1d462d;
-  --color-ok-pressed: #163624;
-  --color-wait: #926018;
-  --color-wait-bg: #f7ebd1;
-  --color-wait-text: #6c4711;
-  --color-fail: #9f3c45;
-  --color-fail-bg: #f7e4e4;
-  --color-fail-text: #872e38;
+  --color-accent: #b45309;
+  --color-accent-soft: #fef3c7;
+
+  --color-ok: #16a34a;
+  --color-ok-bg: #dcfce7;
+  --color-ok-text: #166534;
+  --color-ok-deep: #14532d;
+  --color-ok-pressed: #0f3d22;
+  --color-wait: #f59e0b;
+  --color-wait-bg: #fef3c7;
+  --color-wait-text: #92400e;
+  --color-fail: #ef4444;
+  --color-fail-bg: #fee2e2;
+  --color-fail-text: #b91c1c;
 
   --animate-fade-in: fade-in 0.20s cubic-bezier(0.2, 0.7, 0.3, 1);
   --animate-progress: progress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 
-  --radius-card: 14px;
-  --shadow-card: 0 1px 3px #30253a0d, 0 1px 2px #30253a08;
-  --shadow-lift: 0 7px 20px #30253a14;
-  --shadow-brand: 0 2px 5px #53334f26;
+  --radius-card: 12px;
+  --shadow-card: 0 1px 2px #0e2a1b0a;
+  --shadow-lift: 0 4px 16px #0e2a1b14;
+  --shadow-brand: 0 1px 2px #d6006f33;
 }
 
 @utility action-primary {
@@ -73,26 +86,53 @@
   &:active:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--color-brand-pressed);
   }
-}
 
-body {
-  background: var(--color-canvas);
-  color: var(--color-body);
-  font-family: var(--font-sans);
-}
-
-h1, h2, h3 {
-  color: var(--color-strong);
-}
-
-@layer base {
-  h1, h2, h3 {
-    font-family: var(--font-display);
+  /* Disabled is grey, never a faded brand colour that reads as "working but pale". */
+  &:is(:disabled, [aria-disabled="true"]) {
+    background-color: var(--color-disabled);
+    color: var(--color-disabled-text);
+    box-shadow: none;
+    opacity: 1 !important;
   }
 }
 
-h1 {
-  letter-spacing: -0.02em;
+/* Type: one family (IBM Plex Sans), six sizes, three weights (400 for text, 500 for labels, 600 for
+   headings and buttons) and no letter-spacing anywhere. Sizes are set here, not per component; headings
+   take theirs from their level, so a page's hierarchy reads the same on every screen. */
+@theme {
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;  /* 12: tags and chips */
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;   /* 14: tables, meta, buttons */
+  --text-base: 0.9375rem; --text-base--line-height: 1.5rem;  /* 15: body text */
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.625rem;  /* 18: section headings */
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;   /* 20: figures */
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.25rem;  /* 28: page titles */
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--color-strong);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  h1 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
+  h2 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); }
+  h3 { font-size: var(--text-base); line-height: var(--text-base--line-height); }
+  h4 { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+
+  table { font-variant-numeric: tabular-nums; }
+}
+
+/* The home page's "Draft a document" card wears the navigation colours, heading included. */
+.home-draft-shortcut {
+  --color-strong: var(--color-nav-text);
 }
 
 .workspace-sidebar {
@@ -132,7 +172,7 @@ h1 {
 }
 
 .workspace-sidebar-toggle:hover {
-  background-color: var(--color-ink-2);
+  background-color: var(--color-nav-hover);
 }
 
 .workspace-mobile-panel {
@@ -191,6 +231,6 @@ details[open] > .disclosure-summary .disclosure-chevron {
   outline-offset: 2px;
 }
 
-aside.bg-ink :focus-visible:not([popover] *) {
-  outline-color: var(--color-brand-tint);
+aside.bg-nav :focus-visible:not([popover] *) {
+  outline-color: var(--color-nav-text);
 }

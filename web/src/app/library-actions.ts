@@ -5,12 +5,11 @@
 
 import { refresh } from "next/cache";
 
-import { getJson, postJson } from "@/lib/api";
+import { postJson } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 import type { SopBlock, SopProcedure } from "@/lib/sop";
 import { layoutProcedure, type Layout } from "@/lib/sop-layout";
 import type { PreviewBlock } from "@/lib/api";
-import type { PackComparison } from "@/lib/library";
 
 type Done = { ok: true; error?: undefined } | { error: string };
 
@@ -79,16 +78,4 @@ export async function decidePack(id: string, version: number, _prev: DecisionSta
   if (!res.ok) return { error: message(res.detail, `The decision was not recorded (${res.status}).`), signature: null };
   refresh();
   return { error: null, signature: `${res.data.signature}. Recorded as audit #${res.data.receipt.audit_seq}.` };
-}
-
-// What changed between two versions of a pack (VER-02).
-export async function compareVersions(id: string, from: number, to: number): Promise<{ comparison: PackComparison; error?: undefined } | { error: string }> {
-  const { current } = await getCurrentPersona();
-  try {
-    const comparison = await getJson<PackComparison>(
-      `/library/packs/${encodeURIComponent(id)}/compare?persona=${encodeURIComponent(current.id)}&from_version=${from}&to_version=${to}`);
-    return { comparison };
-  } catch {
-    return { error: "The versions could not be compared." };
-  }
 }

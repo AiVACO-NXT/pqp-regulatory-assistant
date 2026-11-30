@@ -9,8 +9,7 @@ export default function ControlsPage() {
   return (
     <>
       <PageHeader eyebrow="Controls and validation" title="Regulatory requirements and how the system meets them.">
-        Regulations and guidelines against the company procedures and the system controls that meet them. Every clause
-        links to the exact section in the document library, checked when this page loads. Gaps are listed at the top.
+        Each regulatory clause, the procedure or system control that meets it, and the gaps. Every clause links to its section in the document library.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Coverage />
@@ -53,10 +52,10 @@ async function Coverage() {
       )}
       {ISSUERS.map(([issuer, heading]) => (
         <section key={issuer} className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">{heading}</h2>
+          <h2>{heading}</h2>
           <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="border-b border-line-soft text-xs uppercase tracking-wide text-faint">
+              <thead className="border-b border-line-soft text-xs text-faint">
                 <tr><th className="px-4 py-2.5">Requirement</th><th className="px-4">Company procedure</th>
                   <th className="px-4">System control</th><th className="px-4">Status</th></tr>
               </thead>

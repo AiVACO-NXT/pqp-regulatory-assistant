@@ -5,7 +5,7 @@ import { DisclosureSummary } from "@/components/icons";
 import { PackButton } from "@/components/pack-button";
 import { Tabs } from "@/components/tabs";
 import { AskTeamForm } from "@/components/team-forms";
-import { ByBadge, CheckList, CitationChip, Citations, formatTime, Mono, Pill, TONE_PILL } from "@/components/ui";
+import { ByBadge, CheckList, CitationChip, Citations, formatTime, Code, Pill, TONE_PILL } from "@/components/ui";
 import type { Gate, Outcome, PackSection, RunDetail } from "@/lib/api";
 import { GATE_PLAIN, plainReasons, STATUS } from "@/lib/plain";
 
@@ -28,7 +28,7 @@ const NEXT: Record<Outcome, string> = {
 };
 
 function TabHeading({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-base font-semibold text-strong">{children}</h3>;
+  return <h3 className="text-strong">{children}</h3>;
 }
 
 // One answer: a plain status line and the answer first; the proof one click away in tabs.
@@ -98,12 +98,12 @@ function AnswerTab({ run, isRequester }: { run: RunDetail; isRequester: boolean 
   return (
     <div className="flex flex-col gap-4">
       {run.outcome === "rejected" && (
-        <p className="text-[15px] leading-relaxed text-body">
+        <p className="text-base leading-relaxed text-body">
           A QP reviewer rejected the draft, so it was never released{run.review?.reason ? `. Their reason: “${run.review.reason}”` : "."}
         </p>
       )}
       {run.outcome === "refused" && (
-        <p className="text-[15px] leading-relaxed text-body">
+        <p className="text-base leading-relaxed text-body">
           {run.rule_sources.length > 0 || run.tier === "T3"
             ? "The assistant can tell you what a procedure or record says, but it can't make this decision."
             : "The draft answer didn't pass the automatic checks, so it isn't shown."}
@@ -117,7 +117,7 @@ function AnswerTab({ run, isRequester }: { run: RunDetail; isRequester: boolean 
             </p>
           )}
           {a.sections && run.pack ? <PackSections subject={run.pack.subject} sections={a.sections} />
-            : <p className="text-[17px] leading-relaxed text-strong">{a.text}</p>}
+            : <p className="text-lg leading-relaxed text-strong">{a.text}</p>}
           {a.notices?.map((n) => (
             <p key={n} className="rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-text">{n}</p>
           ))}
@@ -170,8 +170,8 @@ function PackSections({ subject, sections }: { subject: string; sections: PackSe
       </p>
       {sections.map((s) => (
         <section key={s.section} className="flex flex-col gap-1.5">
-          <h4 className="text-sm font-semibold text-strong">{s.section === "subject" ? `What ${subject} records` : PACK_HEADINGS[s.section]}</h4>
-          <ul className="flex list-disc flex-col gap-1 pl-5 text-[15px] leading-relaxed text-body">
+          <h4 className="text-strong">{s.section === "subject" ? `What ${subject} records` : PACK_HEADINGS[s.section]}</h4>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-base leading-relaxed text-body">
             {s.items.map((item, i) => <li key={i}>{item.text} <span className="text-xs font-semibold text-faint">[{item.n}]</span></li>)}
           </ul>
         </section>
@@ -195,10 +195,9 @@ function TeamInputBox({ run, isRequester }: { run: RunDetail; isRequester: boole
         <p className="mt-1 text-sm text-muted">“{t.question}”</p>
         {t.answer ? (
           <>
-            <p className="mt-3 text-[15px] leading-relaxed text-strong">{t.answer.text}</p>
+            <p className="mt-3 text-base leading-relaxed text-strong">{t.answer.text}</p>
             <p className="mt-2 text-xs text-faint">
-              Answered by {t.answer.by_name ?? t.answer.by} · {formatTime(t.answer.recorded_at)}. This is the team&apos;s own
-              answer, not taken from an approved document, so it was not checked automatically.
+              Answered by {t.answer.by_name ?? t.answer.by} · {formatTime(t.answer.recorded_at)}. The team&apos;s own answer: not from an approved document, so not checked automatically.
             </p>
           </>
         ) : (
@@ -212,8 +211,7 @@ function TeamInputBox({ run, isRequester }: { run: RunDetail; isRequester: boole
     <div className="rounded-xl bg-page p-4">
       <p className="text-sm font-semibold text-strong">Ask a team</p>
       <p className="mb-3 mt-1 text-sm text-muted">
-        The documents don&apos;t cover this. You can ask the team responsible for this area. Their reply is saved in the
-        audit trail and shown here, marked as theirs.
+        The documents don&apos;t cover this. You can ask the team responsible; their reply appears here.
       </p>
       <AskTeamForm askSeq={run.seq} question={run.standalone_question ?? run.question} />
     </div>
@@ -257,8 +255,7 @@ function ChecksTab({ run, passed, counted }: { run: RunDetail; passed: number; c
     <div className="flex flex-col gap-3">
       <TabHeading>Automatic checks on this answer</TabHeading>
       <p className="text-sm text-body">
-        <span className="font-semibold text-strong">{passed} of {counted}</span> checks passed. The checks are ordinary code,
-        not AI, so they give the same result every time (rule set <Mono>{run.ruleset.version}</Mono>).
+        <span className="font-semibold text-strong">{passed} of {counted}</span> checks passed. The checks are ordinary code, not AI (rule set <Code>{run.ruleset.version}</Code>).
       </p>
       <CheckList checks={run.checks} />
       {run.checks.some((c) => c.detail === null) && (
@@ -275,7 +272,7 @@ function TraceTab({ run }: { run: RunDetail }) {
         const plain = GATE_PLAIN[g.gate];
         return (
           <li key={g.n} className="relative">
-            <span className="absolute -left-[27px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-white">
+            <span className="absolute -left-[27px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white">
               {g.n}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -300,13 +297,12 @@ function GateDetail({ gate: g }: { gate: Gate }) {
         <div className={small}>
           {g.followup && (
             <p>
-              The AI read this follow-up as “{g.followup}”. The rules checked both versions, together with anything the
-              chat mentioned earlier.
+              Read as “{g.followup}”. The rules checked both wordings and what the chat mentioned earlier.
             </p>
           )}
           {g.read_as && <p>Documents it refers to were read as exact codes: “{g.read_as}”.</p>}
           {g.rules && g.rules.length > 0 && <p>Rule fired: {g.rules.map((r) => `${r.rule} ${r.title}`).join("; ")}</p>}
-          {g.ai_intent && <p>AI classified it as <Mono>{g.ai_intent}</Mono>{g.ai_reason && `: ${g.ai_reason}`}</p>}
+          {g.ai_intent && <p>AI classified it as <Code>{g.ai_intent}</Code>{g.ai_reason && `: ${g.ai_reason}`}</p>}
         </div>
       );
     case "Retrieve":
@@ -326,11 +322,11 @@ function GateDetail({ gate: g }: { gate: Gate }) {
         </div>
       );
     case "Generate":
-      return g.llm ? <p className={small}>{g.claims} claim(s) · {g.llm.input_tokens} in / {g.llm.output_tokens} out tokens · prompt <Mono>{g.prompt?.version}</Mono></p> : null;
+      return g.llm ? <p className={small}>{g.claims} claim(s) · {g.llm.input_tokens} in / {g.llm.output_tokens} out tokens · prompt <Code>{g.prompt?.version}</Code></p> : null;
     case "Validate":
       return g.summary ? <p className={small}>{g.summary.checks} checks · {g.summary.failed.length ? `failed: ${g.summary.failed.join(", ")}` : "none failed"}</p> : null;
     case "Record":
-      return <p className={small}>Audit <Mono>#{g.audit_seq}</Mono> · <Mono>{g.audit_hash?.slice(0, 16)}…</Mono></p>;
+      return <p className={small}>Audit <Code>#{g.audit_seq}</Code> · <Code mono>{g.audit_hash?.slice(0, 16)}…</Code></p>;
     default:
       return null;
   }
@@ -340,9 +336,9 @@ function RecordTab({ run }: { run: RunDetail }) {
   const rows: [string, React.ReactNode][] = [
     ["Asked by", `${run.requested_by.name}${run.test ? " (automated test account)" : ""}`],
     ["When", formatTime(run.recorded_at)],
-    ["Audit entry", <span key="a"><Mono>#{run.seq}</Mono> · <Mono>{run.hash.slice(0, 24)}…</Mono></span>],
-    ["Rule set", <span key="r"><Mono>{run.ruleset.version}</Mono> · <Mono>{run.ruleset.fingerprint.slice(0, 12)}</Mono></span>],
-    ["AI model", run.model ? <Mono key="m">{run.model}</Mono> : "Not called: decided by rules alone"],
+    ["Audit entry", <span key="a"><Code>#{run.seq}</Code> · <Code mono>{run.hash.slice(0, 24)}…</Code></span>],
+    ["Rule set", <span key="r"><Code>{run.ruleset.version}</Code> · <Code mono>{run.ruleset.fingerprint.slice(0, 12)}</Code></span>],
+    ["AI model", run.model ? <Code key="m">{run.model}</Code> : "Not called: decided by rules alone"],
     ["Tier", run.tier],
   ];
   return (
@@ -360,7 +356,7 @@ function RecordTab({ run }: { run: RunDetail }) {
           <p className="font-semibold text-strong">Electronic signature</p>
           <p className="mt-1 text-body">{run.review.signature}</p>
           {run.review.reason && <p className="text-muted">Reason: {run.review.reason}</p>}
-          <p className="mt-1 text-xs text-faint">Signed content <Mono>{run.review.content_hash.slice(0, 16)}…</Mono>: if it changes, the answer is refused.</p>
+          <p className="mt-1 text-xs text-faint">Signed content <Code mono>{run.review.content_hash.slice(0, 16)}…</Code>: if it changes, the answer is refused.</p>
         </div>
       )}
       <div>
@@ -368,7 +364,7 @@ function RecordTab({ run }: { run: RunDetail }) {
         <ol className="flex flex-col gap-2.5 border-l-2 border-line-soft pl-4">
           {run.history.map((h) => (
             <li key={h.seq} className="text-sm">
-              <p className="text-xs text-faint"><Mono>#{h.seq}</Mono> · {formatTime(h.recorded_at)} · <Mono>{h.hash.slice(0, 10)}…</Mono></p>
+              <p className="text-xs text-faint"><Code>#{h.seq}</Code> · {formatTime(h.recorded_at)} · <Code mono>{h.hash.slice(0, 10)}…</Code></p>
               <p className="text-body">{h.text}</p>
             </li>
           ))}

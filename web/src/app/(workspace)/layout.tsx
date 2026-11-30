@@ -2,8 +2,9 @@ import { Suspense } from "react";
 
 import { Sidebar, SidebarFallback } from "@/components/sidebar";
 
-// PQP's workspace: navigation, the person switcher and the demo notice. Pages a client opens (an
-// invitation to answer SOP questions, under /respond) are outside this group and show none of it.
+// PQP's workspace: navigation and the person switcher (the demo notice sits at the foot of the
+// navigation). Pages a client opens (an invitation to answer SOP questions, under /respond) are outside
+// this group and show none of it.
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
@@ -11,11 +12,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         <Sidebar />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted print:hidden">
-            <span className="rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-strong">PQP workflow demo</span>
-            <span>Sample client data and synthetic templates.</span>
-          </div>
+        <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-10">
           {children}
         </main>
       </div>

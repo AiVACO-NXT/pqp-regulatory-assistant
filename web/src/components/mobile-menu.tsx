@@ -20,7 +20,7 @@ export function MobileMenu({ brand, who, children }: { brand: React.ReactNode; w
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-nav-muted sm:inline">{who}</span>
           <button ref={toggle} type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={panel}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-ink-line px-3.5 py-1.5 text-sm font-semibold text-nav-text hover:bg-ink-2 motion-safe:transition-colors">
+            className="inline-flex items-center gap-1.5 rounded-lg border border-nav-line px-3.5 py-1.5 text-sm font-semibold text-nav-text hover:bg-nav-hover motion-safe:transition-colors">
             {open ? <X aria-hidden="true" className="size-4" /> : <Menu aria-hidden="true" className="size-4" />}
             {open ? "Close" : "Menu"}
           </button>
@@ -28,7 +28,7 @@ export function MobileMenu({ brand, who, children }: { brand: React.ReactNode; w
       </div>
       <div id={panel} inert={!open} className={`workspace-mobile-panel grid ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
         <div className="min-h-0 overflow-hidden">
-          <div className="flex flex-col gap-5 border-t border-ink-line px-4 pb-6 pt-4" onClick={(event) => {
+          <div className="flex flex-col gap-5 border-t border-nav-line px-4 pb-6 pt-4" onClick={(event) => {
             if (event.target instanceof Element && event.target.closest("a")) {
               setOpen(false);
               toggle.current?.focus();

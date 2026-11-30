@@ -128,7 +128,14 @@ None at present. D2 was confirmed on 27 November 2026; the audit SOW template ca
 ## M. Implementation status (27 November 2026)
 
 Stages 1 and 2 are built: `api/app/library.py`, migration `013_knowledge_pack_library.sql`, the pages under
-`/library`, and `tests/test_library_db.py`.
+`/library`, and `tests/test_library_db.py`. The pages are:
+
+- `/library`: review status at a glance, then every pack as a card or a list row, with search and filters.
+- `/library/[id]`: one pack, its approval per region, and its document, questions, requirements and comments,
+  with comments, reference templates and details alongside.
+- `/library/[id]/sign`: the SME decision in three steps (regions, decision, signature).
+- `/library/[id]/history`: two versions compared, the effect on each region's approval, the documents to update
+  and every version with its signed decisions.
 
 | Requirement | Status |
 |---|---|
@@ -141,7 +148,7 @@ Stages 1 and 2 are built: `api/app/library.py`, migration `013_knowledge_pack_li
 | VER-01, VER-04 | Built: a version is registered when the pack's content first changes, with a fingerprint per region |
 | VER-02 | Built (stage 2): any two versions compared item by item, grouped, with word-level differences and the regions each change applies to |
 | VER-03 | Holds: packs change only through their files (section I is stage 3) |
-| VER-05 | Built (stage 2): a draft or issued document is flagged once a newer pack version is approved for every region of its client, listing only the changes that apply to those regions; shown on the draft list, the draft page and the pack's Versions tab |
+| VER-05 | Built (stage 2): a draft or issued document is flagged once a newer pack version is approved for every region of its client, listing only the changes that apply to those regions; shown on the draft list, the draft page and the pack's History page |
 | APP-01 to APP-09 | Built: signed decisions per region, carry-over of unaffected regions, drafts lose the notice only when every client region is approved, drafts record their approvals |
 | AUD-01 | Built for every action listed |
 | CHG-01 to CHG-05 | Not yet (stage 3) |

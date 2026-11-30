@@ -22,7 +22,7 @@ const SOURCE: Record<DraftSource, string> = {
   library: "Library",
 };
 
-const field = "w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-[15px] text-strong placeholder:text-faint focus:border-brand aria-invalid:border-fail";
+const field = "w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-strong placeholder:text-faint focus:border-brand aria-invalid:border-fail";
 const button = "rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 const VIEWS = [{ guided: false, label: "Sections" }, { guided: true, label: "One at a time" }] as const;
 
@@ -186,7 +186,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
       <section aria-labelledby="draft-fields-heading" className="min-w-0 rounded-card border border-line bg-white shadow-card">
         <header className="space-y-4 rounded-t-card border-b border-line-soft bg-page p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="draft-fields-heading" className="text-xl font-semibold text-strong">Document fields</h2>
+            <h2 id="draft-fields-heading" className="text-strong">Document fields</h2>
             <a href="#document-preview" className="text-sm font-medium text-brand-text hover:underline xl:hidden">
               Preview <LinkArrow direction="down" />
             </a>
@@ -255,7 +255,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
         className="min-w-0 scroll-mt-6 rounded-card border border-line-soft bg-sunken/50 p-3 sm:p-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
         <div className="mb-3 flex items-center gap-2">
           <FileText aria-hidden="true" className="size-5 text-brand-text" />
-          <h2 id="document-preview-heading" className="text-xl font-semibold text-strong">Word preview</h2>
+          <h2 id="document-preview-heading" className="text-strong">Word preview</h2>
         </div>
         <p className="mb-3 text-xs text-muted">Select highlighted text to edit its field.</p>
         <DraftPreview blocks={evaluation.preview} stamp="PREVIEW · UNSUBMITTED" onPick={pick} />
@@ -364,7 +364,7 @@ function GuidedMode({ fields, open, inputs, checking, active, onNext, set, type 
   }
   return (
     <div className="min-h-44 p-4 sm:p-5">
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-brand-text">{sectionTitle(next.group ?? "Other")}</p>
+      <p className="mb-3 text-xs font-semibold text-brand-text">{sectionTitle(next.group ?? "Other")}</p>
       <FieldRow key={next.name} f={next} input={inputs[next.name]} set={set} type={type} compact />
       <div className="mt-4 flex justify-end">
         <button type="button" disabled={checking || !!next.issue}
@@ -452,7 +452,7 @@ export function FieldRow({ f, input, set, type, compact = false }: {
       </div>
 
       {readOnly ? (
-        <p className="text-[15px] text-body">{f.display || <span className="text-faint">Assigned when the draft is generated</span>}</p>
+        <p className="text-base text-body">{f.display || <span className="text-faint">Assigned when the draft is generated</span>}</p>
       ) : (
         <Input id={id} f={f} raw={raw} issue={issue} invalid={invalid} onChange={(value) => type(f.name, value)} />
       )}

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CheckResultIcon } from "@/components/icons";
 import { refreshPage } from "@/app/actions";
-import { Card, ErrorNote, formatTime, Mono, PageHeader, RunLink, Skeleton } from "@/components/ui";
+import { Card, ErrorNote, formatTime, Code, PageHeader, RunLink, Skeleton } from "@/components/ui";
 import { getTrust, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
@@ -11,8 +11,7 @@ export default function TrustPage() {
   return (
     <>
       <PageHeader eyebrow="Trust centre" title="What data leaves the system, and how each safeguard is checked.">
-        Every safeguard below says how it is verified. The ones marked “checked live” were re-checked when this page
-        loaded, inside a database transaction that is always rolled back.
+        How each safeguard is verified. Those marked “checked live” were re-tested when this page loaded.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={5} />}>
         <TrustContent />
@@ -41,7 +40,7 @@ async function TrustContent() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map(([value, label]) => (
           <div key={label} className="rounded-card border border-line bg-white p-4 shadow-card">
-            <p className="text-2xl font-bold tracking-tight text-strong">{value}</p>
+            <p className="text-2xl font-semibold text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
           </div>
         ))}
@@ -51,11 +50,11 @@ async function TrustContent() {
         <Card title="Data boundary">
           <dl className="flex flex-col gap-3 text-sm">
             <div>
-              <dt className="font-medium text-strong">AI model: <Mono>{b.ai_model}</Mono> on {b.ai_provider}</dt>
+              <dt className="font-medium text-strong">AI model: <Code>{b.ai_model}</Code> on {b.ai_provider}</dt>
               <dd className="text-muted">{b.ai_note}</dd>
             </div>
             <div>
-              <dt className="font-medium text-strong">Search model: <Mono>{b.embedding_model}</Mono></dt>
+              <dt className="font-medium text-strong">Search model: <Code>{b.embedding_model}</Code></dt>
               <dd className="text-muted">{b.embedding_note}</dd>
             </div>
             <div>
@@ -63,13 +62,12 @@ async function TrustContent() {
               <dd className="text-muted">Documents, permissions and the audit trail.</dd>
             </div>
             <div>
-              <dt className="font-medium text-strong">Rule set: <Mono>{b.ruleset_version}</Mono></dt>
+              <dt className="font-medium text-strong">Rule set: <Code>{b.ruleset_version}</Code></dt>
               <dd className="text-muted">Plain code with no AI inside, running in this system.</dd>
             </div>
           </dl>
           <p className="mt-4 rounded-xl bg-wait-bg px-3 py-2 text-xs text-wait-text">
-            Honesty note: in this demo the AI model is hosted outside the system. A production deployment for a GMP
-            client would run the model inside the client&apos;s own environment, so no document text leaves it.
+            In this demo the AI model is hosted outside the system. For a GMP client it would run inside the client&apos;s own environment, so no document text leaves it.
           </p>
         </Card>
         <Card title="Audit trail integrity"
@@ -78,7 +76,7 @@ async function TrustContent() {
             <CheckResultIcon passed={audit.ok} />{" "}
             {audit.ok ? `Chain intact: ${audit.entries} entries verified just now` : "Chain broken"}
           </p>
-          {audit.head_hash && <p className="mt-1 text-xs text-faint">Latest hash <Mono>{audit.head_hash}</Mono></p>}
+          {audit.head_hash && <p className="mt-1 text-xs text-faint">Latest hash <Code mono>{audit.head_hash}</Code></p>}
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
             <Link href="/audit" className="rounded-lg px-3 py-1.5 ring-1 ring-inset ring-line hover:bg-page">Browse and re-verify</Link>
             <a href="/audit/csv" className="rounded-lg px-3 py-1.5 ring-1 ring-inset ring-line hover:bg-page">Download the audit trail (CSV)</a>
@@ -94,7 +92,7 @@ async function TrustContent() {
                 s.ok === true ? "bg-ok-bg text-ok-text ring-ok/30"
                   : s.ok === false ? "bg-fail-bg text-fail-text ring-fail/30"
                   : "bg-page text-body ring-line"}`}>
-                {s.ok === true ? <>Checked live <CheckResultIcon passed /></> : s.ok === false ? "FAILED live check" : "Tested"}
+                {s.ok === true ? <>Checked live <CheckResultIcon passed /></> : s.ok === false ? "Failed the live check" : "Tested"}
               </span>
               <div>
                 <p className="font-medium text-strong">{s.name}</p>
@@ -108,7 +106,7 @@ async function TrustContent() {
       <Card title="Recent AI calls">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-wide text-faint">
+            <thead className="text-xs text-faint">
               <tr>
                 <th className="py-2 pr-3 font-medium">Run</th><th className="py-2 pr-3 font-medium">What the AI did</th>
                 <th className="py-2 pr-3 font-medium">What the rules did</th><th className="py-2 pr-3 font-medium">What a person did</th>
@@ -120,9 +118,9 @@ async function TrustContent() {
                 <tr key={r.seq}>
                   <td className="py-2 pr-3">
                     <RunLink seq={r.seq}>{r.question}</RunLink>
-                    <p className="text-xs text-faint"><Mono>#{r.seq}</Mono> · {r.asked_by} · {formatTime(r.recorded_at)}</p>
+                    <p className="text-xs text-faint"><Code>#{r.seq}</Code> · {r.asked_by} · {formatTime(r.recorded_at)}</p>
                   </td>
-                  <td className="py-2 pr-3 text-xs text-body">{r.ai_did}{r.model && <p className="text-faint"><Mono>{r.model}</Mono></p>}</td>
+                  <td className="py-2 pr-3 text-xs text-body">{r.ai_did}{r.model && <p className="text-faint"><Code>{r.model}</Code></p>}</td>
                   <td className="py-2 pr-3 text-xs text-body">{r.rules_did}</td>
                   <td className="py-2 pr-3 text-xs text-body">{r.person_did}</td>
                   <td className="py-2 text-xs text-body">{r.tokens.toLocaleString("en-GB")}</td>

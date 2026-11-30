@@ -14,7 +14,7 @@ export default function RespondPage(props: PageProps<"/respond/[token]">) {
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:px-6">
-          <span className="rounded-md bg-ink px-2 py-1 text-sm font-bold tracking-wide text-white">PQP</span>
+          <span className="rounded-md bg-ink px-2 py-1 text-sm font-semibold text-white">PQP</span>
           <span className="text-sm text-muted">Standard operating procedure questions</span>
         </div>
       </header>
@@ -33,6 +33,9 @@ async function Respond({ params }: { params: PageProps<"/respond/[token]">["para
   if (!view) {
     return <Note title="This link is not valid">Check that you opened the full link from PQP&apos;s email, or ask your PQP consultant for a new one.</Note>;
   }
+  if (view.status === "closed") {
+    return <Note title="PQP has prepared this SOP">The draft was made from the answers PQP already had, so this link is closed. Your PQP consultant will share the SOP with you.</Note>;
+  }
   if (view.status === "expired") {
     return <Note title="This link has expired">Links from PQP work for 24 hours. Ask your PQP consultant for a new one; answers you saved are kept.</Note>;
   }
@@ -45,7 +48,7 @@ async function Respond({ params }: { params: PageProps<"/respond/[token]">["para
 function Note({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-card border border-line bg-white p-6 shadow-card">
-      <h1 className="text-xl font-semibold text-strong">{title}</h1>
+      <h1 className="text-strong">{title}</h1>
       <p className="mt-2 text-body">{children}</p>
     </section>
   );

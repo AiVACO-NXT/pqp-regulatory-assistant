@@ -6,11 +6,11 @@ import { LinkArrow } from "@/components/icons";
 import { SopChat } from "@/components/sop-chat";
 import { ErrorNote, PageHeader, Skeleton } from "@/components/ui";
 
-// An SOP in progress for one client: the conversation, the draft, the client's invitation.
+// An SOP in progress for one client: its questions, the draft, the client's invitation.
 export default function SopSessionPage(props: PageProps<"/drafts/sop/s/[id]">) {
   return (
     <>
-      <Link href="/drafts" className="text-sm font-medium text-brand-text hover:underline"><LinkArrow direction="left" /> Draft a document</Link>
+      <Link href="/drafts" className="text-sm font-medium text-brand-text hover:underline"><LinkArrow direction="left" /> Drafts</Link>
       <Suspense fallback={<Skeleton lines={8} />}>
         <Session params={props.params} />
       </Suspense>
@@ -25,8 +25,9 @@ async function Session({ params }: { params: PageProps<"/drafts/sop/s/[id]">["pa
   const { view, layout } = opened;
   return (
     <>
-      <PageHeader eyebrow={view.client_record.legal_name} title={`${view.pack.title} SOP`}>
-        Started by {view.session.created_by_name}. Answer here, or send questions to the client; every answer records who gave it.
+      <PageHeader title={`${view.pack.title} SOP`}>
+        From knowledge pack {view.pack.id} · started by {view.session.created_by_name}. The procedure text comes from the
+        approved template; AI writes none of it.
       </PageHeader>
       <SopChat key={view.session.id} initial={view} initialLayout={layout} />
     </>

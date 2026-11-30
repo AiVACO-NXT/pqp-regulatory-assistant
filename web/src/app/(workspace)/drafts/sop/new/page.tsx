@@ -41,11 +41,13 @@ async function NewSopDraft({ searchParams }: { searchParams: PageProps<"/drafts/
   const sopType = types.data.types.find((t) => t.id === typeId);
   const client = types.data.clients.find((c) => c.id === clientId);
   if (!sopType || !client) {
-    return <ErrorNote>{me.name} cannot draft this SOP for this client. Drafting is open to the people on the client&apos;s engagement.</ErrorNote>;
+    return <ErrorNote>{me.name} cannot draft this SOP for this client. SOPs are drafted by PQP consultants, for clients in the client library.</ErrorNote>;
   }
-  // a revision starts from exactly the values the rejected version recorded, and who gave them
+  // a revision starts from the answers the rejected version recorded, and who gave them; values that came
+  // from the client's profile or the pack are derived again, so they keep their source
   const answers: SopAnswers = {};
   for (const f of original?.fields ?? []) {
+    if ((f.source as string) !== "answer") continue;
     answers[f.name] = { value: f.value as SopValue, by: f.by ?? "consultant", note: f.note ?? null };
   }
   const first = await evaluateSop(sopType.id, client.id, answers, original?.seq);
@@ -56,7 +58,7 @@ async function NewSopDraft({ searchParams }: { searchParams: PageProps<"/drafts/
       <PageHeader eyebrow={client.name} title={original ? `Revise ${original.number}` : `${sopType.title} SOP`}>
         {original
           ? `Change the answers for version ${original.version + 1}; the reviewer's reason is shown below.`
-          : "Answer the questions with the client's facts and decisions. The procedure text, the flowchart and every check update as you go; nothing is written by AI."}
+          : "Answer with the client's facts and decisions. The procedure text comes from the approved template; AI writes none of it."}
       </PageHeader>
       {original?.review?.reason && (
         <div className="rounded-xl border border-line bg-white p-4 text-sm text-body">

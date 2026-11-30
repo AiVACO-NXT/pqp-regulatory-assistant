@@ -32,7 +32,7 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
     <>
       <button type="button" popoverTarget={id} disabled={pending}
         aria-label={`Switch demo role. Current role: ${current.name}, ${ROLE[current.role]}`} title="Switch demo role"
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-nav-text hover:bg-ink-2 motion-safe:transition-colors disabled:opacity-60">
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left text-nav-text hover:bg-nav-hover motion-safe:transition-colors disabled:opacity-60">
         <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-tint text-xs font-semibold text-ink">
           {initials}
         </span>

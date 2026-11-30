@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { Chat } from "@/components/chat";
 import { DisclosureSummary, LinkArrow } from "@/components/icons";
-import { Card, EmptyState, ErrorNote, formatTime, Mono, OutcomePill, PageHeader, RunLink, Skeleton } from "@/components/ui";
+import { Card, EmptyState, ErrorNote, formatTime, Code, OutcomePill, PageHeader, RunLink, Skeleton } from "@/components/ui";
 import { getRun, getRuns, getTeamRequests, settle, verifyAudit, type Persona, type RunSummary } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 import { plainReason } from "@/lib/plain";
@@ -32,11 +32,11 @@ async function Home({ searchParams }: { searchParams: PageProps<"/">["searchPara
 }
 
 const OUTCOME_SEGMENTS = [
-  { key: "released", label: "Answered with sources", color: "#00966F" },
-  { key: "not_found", label: "No evidence found", color: "#2494E0" },
-  { key: "held", label: "Waiting for QP review", color: "#F3A71B" },
-  { key: "reviewed", label: "Decided by QP", color: "#6355E7" },
-  { key: "refused", label: "Refused", color: "#E33E6C" },
+  { key: "released", label: "Answered with sources", color: "#15803D" },
+  { key: "not_found", label: "No evidence found", color: "#A8A29E" },
+  { key: "held", label: "Waiting for QP review", color: "#F59E0B" },
+  { key: "reviewed", label: "Decided by QP", color: "#D6006F" },
+  { key: "refused", label: "Refused", color: "#F87171" },
 ] as const;
 
 function OutcomeChart({ runs }: { runs: RunSummary[] }) {
@@ -63,7 +63,7 @@ function OutcomeChart({ runs }: { runs: RunSummary[] }) {
           <div aria-hidden="true" className="relative mx-auto grid aspect-square w-full max-w-44 place-items-center rounded-full"
             style={{ backgroundImage: `conic-gradient(${stops.join(", ")})` }}>
             <div className="absolute inset-[12%] grid place-content-center rounded-full bg-white text-center">
-              <span className="text-3xl font-semibold tabular-nums text-strong">{total}</span>
+              <span className="text-2xl font-semibold tabular-nums text-strong">{total}</span>
               <span className="text-xs text-muted">questions</span>
             </div>
           </div>
@@ -139,7 +139,7 @@ async function Overview({ me }: { me: Persona }) {
                     <li key={r.seq} className="py-2">
                       <RunLink seq={r.seq}>{r.question}</RunLink>
                       <p className="mt-0.5 text-xs text-muted">
-                        <Mono>#{r.seq}</Mono> · {r.requested_by.name}{r.test && " · test run"}
+                        <Code>#{r.seq}</Code> · {r.requested_by.name}{r.test && " · test run"}
                       </p>
                       {r.reason && <p className="mt-0.5 text-xs text-muted">{plainReason(r.reason)}</p>}
                     </li>
@@ -161,7 +161,7 @@ async function Overview({ me }: { me: Persona }) {
                     <li key={r.seq} className="py-2">
                       <RunLink seq={r.ask_seq}>{r.question}</RunLink>
                       <p className="mt-0.5 text-xs text-muted">
-                        <Mono>#{r.ask_seq}</Mono> · {r.asked_by.name} · {r.team.name}{r.test && " · test run"}
+                        <Code>#{r.ask_seq}</Code> · {r.asked_by.name} · {r.team.name}{r.test && " · test run"}
                       </p>
                     </li>
                   ))}
@@ -186,7 +186,7 @@ async function Overview({ me }: { me: Persona }) {
                 <div className="min-w-0">
                   <RunLink seq={r.seq}>{r.question}</RunLink>
                   <p className="mt-0.5 text-xs text-muted">
-                    <Mono>#{r.seq}</Mono> · {r.requested_by.name} · {formatTime(r.recorded_at)}{r.test && " · test run"}
+                    <Code>#{r.seq}</Code> · {r.requested_by.name} · {formatTime(r.recorded_at)}{r.test && " · test run"}
                   </p>
                 </div>
                 <OutcomePill outcome={r.outcome} />

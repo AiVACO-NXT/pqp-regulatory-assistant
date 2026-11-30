@@ -9,8 +9,7 @@ export default function HowItWorksPage() {
   return (
     <>
       <PageHeader eyebrow="How a question is handled" title="What happens to a question, step by step.">
-        Every question goes through the same seven steps, in the same order. The AI writes the draft in one of them;
-        the rest is ordinary code. The numbers are live counts from the audit trail.
+        Every question passes the same seven steps. The AI writes the draft in one; the rest is ordinary code. Counts are live from the audit trail.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={7} />}>
         <Gates />
@@ -27,19 +26,19 @@ async function Gates() {
   const gates = [
     {
       name: "Screen", by: "rules + AI", link: ["/assurance", "Screening rules"],
-      what: "Rules first turn down requests the assistant may not handle: batch release, deviation classification, root cause, CAPA choice and attempts to override the instructions. Only if no rule refuses does an AI classifier look, and it can only add a refusal, never remove one.",
+      what: "Fixed rules refuse what the assistant may not handle: batch release, deviation classification, root cause, CAPA choice and attempts to override its instructions. An AI classifier then looks, and can only add a refusal.",
       who: "The rules. The AI check can add a refusal but never remove one.",
       live: `${n("runs")} questions screened · ${n("screen_refused_rules")} refused by a rule with no AI call · ${n("screen_refused_ai")} refused by the AI screen`,
     },
     {
       name: "Retrieve", by: "rules", link: ["/documents", "Document library"],
-      what: "Hybrid search (meaning + keywords) over approved, in-force documents only. Documents the person may not see are filtered out before ranking, so they can never reach the AI. Weak matches mean “not found”, not a guess.",
+      what: "Search by meaning and keywords over approved, in-force documents. Documents the person may not see are removed before ranking, so they never reach the AI. A weak match is reported as not found.",
       who: "The search rules, which decide what the AI may read.",
       live: `${n("retrieved")} searches · ${n("permission_exclusions")} where another client's documents were filtered out · ${n("not_found")} “not found”`,
     },
     {
       name: "Generate", by: "AI", link: ["/runs", "Question runs"],
-      what: "The AI writes the draft as claims on a fixed form: each claim cites one passage and copies a quote word for word. There is no free-text box: the answer shown is assembled by code from verified claims.",
+      what: "The AI drafts claims on a fixed form: each cites one passage and quotes it word for word. The answer shown is assembled by code from the claims that pass.",
       who: "The AI writes the draft. Nothing it writes is shown before the checks.",
       live: `${n("ai_drafts")} drafts · ${n("tokens").toLocaleString("en-GB")} tokens used in total · ${n("generation_error")} AI failure(s), each refused`,
     },
@@ -63,7 +62,7 @@ async function Gates() {
     },
     {
       name: "Release", by: "rules", link: ["/reviews", "Review queue"],
-      what: "Answered straight away, held for a QP reviewer's electronic signature, or not answered, exactly as the tier and checks say. A held draft is never shown to the person who asked until it is signed.",
+      what: "Answered, held for a QP's electronic signature, or refused, as the tier and checks decide. A held draft stays hidden from the person who asked until it is signed.",
       who: "Tier 1 is answered straight away, tier 2 needs a QA signature, tier 3 is never answered.",
       live: `Answered ${n("decision_released")} · held ${n("decision_held_for_review")} · not answered ${n("decision_refused")} · signed: approved ${n("review_approved")}, rejected ${n("review_rejected")}`,
     },
@@ -77,7 +76,7 @@ async function Gates() {
             <Card>
               <div className="flex flex-col gap-2 md:flex-row md:gap-6">
                 <div className="flex shrink-0 items-start gap-3 md:w-48">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">{i + 1}</span>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-sm font-semibold text-white">{i + 1}</span>
                   <div className="flex flex-col gap-1">
                     <p className="font-semibold text-strong">{g.name}</p>
                     <ByBadge by={g.by === "AI" ? "AI" : g.by} />
@@ -96,13 +95,10 @@ async function Gates() {
       </ol>
       <Card title="The principle behind all seven">
         <p className="text-sm text-strong">
-          The AI only drafts. Written rules check every draft, and a person signs anything that needs one. If something
-          can&apos;t be verified, it is held or not answered; the assistant does not guess.
+          The AI only drafts. Fixed rules check every draft, and a QP signs anything that needs a person. What can&apos;t be verified is held or refused.
         </p>
         <p className="mt-2 text-xs text-faint">
-          Note: this demo uses fictional documents and people, and a real AI model hosted by Groq, so questions
-          and the retrieved passages are sent to that external service. A production deployment would run the model inside
-          the client&apos;s own environment.
+          In this demo, questions and retrieved passages are sent to an AI model hosted by Groq. In production the model would run inside the client&apos;s own environment.
         </p>
       </Card>
     </>

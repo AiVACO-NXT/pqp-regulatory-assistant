@@ -7,7 +7,6 @@ import { NavLinks } from "@/components/nav-links";
 import { PersonaSwitcher } from "@/components/persona-switcher";
 import { getDraftCount, getReviewCount, getTeamCount, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
-import { AI_MODEL } from "@/lib/site";
 import { SIDEBAR_PREFERENCE } from "@/lib/sidebar-preference";
 import pqpMark from "@/assets/pqp-mark.png";
 import pqpWordmark from "@/assets/pqp-wordmark.png";
@@ -22,11 +21,19 @@ const ROLE = {
 function Brand() {
   return (
     <div className="flex items-center">
-      <Image src={pqpMark} alt="PQP Group" priority className="h-8 w-auto shrink-0" />
+      {/* the mark's blue dots need a white ground on a bright navigation */}
+      <span className="inline-flex shrink-0 rounded-lg bg-white p-1">
+        <Image src={pqpMark} alt="PQP Group" priority className="h-7 w-auto" />
+      </span>
       <div className="workspace-brand-name flex w-max items-center gap-2.5">
-        <Image src={pqpWordmark} alt="" priority className="h-8 w-auto" />
-        <span aria-hidden="true" className="h-7 w-px bg-ink-line" />
-        <p className="font-display text-xs font-semibold leading-4 text-nav-text">Knowledge<br />Assistant</p>
+        {/* the wordmark drawn in the navigation's text colour, whatever the theme */}
+        <span aria-hidden="true" className="h-8 bg-nav-text" style={{
+          aspectRatio: `${pqpWordmark.width} / ${pqpWordmark.height}`,
+          maskImage: `url(${pqpWordmark.src})`, maskSize: "contain", maskRepeat: "no-repeat",
+          WebkitMaskImage: `url(${pqpWordmark.src})`, WebkitMaskSize: "contain", WebkitMaskRepeat: "no-repeat",
+        }} />
+        <span aria-hidden="true" className="h-7 w-px bg-nav-line" />
+        <p className="text-xs font-semibold leading-4 text-nav-text">Knowledge<br />Assistant</p>
       </div>
     </div>
   );
@@ -38,7 +45,7 @@ export async function Sidebar() {
   if (!data) {
     const message = <p className="rounded-lg bg-fail-bg p-3 text-sm text-fail-text">API unreachable: {error}</p>;
     return (
-      <aside className="workspace-navigation bg-ink text-nav-text print:hidden lg:sticky lg:top-0 lg:self-start">
+      <aside className="workspace-navigation bg-nav text-nav-text print:hidden lg:sticky lg:top-0 lg:self-start">
         <div className="space-y-3 p-4 lg:hidden"><Brand />{message}</div>
         <DesktopSidebar brand={<Brand />} initialCollapsed={collapsed}>{message}</DesktopSidebar>
       </aside>
@@ -60,15 +67,16 @@ export async function Sidebar() {
   );
 
   return (
-    <aside className="workspace-navigation bg-ink text-nav-text print:hidden lg:sticky lg:top-0 lg:self-start">
+    <aside className="workspace-navigation bg-nav text-nav-text print:hidden lg:sticky lg:top-0 lg:self-start">
       <MobileMenu key={current.id} brand={<Brand />} who={`${current.name} · ${role}`}>
         {nav}
-        <div className="border-t border-ink-line pt-3">{account}</div>
+        <div className="border-t border-nav-line pt-3">{account}</div>
+        <p className="text-xs text-nav-muted">Demo · fictional clients and data</p>
       </MobileMenu>
       <DesktopSidebar brand={<Brand />} initialCollapsed={collapsed} footer={account}>
         <div className="flex min-h-full flex-col gap-5">
           {nav}
-          <p className="mt-auto border-t border-ink-line pt-3 text-xs text-nav-muted">AI model {AI_MODEL} · Groq</p>
+          <p className="mt-auto border-t border-nav-line pt-3 text-xs text-nav-muted">Demo · fictional clients and data</p>
         </div>
       </DesktopSidebar>
     </aside>
@@ -76,5 +84,5 @@ export async function Sidebar() {
 }
 
 export function SidebarFallback() {
-  return <aside className="workspace-navigation h-16 bg-ink print:hidden lg:h-dvh lg:w-[248px] lg:shrink-0" />;
+  return <aside className="workspace-navigation h-16 bg-nav print:hidden lg:h-dvh lg:w-[248px] lg:shrink-0" />;
 }

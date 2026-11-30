@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LinkArrow } from "@/components/icons";
-import { EmptyState, ErrorNote, formatTime, Mono, OutcomePill, PageHeader, Skeleton } from "@/components/ui";
+import { EmptyState, ErrorNote, formatTime, Code, OutcomePill, PageHeader, Skeleton } from "@/components/ui";
 import { getRuns, settle, type Filter } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 import { plainReason } from "@/lib/plain";
@@ -97,7 +97,7 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
                   <p className="font-medium text-strong">{run.question}</p>
                   <p className="mt-0.5 text-sm text-muted">{run.reason ? plainReason(run.reason) : "Every check passed."}</p>
                   <p className="mt-1 text-xs text-faint">
-                    <Mono>#{run.seq}</Mono>{me.role !== "qa_analyst" && ` · ${run.requested_by.name}`} · {formatTime(run.recorded_at)}
+                    <Code>#{run.seq}</Code>{me.role !== "qa_analyst" && ` · ${run.requested_by.name}`} · {formatTime(run.recorded_at)}
                     {run.test && " · automated test run"}
                   </p>
                 </div>

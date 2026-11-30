@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LinkArrow } from "@/components/icons";
-import { DocText, ErrorNote, Mono, sectionAnchor, Skeleton, StatusPill } from "@/components/ui";
+import { DocText, ErrorNote, Code, sectionAnchor, Skeleton, StatusPill } from "@/components/ui";
 import { getDocument, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
@@ -36,17 +36,17 @@ async function Document({ params, searchParams }: {
     <>
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          <Mono className="font-semibold text-brand-text">{d.code}</Mono>
+          <Code className="font-semibold text-brand-text">{d.code}</Code>
           <span>Version {d.version}</span>
           {d.effective_date && <span>Effective {d.effective_date}</span>}
           {d.owner && <span>Owner: {d.owner}</span>}
           <StatusPill status={d.status} regulatory={d.regulatory_status} />
         </div>
-        <h1 className="text-3xl font-extrabold leading-tight">{d.title}</h1>
+        <h1>{d.title}</h1>
         <p className="text-sm text-faint">
           {d.regulatory_status ? "Official published text" : "Fictional document for the demonstration"} · source {d.source_format}
           {d.record_state && ` · record ${d.record_state}`}
-          {d.fingerprint && <> · fingerprint <Mono>{d.fingerprint.slice(0, 12)}</Mono></>}
+          {d.fingerprint && <> · fingerprint <Code mono>{d.fingerprint.slice(0, 12)}</Code></>}
         </p>
       </header>
       {d.status !== "effective" && (
@@ -75,11 +75,11 @@ async function Document({ params, searchParams }: {
         {d.sections.map((s) => (
           <section key={s.path} id={sectionAnchor(s.path)}
             className="scroll-mt-6 rounded-card border border-line bg-white p-5 shadow-card target:border-brand target:ring-2 target:ring-brand/30">
-            <h2 className="mb-2 flex flex-wrap items-baseline gap-2 text-lg font-semibold">
+            <h2 className="mb-2 flex flex-wrap items-baseline gap-2">
               <a href={`#${sectionAnchor(s.path)}`} className="flex items-baseline gap-2 hover:underline">
                 {/^\d+(\.\d+)*\s/.test(s.path) ? (
                   <>
-                    <Mono className="text-[0.95rem] font-medium text-brand-text">§{s.path.split(" ")[0]}</Mono>
+                    <Code mono className="text-base font-medium text-brand-text">§{s.path.split(" ")[0]}</Code>
                     {s.path.split(" ").slice(1).join(" ")}
                   </>
                 ) : s.path}

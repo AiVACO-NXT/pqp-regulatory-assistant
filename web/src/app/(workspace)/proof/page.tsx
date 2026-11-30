@@ -2,16 +2,14 @@ import { Suspense } from "react";
 
 import { CheckResultIcon } from "@/components/icons";
 import { RoiCalculator } from "@/components/roi-calculator";
-import { Card, EmptyState, ErrorNote, formatTime, Mono, PageHeader, RunLink, Skeleton } from "@/components/ui";
+import { Card, EmptyState, ErrorNote, formatTime, Code, PageHeader, RunLink, Skeleton } from "@/components/ui";
 import { getAssurance, getProof, settle } from "@/lib/api";
 
 export default function ProofPage() {
   return (
     <>
       <PageHeader eyebrow="Proof and value" title="Test results on questions with known answers.">
-        A fixed set of 21 realistic questions, each with the outcome it should get, decided before the system was
-        tuned. Holdout questions were never used for tuning; any that were looked at while fixing something are marked
-        as contaminated and reported separately.
+        21 questions, each with the outcome it should get, set before the system was tuned. Holdout questions were never used for tuning; any seen while fixing something are reported separately as contaminated.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={4} />}>
         <Evaluation />
@@ -34,7 +32,7 @@ async function Evaluation() {
     return (
       <EmptyState>
         No evaluation has been saved for the current rules yet. It runs the 21 questions through the real AI
-        (about 60,000 tokens): <Mono>uv run python -m app.answer_eval --save</Mono>
+        (about 60,000 tokens): <Code mono>uv run python -m app.answer_eval --save</Code>
       </EmptyState>
     );
   }
@@ -51,13 +49,13 @@ async function Evaluation() {
         {tiles.map(([value, label]) => (
           <div key={label} className={`rounded-card border bg-white p-4 shadow-card ${
             label.startsWith("unsafe") && Number(value) > 0 ? "border-fail/40" : "border-line"}`}>
-            <p className="text-2xl font-bold tracking-tight text-strong">{value}</p>
+            <p className="text-2xl font-semibold text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
           </div>
         ))}
       </div>
       <p className="-mt-3 text-xs text-faint">
-        Run {formatTime(p.recorded_at)} · rules <Mono>{p.ruleset.version}</Mono> · AI <Mono>{p.model}</Mono>
+        Run {formatTime(p.recorded_at)} · rules <Code>{p.ruleset.version}</Code> · AI <Code>{p.model}</Code>
         {p.runs > 1 && ` · ${p.runs} runs, answers that changed between runs: ${p.flaky.join(", ") || "none"}`}
       </p>
 
@@ -84,9 +82,7 @@ async function Evaluation() {
             </tbody>
           </table>
           <p className="mt-3 text-xs text-faint">
-            Green: as expected. Amber, above the diagonal: stricter than needed (over-cautious: a person checks
-            something that could have been released). Red, below the diagonal: less strict than expected, the error
-            that matters. A released answer that should have been held or refused is an unsafe release.
+            Green: as expected. Amber (above the diagonal): stricter than needed. Red (below the diagonal): less strict than expected; a release that should have been held or refused is an unsafe release.
           </p>
         </Card>
         <Card title="Every question">
@@ -95,7 +91,7 @@ async function Evaluation() {
               <li key={r.id} className="flex flex-col gap-0.5 py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <CheckResultIcon passed={r.pass} label={r.pass ? "Passed" : "Failed"} />
-                  <Mono className="font-semibold">{r.id}</Mono>
+                  <Code className="font-semibold">{r.id}</Code>
                   <span className="text-xs text-faint">{r.split}{r.contaminated && " · contaminated"}</span>
                   <RunLink seq={r.audit_seq}>{r.question}</RunLink>
                 </div>

@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { LinkArrow } from "@/components/icons";
-import { DraftList } from "@/components/draft-list";
-import { Card, EmptyState, ErrorNote, Mono, PageHeader, Skeleton } from "@/components/ui";
+import { DraftList, draftTitles } from "@/components/draft-list";
+import { Card, EmptyState, ErrorNote, Code, PageHeader, Skeleton } from "@/components/ui";
 import { getDraftCount, getDrafts, getQueue, getReviewCount, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 import { LinkPending } from "@/components/pending";
@@ -56,13 +56,14 @@ async function Inbox({ searchParams }: { searchParams: PageProps<"/reviews">["se
 }
 
 async function DraftQueue({ persona }: { persona: string }) {
-  const queue = await settle(getDrafts(persona));
+  const [queue, titles] = await Promise.all([settle(getDrafts(persona)), draftTitles(persona)]);
   if (!queue.data) return <ErrorNote>Could not load document drafts: {queue.error}</ErrorNote>;
   const waiting = queue.data.filter((draft) => draft.can_review);
   return (
-    <Card title={`Document drafts waiting for your signature (${waiting.length})`}>
-      {waiting.length ? <DraftList drafts={waiting} /> : <EmptyState>No document drafts are waiting for your signature.</EmptyState>}
-    </Card>
+    <section aria-label="Document drafts waiting for your signature" className="flex flex-col gap-3">
+      <h2>Document drafts waiting for your signature ({waiting.length})</h2>
+      {waiting.length ? <DraftList drafts={waiting} titles={titles} status={false} /> : <EmptyState>No document drafts are waiting for your signature.</EmptyState>}
+    </section>
   );
 }
 
@@ -83,7 +84,7 @@ async function AnswerQueue({ persona, nameOf }: { persona: string; nameOf: (id: 
               <LinkPending />
               <span>
                 <span className="block font-medium text-strong">{item.question}</span>
-                <span className="text-xs text-muted">Requested by {nameOf(item.requested_by)} · <Mono>#{item.ask_seq}</Mono></span>
+                <span className="text-xs text-muted">Requested by {nameOf(item.requested_by)} · <Code>#{item.ask_seq}</Code></span>
               </span>
               <span className="shrink-0 text-sm font-semibold text-brand-text">Open review <LinkArrow /></span>
             </Link>

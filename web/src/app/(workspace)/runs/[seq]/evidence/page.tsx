@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { LinkArrow } from "@/components/icons";
 import { PrintButton } from "@/components/print-button";
-import { CitationChip, ErrorNote, formatTime, Mono, Skeleton } from "@/components/ui";
+import { CitationChip, ErrorNote, formatTime, Code, Skeleton } from "@/components/ui";
 import { getRun, settle, verifyAudit } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
@@ -18,7 +18,7 @@ export default function EvidencePage(props: PageProps<"/runs/[seq]/evidence">) {
 function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2 break-inside-avoid border-t border-line pt-4">
-      <h2 className="text-lg font-semibold text-strong">{n}. {title}</h2>
+      <h2 className="text-strong">{n}. {title}</h2>
       {children}
     </section>
   );
@@ -52,8 +52,8 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
     <article className="mx-auto flex w-full max-w-4xl flex-col gap-5 rounded-card border border-line bg-white p-6 shadow-card print:border-0 print:p-0 print:shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-faint">Inspection evidence pack</p>
-          <h1 className="text-2xl font-bold tracking-tight text-strong">Run #{run.seq}: {run.question}</h1>
+          <p className="text-xs font-semibold text-faint">Inspection evidence pack</p>
+          <h1 className="text-strong">Run #{run.seq}: {run.question}</h1>
         </div>
         <div className="flex gap-2 print:hidden">
           <Link href={`/runs/${run.seq}`} className="rounded-lg px-3 py-1.5 text-sm text-body ring-1 ring-inset ring-line"><LinkArrow direction="left" /> Back to run</Link>
@@ -61,7 +61,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
         </div>
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted">
-        <p>Generated {formatTime(generatedAt)} for {me.name}, assembled from the live audit trail, not from a template.</p>
+        <p>Generated {formatTime(generatedAt)} for {me.name} from the live audit trail.</p>
         <p>
           Audit chain at generation time:{" "}
           {chain.data
@@ -74,7 +74,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
       <Section n={1} title="The request and its outcome">
         <dl className="flex flex-col gap-1.5">
           <Row label="Question">{run.question}</Row>
-          <Row label="Asked by">{run.requested_by.name} (<Mono>{run.requested_by.id}</Mono>), {formatTime(run.recorded_at)}</Row>
+          <Row label="Asked by">{run.requested_by.name} (<Code>{run.requested_by.id}</Code>), {formatTime(run.recorded_at)}</Row>
           <Row label="Outcome">{run.label}</Row>
           <Row label="Tier">{run.tier}</Row>
           {run.error && <Row label="Failure">{run.error} (the request failed safely: nothing was released)</Row>}
@@ -83,9 +83,9 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
 
       <Section n={2} title="AI involvement and the rules applied">
         <dl className="flex flex-col gap-1.5">
-          <Row label="AI model">{llm ? <><Mono>{llm.model}</Mono> via {llm.provider}</> : "Not called (decided by rules alone)"}</Row>
+          <Row label="AI model">{llm ? <><Code>{llm.model}</Code> via {llm.provider}</> : "Not called (decided by rules alone)"}</Row>
           <Row label="Prompts">{prompts || "None"}</Row>
-          <Row label="Rule set"><Mono>{run.ruleset.version}</Mono> · fingerprint <Mono>{run.ruleset.fingerprint}</Mono></Row>
+          <Row label="Rule set"><Code>{run.ruleset.version}</Code> · fingerprint <Code mono>{run.ruleset.fingerprint}</Code></Row>
           <Row label="Reasons (rules)">{run.reasons.length ? run.reasons.join("; ") : "None: all checks passed"}</Row>
         </dl>
         {run.checks.length > 0 && (
@@ -94,7 +94,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
             <tbody className="divide-y divide-line-soft align-top">
               {run.checks.map((c) => (
                 <tr key={c.id}>
-                  <td className="py-1 pr-2"><Mono>{c.id}</Mono></td>
+                  <td className="py-1 pr-2"><Code>{c.id}</Code></td>
                   <td className="py-1 pr-2">{c.title} ({c.severity === "hard" ? "blocking" : "review"})</td>
                   <td className="py-1 pr-2">{c.status}</td>
                   <td className="py-1 text-muted">{c.detail ?? "shown to QP reviewers only"}</td>
@@ -122,7 +122,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
         )}
         {run.answer && (
           <div className="mt-2 rounded-lg bg-page p-3 text-sm">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-faint">
+            <p className="mb-1 text-xs font-semibold text-faint">
               {run.answer.withheld ? "Withheld draft (QP reviewers only)" : "Answer as released"}
             </p>
             <p className="text-strong">{run.answer.text}</p>
@@ -135,7 +135,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
           <dl className="flex flex-col gap-1.5">
             <Row label="Signature">{run.review.signature}</Row>
             {run.review.reason && <Row label="Reason">{run.review.reason}</Row>}
-            <Row label="Signed content">SHA-256 <Mono>{run.review.content_hash}</Mono></Row>
+            <Row label="Signed content">SHA-256 <Code mono>{run.review.content_hash}</Code></Row>
           </dl>
         ) : (
           <p className="text-sm text-muted">
@@ -150,11 +150,11 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
           <tbody className="divide-y divide-line-soft align-top">
             {run.history.map((h) => (
               <tr key={h.seq}>
-                <td className="py-1 pr-2"><Mono>{h.seq}</Mono></td>
+                <td className="py-1 pr-2"><Code>{h.seq}</Code></td>
                 <td className="whitespace-nowrap py-1 pr-2">{formatTime(h.recorded_at)}</td>
-                <td className="py-1 pr-2"><Mono>{h.actor}</Mono></td>
+                <td className="py-1 pr-2"><Code>{h.actor}</Code></td>
                 <td className="py-1 pr-2">{h.text}</td>
-                <td className="py-1"><Mono>{h.hash.slice(0, 16)}…</Mono></td>
+                <td className="py-1"><Code mono>{h.hash.slice(0, 16)}…</Code></td>
               </tr>
             ))}
           </tbody>

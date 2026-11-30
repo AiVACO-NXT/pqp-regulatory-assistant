@@ -1,13 +1,15 @@
+import { Download } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { DisclosureSummary, LinkArrow } from "@/components/icons";
 import { DraftPreview } from "@/components/draft-preview";
+import { btn } from "@/components/library-ui";
 import { PackChanges } from "@/components/pack-changes";
 import { SopPreview } from "@/components/sop-preview";
 import { ReviewAuditDetails, ReviewBackLink, ReviewWorkspace } from "@/components/review-workspace";
 import { SignForm } from "@/components/sign-form";
-import { Card, citationHref, ErrorNote, formatTime, Mono, PageHeader, Pill, Skeleton } from "@/components/ui";
+import { Card, citationHref, ErrorNote, formatTime, Code, PageHeader, Pill, Skeleton } from "@/components/ui";
 import { getDraft, settle, type DraftDetail } from "@/lib/api";
 import { DRAFT_STATUS, SOURCE_LABEL } from "@/lib/drafts";
 import { SOURCE_TEXT, type SopBlock } from "@/lib/sop";
@@ -40,17 +42,19 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
     || ["client_name", "client_signatory_name", "site_name", "site_address", "audit_start", "audit_end",
       "total_fee", "invoice_execution", "invoice_closure"].includes(f.name)
   ));
-  const stamp = d.status === "approved" ? "APPROVED" : d.status === "rejected" ? "DRAFT · REJECTED" : "DRAFT · PENDING REVIEW";
+  const stamp = d.status === "approved" ? "APPROVED" : d.status === "rejected" ? "DRAFT · REJECTED" : "DRAFT · NOT APPROVED";
   const viewingAsReviewer = me.can_sign && d.author !== me.id;
 
   const sop = d.kind === "sop";
+  const title = sop && !/\bSOP\b/.test(d.template.title) ? `${d.template.title} SOP` : d.template.title;
   const evidence = sop ? <SopEvidence d={d} /> : (
     <>
       <Card title="Key values for review">
         <FieldEvidence fields={keyFields} />
       </Card>
-      <details className="rounded-card border border-line bg-white p-4">
-        <DisclosureSummary className="font-semibold text-strong">All fields and sources ({d.fields.length})</DisclosureSummary>
+      <details className="rounded-card border border-line bg-white px-5 py-4">
+        <DisclosureSummary className="font-semibold text-strong">Values and sources ({d.fields.length})</DisclosureSummary>
+        <p className="mt-1 text-sm text-muted">Every value in the document and where it came from.</p>
         <div className="mt-3"><FieldEvidence fields={d.fields} /></div>
       </details>
     </>
@@ -63,100 +67,93 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
           View version {d.version - 1} and its review
         </Link>
       )}
-      <p className="break-all">{d.filename} · SHA-256 <Mono>{d.file_sha256}</Mono></p>
+      <p className="break-all">{d.filename} · SHA-256 <Code mono>{d.file_sha256}</Code></p>
       {d.review && <p>{d.review.signature} · Review audit #{d.review.receipt.audit_seq}</p>}
       {d.review?.approved_file_sha256 && (
-        <p className="break-all">{d.review.approved_filename} · SHA-256 <Mono>{d.review.approved_file_sha256}</Mono></p>
+        <p className="break-all">{d.review.approved_filename} · SHA-256 <Code mono>{d.review.approved_file_sha256}</Code></p>
       )}
     </>
   );
   const preview = (
-    <section id="draft-preview" className="min-w-0 scroll-mt-6">
-      <h2 className="mb-2 text-lg font-semibold text-strong">Document preview</h2>
+    <section id="draft-preview" aria-labelledby="draft-preview-title" className="flex min-w-0 scroll-mt-6 flex-col gap-3">
+      <h2 id="draft-preview-title">Document preview</h2>
       {d.preview && sop ? (
         <SopPreview blocks={d.preview as unknown as SopBlock[]}
-          stamp={d.status === "approved" ? "APPROVED FOR ISSUE TO CLIENT · STILL A DRAFT SOP" : `${stamp} · NOT COMPLIANCE-READY`} />
+          stamp={d.status === "approved" ? "APPROVED FOR ISSUE TO CLIENT · STILL A DRAFT SOP" : stamp} />
       ) : d.preview ? (
         <DraftPreview blocks={d.preview} stamp={stamp} />
       ) : (
-        <ErrorNote>The original template version is unavailable for preview. Download the recorded Word file to see the exact draft.</ErrorNote>
+        <ErrorNote>No preview: the template has changed since this draft. The recorded Word file shows it exactly.</ErrorNote>
       )}
-      <p className="mt-2 text-xs text-muted">{d.template.notice}</p>
+      {!sop && <p className="text-xs text-muted">{d.template.notice}</p>}
     </section>
   );
+
+  // What happens next, in one line, in the colour of the status.
+  const next = d.status === "approved"
+    ? { tone: "bg-ok-bg text-ok-text", text: sop
+      ? "Approved for issue to the client as a draft SOP. The client approves the SOP in its own document system."
+      : "Approved. The Word file is ready to issue for client signature." }
+    : d.status === "rejected"
+      ? { tone: "bg-fail-bg text-fail-text", text: `Returned by the QP reviewer: ${d.review?.reason ?? "no reason recorded."}` }
+      : d.can_review
+        ? { tone: "bg-brand-soft text-brand-text", text: d.template.unchanged
+          ? (sop ? "Your signature is needed before this draft SOP can be issued to the client."
+            : "Your signature is needed before this draft can be issued for client signature.")
+          : sop ? "The knowledge pack changed since this draft. Reject it so the author can generate a version from the current pack."
+            : "The master template changed since this draft. Reject it so the author can generate a version from the current template." }
+        : { tone: "bg-wait-bg text-wait-text", text: "A QP reviewer signs next. Then the Word file can be issued." };
 
   return (
     <>
       {viewingAsReviewer
         ? <ReviewBackLink href="/reviews?tab=drafts" />
-        : <Link href="/drafts" className="w-fit text-sm font-medium text-brand-text hover:underline"><LinkArrow direction="left" /> Documents</Link>}
-      <PageHeader eyebrow={d.template.title} title={`${d.number} · ${d.client_name}`}>
-        Version {d.version} · Prepared by {d.author_name} on {formatTime(d.recorded_at)}.
+        : <Link href="/drafts" className="w-fit text-sm font-medium text-brand-text hover:underline"><LinkArrow direction="left" /> Drafts</Link>}
+      <PageHeader title={title}
+        actions={<>
+          <Pill tone={status.tone} className="h-8 px-3 text-sm">{status.label}</Pill>
+          {d.review?.approved_filename && (
+            <a href={`/drafts/${d.seq}/file?kind=approved`} className={btn.primary}>
+              <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> Approved Word file
+            </a>
+          )}
+          <a href={`/drafts/${d.seq}/file?kind=draft`} className={btn.secondary}>
+            <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> {d.review?.approved_filename ? "Recorded draft" : "Download draft"}
+          </a>
+          {d.can_revise && (
+            <Link href={sop ? `/drafts/sop/new?revise=${d.seq}` : `/drafts/new?revise=${d.seq}`} className={btn.primary}>Revise draft</Link>
+          )}
+          {d.revised_by && <Link href={`/drafts/${d.revised_by}`} className={btn.primary}>Open version {d.version + 1}</Link>}
+        </>}>
+        {d.client_name} · <Code>{d.number}</Code> · Version {d.version} · {d.author_name}, {formatTime(d.recorded_at)}
       </PageHeader>
+      <p role="status" className={`rounded-lg px-4 py-3 text-sm font-medium ${next.tone}`}>{next.text}</p>
       {d.update && (
         <Card title="Knowledge pack updated: this document needs an update">
           <div className="flex flex-col gap-3 text-sm">
             <p className="text-body">
               {d.update.from_version
-                ? `It was built from version ${d.update.from_version} of the knowledge pack. Version ${d.update.to_version} is now SME-approved for the client's regions (${d.update.regions.join(", ")}), with ${d.update.count} change${d.update.count === 1 ? "" : "s"} that apply to them. Revise or generate it again to take them up.`
+                ? `Built from pack version ${d.update.from_version}. Version ${d.update.to_version} is now SME-approved for the client's regions (${d.update.regions.join(", ")}), with ${d.update.count} change${d.update.count === 1 ? "" : "s"} that apply. Revise the draft to take them up.`
                 : d.update.note}
             </p>
             {d.update.changes && <PackChanges changes={d.update.changes} />}
-            <Link href={`/library/${d.update.pack}`} className="w-fit font-semibold text-brand-text hover:underline">Open the knowledge pack <LinkArrow /></Link>
+            <Link href={d.update.from_version ? `/library/${d.update.pack}/history?from=${d.update.from_version}&to=${d.update.to_version}` : `/library/${d.update.pack}`}
+              className="w-fit font-semibold text-brand-text hover:underline">
+              {d.update.from_version ? "See what changed in the knowledge pack" : "Open the knowledge pack"} <LinkArrow />
+            </Link>
           </div>
         </Card>
       )}
-      <Card title={d.can_review ? "Why it needs review" : "Next step"} aside={<Pill tone={status.tone}>{status.label}</Pill>}>
-        <div className="flex flex-col gap-3 text-sm">
-          {d.status === "approved" ? (
-            <p className="text-body">{sop
-              ? "Approved for issue to the client as a draft SOP. The client approves the SOP in its own document system."
-              : "The approved Word file is ready to issue for client signature."}</p>
-          ) : d.status === "rejected" ? (
-            <p className="text-body">Reviewer’s reason: {d.review?.reason ?? "No comment recorded."}</p>
-          ) : d.can_review ? (
-            <p className="text-body">
-              {d.template.unchanged
-                ? "This draft needs internal QP approval before it can be issued for client signature."
-                : "The master template changed. Reject this draft so the author can generate a version from the current template."}
-            </p>
-          ) : (
-            <p className="text-body">An authorized QP reviewer must sign before the Word file can be issued.</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {d.can_revise && (
-              <Link href={sop ? `/drafts/sop/new?revise=${d.seq}` : `/drafts/new?revise=${d.seq}`} className="rounded-lg action-primary px-3 py-2 font-semibold motion-safe:active:scale-[0.98]">
-                Revise draft
-              </Link>
-            )}
-            {d.revised_by && (
-              <Link href={`/drafts/${d.revised_by}`} className="rounded-lg action-primary px-3 py-2 font-semibold motion-safe:active:scale-[0.98]">
-                Open version {d.version + 1}
-              </Link>
-            )}
-            {d.review?.approved_filename && (
-              <a href={`/drafts/${d.seq}/file?kind=approved`} className="rounded-lg bg-ok-text px-3 py-2 font-semibold text-white hover:opacity-90">
-                Download approved Word file
-              </a>
-            )}
-            <a href={`/drafts/${d.seq}/file?kind=draft`} className="rounded-lg px-3 py-2 font-semibold text-brand-text ring-1 ring-inset ring-brand/40 hover:bg-brand-soft">
-              Download recorded draft
-            </a>
-            <a href="#draft-preview" className="px-2 py-2 font-semibold text-brand-text hover:underline xl:hidden">
-              Jump to preview <LinkArrow direction="down" />
-            </a>
-          </div>
-        </div>
-      </Card>
+      {sop && <SopSummary d={d} />}
 
       {d.can_review ? (
         <ReviewWorkspace draft={preview} evidence={evidence} audit={audit}
           decision={
             <>
               {!d.template.unchanged && (
-                <ErrorNote>The current template is required for approval. You can still reject this draft.</ErrorNote>
+                <ErrorNote>The current {sop ? "knowledge pack" : "template"} is required for approval. You can still reject this draft.</ErrorNote>
               )}
-              <SignForm draftSeq={d.seq} signerName={me.name} approvalBlocked={!d.template.unchanged} />
+              <SignForm draftSeq={d.seq} signerName={me.name} approvalBlocked={!d.template.unchanged} meanings={d.meanings} />
             </>
           }
         />
@@ -166,7 +163,7 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
             {evidence}
             <ReviewAuditDetails>{audit}</ReviewAuditDetails>
           </div>
-          <div className="min-w-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto">{preview}</div>
+          {preview}
         </div>
       )}
     </>
@@ -197,40 +194,75 @@ function FieldEvidence({ fields }: { fields: DraftDetail["fields"] }) {
   );
 }
 
-// An SOP draft's evidence: the client's decisions and who gave them, what still needs confirming,
-// and which requirements the draft meets.
+const CONFIRM = "Q-policy"; // a PQP proposal for one of the client's own decisions
+
+// Three numbers that say where an SOP draft stands.
+function SopSummary({ d }: { d: DraftDetail }) {
+  const applying = (d.coverage ?? []).filter((c) => c.applies);
+  const met = applying.filter((c) => c.met_by.length).length;
+  const confirm = (d.warnings ?? []).filter((w) => w.code === CONFIRM).length;
+  const stats = [
+    { value: `${met} of ${applying.length}`, label: "requirements met", tone: met === applying.length ? "text-ok-text" : "text-wait-text" },
+    { value: String(confirm), label: confirm === 1 ? "answer to confirm with the client" : "answers to confirm with the client", tone: confirm ? "text-wait-text" : "text-ok-text" },
+    { value: String(d.fields.length), label: "values recorded with their source", tone: "text-strong" },
+  ];
+  return (
+    <section aria-label="Summary" className="grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-3">
+      {stats.map((s) => (
+        <div key={s.label} className="flex flex-col gap-0.5 bg-white px-5 py-4">
+          <span className={`text-xl font-semibold leading-tight ${s.tone}`}>{s.value}</span>
+          <span className="text-sm text-muted">{s.label}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// An SOP draft's evidence: the answers (the PQP proposals the client must confirm tagged in place), any
+// other points to check, which requirements the draft meets, and every value with its source.
 function SopEvidence({ d }: { d: DraftDetail }) {
   const decisions = d.fields.filter((f) => f.by === "consultant" || (f.source as string) === "answer");
+  const toConfirm = new Set((d.warnings ?? []).filter((w) => w.code === CONFIRM).map((w) => w.where));
+  const others = (d.warnings ?? []).filter((w) => w.code !== CONFIRM);
   const applying = (d.coverage ?? []).filter((c) => c.applies);
+  const ordered = [...decisions].sort((a, b) => Number(toConfirm.has(b.name)) - Number(toConfirm.has(a.name)));
   return (
     <>
-      <Card title="Answers given for this draft">
+      <Card title="Answers">
+        <p className="-mt-2 mb-2 text-sm text-muted">
+          Given by PQP unless marked.{toConfirm.size > 0 && ` The ${toConfirm.size} tagged are PQP proposals: confirm each with the client before issue. The QP reviewer sees this list.`}
+        </p>
         <dl className="divide-y divide-line-soft text-sm">
-          {decisions.map((f) => (
-            <div key={f.name} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-              <dt className="text-muted">{f.label}</dt>
-              <dd className="min-w-0 break-words text-strong">
-                {f.display || <span className="text-faint">Left out</span>}
-                <span className="block text-xs text-muted">
-                  {f.source ? SOURCE_TEXT[f.source as keyof typeof SOURCE_TEXT] ?? f.source : ""}
-                  {f.by ? ` · given by ${f.by === "client" ? "the client" : "a PQP consultant"}` : ""}{f.note ? ` · ${f.note}` : ""}
-                </span>
+          {ordered.map((f) => (
+            <div key={f.name} className="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:gap-4">
+              <dt className="text-body">{f.label}</dt>
+              <dd className="flex min-w-0 flex-col items-start gap-1 break-words font-medium text-strong">
+                {f.display || <span className="font-normal text-faint">Left out</span>}
+                {(toConfirm.has(f.name) || f.by === "client" || (f.source && (f.source as string) !== "answer") || f.note) && (
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs font-normal text-muted">
+                    {toConfirm.has(f.name) && <Pill tone="wait">Confirm with client</Pill>}
+                    {f.by === "client" && <Pill tone="info">Given by the client</Pill>}
+                    {f.source && (f.source as string) !== "answer" && <span>{SOURCE_TEXT[f.source as keyof typeof SOURCE_TEXT] ?? f.source}</span>}
+                    {f.note && <span>{f.note}</span>}
+                  </span>
+                )}
               </dd>
             </div>
           ))}
         </dl>
       </Card>
-      {(d.warnings ?? []).length > 0 && (
-        <Card title={`To confirm before issue (${d.warnings!.length})`}>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {d.warnings!.map((w, i) => <li key={i}><span className="font-medium text-strong">{w.label}</span>: {w.message}</li>)}
+      {others.length > 0 && (
+        <Card title={`Other points to check (${others.length})`}>
+          <ul className="flex flex-col gap-2 text-sm">
+            {others.map((w, i) => <li key={i}><span className="font-semibold text-strong">{w.label}</span>: {w.message}</li>)}
           </ul>
         </Card>
       )}
-      <details className="rounded-card border border-line bg-white p-4">
+      <details className="rounded-card border border-line bg-white px-5 py-4">
         <DisclosureSummary className="font-semibold text-strong">
           Requirement coverage ({applying.filter((c) => c.met_by.length).length} of {applying.length} met)
         </DisclosureSummary>
+        <p className="mt-1 text-sm text-muted">The regulatory requirements this SOP must address, and the part of the draft that meets each.</p>
         <ul className="mt-3 space-y-1.5 text-sm">
           {applying.map((c) => (
             <li key={c.id}>
@@ -240,8 +272,9 @@ function SopEvidence({ d }: { d: DraftDetail }) {
           ))}
         </ul>
       </details>
-      <details className="rounded-card border border-line bg-white p-4">
-        <DisclosureSummary className="font-semibold text-strong">All values and sources ({d.fields.length})</DisclosureSummary>
+      <details className="rounded-card border border-line bg-white px-5 py-4">
+        <DisclosureSummary className="font-semibold text-strong">Values and sources ({d.fields.length})</DisclosureSummary>
+        <p className="mt-1 text-sm text-muted">Every value in the document and where it came from.</p>
         <dl className="mt-3 divide-y divide-line-soft text-sm">
           {d.fields.map((f) => (
             <div key={f.name} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">

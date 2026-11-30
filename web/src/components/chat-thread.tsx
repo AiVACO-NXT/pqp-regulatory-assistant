@@ -46,7 +46,7 @@ function PendingTurn({ question }: { question: string }) {
   return (
     <div id="pending-turn" className="flex flex-col gap-3 motion-safe:animate-fade-in">
       <div className="flex justify-end">
-        <p className="max-w-[85%] whitespace-pre-line rounded-card rounded-br-md bg-ink px-4 py-3 text-[15px] text-white">{question}</p>
+        <p className="max-w-[85%] whitespace-pre-line rounded-card rounded-br-md bg-ink px-4 py-3 text-base text-white">{question}</p>
       </div>
       <div role="status" aria-live="polite" className="rounded-card border border-line bg-white px-5 py-4 shadow-card">
         <p className="flex items-center gap-2 text-sm font-semibold text-strong">

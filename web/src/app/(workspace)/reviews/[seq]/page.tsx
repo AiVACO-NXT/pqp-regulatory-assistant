@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { LinkArrow } from "@/components/icons";
 import { ReviewBackLink, ReviewWorkspace } from "@/components/review-workspace";
 import { SignForm } from "@/components/sign-form";
-import { Card, Citations, EmptyState, ErrorNote, Mono, PageHeader, Pill, Skeleton } from "@/components/ui";
+import { Card, Citations, EmptyState, ErrorNote, Code, PageHeader, Pill, Skeleton } from "@/components/ui";
 import { getQueue, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 import { plainReasons } from "@/lib/plain";
@@ -58,7 +58,7 @@ async function AnswerReview({ params }: { params: Promise<{ seq: string }> }) {
         evidence={<Card title={`Source passages (${item.citations.length})`}><Citations citations={item.citations} /></Card>}
         audit={
           <>
-            <p>Answer audit #{item.ask_seq} · Content hash <Mono>{item.content_hash.slice(0, 16)}…</Mono></p>
+            <p>Answer audit #{item.ask_seq} · Content hash <Code mono>{item.content_hash.slice(0, 16)}…</Code></p>
             <Link href={`/runs/${item.ask_seq}`} className="font-semibold text-brand-text hover:underline">Open all checks and run history <LinkArrow /></Link>
           </>
         }

@@ -783,7 +783,9 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
     if row is None or not _visible(viewer, row[5]):
         return None
     _, at, hash_, _, _, payload, review_seq, review_hash, review = row
+    meanings = MEANINGS   # shown to the signer exactly as they are recorded with the signature
     if payload.get("kind") == "sop":  # an SOP draft is rebuilt from its knowledge pack (app/sop)
+        from app.sop.engine import MEANINGS as meanings
         from app.sop.engine import detail_view
         template_view, fields, preview, extra = detail_view(payload)
     else:
@@ -808,7 +810,7 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
            "version": payload.get("version", 1), "revises": payload.get("revises"), "revised_by": successor,
            "can_revise": rejected and successor is None and payload["persona"] == viewer.id and _may_draft_for(viewer, payload),
            "can_review": viewer.can_sign and review is None and payload["persona"] != viewer.id,
-           "update": _update(conn, payload)} | extra
+           "meanings": meanings, "update": _update(conn, payload)} | extra
     if review:
         out["review"] = {"outcome": review["outcome"], "reason": review["reason"], "signature": manifestation(review),
                          "approved_filename": review.get("approved_filename"),

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ErrorNote, Mono, PageHeader, Skeleton, StatusPill } from "@/components/ui";
+import { ErrorNote, Code, PageHeader, Skeleton, StatusPill } from "@/components/ui";
 import { getDocuments, settle, type DocumentSummary } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
@@ -9,8 +9,7 @@ export default function DocumentsPage() {
   return (
     <>
       <PageHeader eyebrow="Document library" title="Controlled documents and their versions.">
-        The controlled documents you may see, with every version. Superseded versions stay here for the record but
-        are never quoted. Another client&apos;s documents are not listed at all.
+        The controlled documents you can see, with every version. Superseded versions are kept for the record but never quoted.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={4} />}>
         <DocumentTable />
@@ -55,7 +54,7 @@ async function DocumentTable() {
   return (
     <>
       <div className="flex flex-col gap-1 rounded-card border border-line bg-white px-5 py-4 shadow-card">
-        <p className="text-[15px] text-strong">
+        <p className="text-base text-strong">
           <span className="font-semibold">{res.data.length} documents</span> visible to {me.name}:{" "}
           {groups.map((g) => `${g.docs.length} ${g.key === "public" ? "public regulations" : g.key === "shared" ? "shared" : g.title}`).join(" · ")}
           {older > 0 && ` · plus ${older} older version${older === 1 ? "" : "s"} kept for the record`}
@@ -69,7 +68,7 @@ async function DocumentTable() {
       {groups.map((g) => (
         <section key={g.key} className="flex flex-col gap-2">
           <div>
-            <h2 className="text-xl font-semibold">{g.title} <span className="text-base font-normal text-faint">({g.docs.length})</span></h2>
+            <h2>{g.title} <span className="text-base font-normal text-faint">({g.docs.length})</span></h2>
             <p className="text-sm text-muted">{g.note}</p>
           </div>
           <DocTable docs={g.docs} />
@@ -83,7 +82,7 @@ function DocTable({ docs }: { docs: DocumentSummary[] }) {
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
       <table className="w-full min-w-[760px] text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-faint">
+        <thead className="border-b border-line text-xs text-faint">
           <tr>
             <th className="px-4 py-3 font-medium">Document</th>
             <th className="px-4 py-3 font-medium">Type</th>
@@ -99,11 +98,11 @@ function DocTable({ docs }: { docs: DocumentSummary[] }) {
             <tr key={d.code}>
               <td className="px-4 py-3">
                 <Link href={`/documents/${encodeURIComponent(d.code)}`} className="font-medium text-strong hover:underline">{d.title}</Link>
-                <p><Mono className="text-faint">{d.code}</Mono></p>
+                <p><Code className="text-faint">{d.code}</Code></p>
               </td>
               <td className="px-4 py-3 text-xs text-muted">{TYPE_LABEL[d.doc_type] ?? d.doc_type}{d.record_state && ` · ${d.record_state}`}</td>
               <td className="px-4 py-3">
-                <Mono>{d.version}</Mono>
+                <Code>{d.version}</Code>
                 {d.versions.length > 1 && <p className="text-xs text-faint">{d.versions.length - 1} other version(s)</p>}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">{d.effective_date ?? "–"}</td>

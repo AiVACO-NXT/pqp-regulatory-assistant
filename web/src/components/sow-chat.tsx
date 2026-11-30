@@ -205,7 +205,7 @@ export function SowChat({ template, client, initial, opening }: {
               {live && (
                 <Actions>
                   <button type="button" className={primary} disabled={checking || fs.some((f) => f.issue && !f.optional)} onClick={() => settle(step)}>
-                    {step.kind === "client" ? "That’s right" : "Looks right"}
+                    Confirmed
                   </button>
                   <button type="button" className={secondary} onClick={() => setOpened((p) => [...p, step.key])}>Change something</button>
                 </Actions>
@@ -250,35 +250,34 @@ export function SowChat({ template, client, initial, opening }: {
   const started = order.length > 0 || brief.summary !== null;
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <section aria-label="Conversation" className="flex min-w-0 flex-col gap-3">
+      <section aria-label="Questions" className="flex min-w-0 flex-col gap-3">
         {opening}
+        {!started && (
         <Assistant>
-          <p>
-            Let&apos;s draft the <strong className="text-strong">{template.title}</strong> for {client.short_name}. The template keeps its
-            standard wording; I&apos;ll ask only for what it needs, and the Word preview fills in as we go.
-          </p>
-          {!started && (brief.open ? (
+          <p className="font-semibold text-strong">Start from the client&apos;s request, or answer the questions.</p>
+          {brief.open ? (
             <div className="flex flex-col gap-2">
               <label htmlFor="chat-brief" className="text-sm font-semibold text-strong">The client&apos;s request</label>
               <textarea id="chat-brief" rows={4} maxLength={2000} value={brief.text} disabled={reading}
                 onChange={(e) => setBrief({ ...brief, text: e.target.value })}
                 placeholder={`e.g. ${client.short_name} requests an onsite audit of its Bluefield site on 3 to 4 March, reference PO-1182…`}
-                className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-[15px] text-strong placeholder:text-faint focus:border-brand" />
+                className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base text-strong placeholder:text-faint focus:border-brand" />
               <Actions>
                 <button type="button" className={primary} disabled={reading || brief.text.trim().length < 10} onClick={read}>
                   {reading ? "Reading…" : "Read the request"}
                 </button>
                 <button type="button" className={secondary} disabled={reading} onClick={() => setBrief({ ...brief, open: false })}>Answer the questions instead</button>
               </Actions>
-              <p className="text-xs text-muted">AI reads the request; every value it proposes is checked against the request and shown to you to confirm.</p>
+              <p className="text-xs text-muted">AI fills the fields from the request. You confirm each one.</p>
             </div>
           ) : (
             <Actions>
               <button type="button" className={secondary} onClick={() => setBrief({ ...brief, open: true })}>Paste the client&apos;s request</button>
               <span className="text-xs text-muted">or answer the questions below</span>
             </Actions>
-          ))}
+          )}
         </Assistant>
+        )}
         {brief.summary && (
           <>
             <User>{brief.text.length > 220 ? `${brief.text.slice(0, 220)}…` : brief.text}</User>
@@ -293,7 +292,7 @@ export function SowChat({ template, client, initial, opening }: {
               {editing !== step.key && (
                 step.kind === "ask"
                   ? <User onChange={() => setEditing(step.key)}>{!f || f.value === null ? "Skipped" : shown(f)}{inputs[step.key]?.source === "brief" ? "\n(from the request)" : ""}</User>
-                  : <User onChange={() => setEditing(step.key)}>{step.kind === "client" ? "That’s right" : "Looks right"}</User>
+                  : <User onChange={() => setEditing(step.key)}>Confirmed</User>
               )}
             </div>
           );
@@ -302,17 +301,16 @@ export function SowChat({ template, client, initial, opening }: {
           <Assistant id="turn-finish">
             {evaluation.ready ? (
               <>
-                <p className="font-medium text-strong">That&apos;s everything the statement of work needs.</p>
+                <p className="font-medium text-strong">Every field is complete.</p>
                 <Actions>
                   <button type="button" className={primary} disabled={generating || checking} onClick={generate}>
-                    {generating ? "Generating…" : "Generate the Word draft"}
+                    {generating ? "Generating…" : "Generate Word draft"}
                   </button>
                 </Actions>
-                <p className="text-xs text-muted">The draft is recorded with every value and where it came from, then waits for QP review.</p>
               </>
             ) : (
               <>
-                <p className="font-medium text-strong">Almost there. These still stop the draft:</p>
+                <p className="font-medium text-strong">These stop the draft:</p>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
                   {evaluation.issues.map((i) => <li key={i.field}><span className="font-semibold text-strong">{i.label}</span>: {i.issue}</li>)}
                 </ul>

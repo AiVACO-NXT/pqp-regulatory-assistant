@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { CheckResultIcon, DisclosureSummary, LinkArrow } from "@/components/icons";
 import { refreshPage } from "@/app/actions";
-import { Card, EmptyState, ErrorNote, formatTime, Mono, PageHeader, Skeleton } from "@/components/ui";
+import { Card, EmptyState, ErrorNote, formatTime, Code, PageHeader, Skeleton } from "@/components/ui";
 import { getAudit, settle, verifyAudit } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
@@ -13,8 +13,7 @@ export default function AuditPage(props: PageProps<"/audit">) {
   return (
     <>
       <PageHeader eyebrow="Audit trail" title="Every action, in order, recorded before anything is shown.">
-        Each entry stores the hash of the entry before it, so changing any past entry breaks every link after it.
-        The database refuses edits and deletions, and verification recomputes every hash from scratch.
+        Each entry holds the hash of the one before it, so changing any past entry breaks the chain. The database refuses edits and deletions.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={1} />}>
         <ChainStatus />
@@ -37,7 +36,7 @@ async function ChainStatus() {
             {res.data.ok
               ? `Chain intact: ${res.data.entries} entries verified just now`
               : `Chain broken at entry #${res.data.broken_at}: ${res.data.reason}`}
-            {res.data.head_hash && <span className="ml-2 font-normal text-faint">head <Mono>{res.data.head_hash.slice(0, 16)}…</Mono></span>}
+            {res.data.head_hash && <span className="ml-2 font-normal text-faint">head <Code mono>{res.data.head_hash.slice(0, 16)}…</Code></span>}
           </p>
         ) : (
           <p className="text-sm text-fail-text">Could not verify: {res.error}</p>
@@ -64,8 +63,7 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
   if (me.role !== "auditor") {
     return (
       <EmptyState>
-        The full audit trail (who asked what, and when) is open to auditors only. Anyone can check that the chain above is
-        intact. Switch to Taylor Brooks (Auditor) to browse every entry.
+        Only auditors can browse the entries; anyone can check that the chain is intact. Switch to an auditor in the role menu to see them.
       </EmptyState>
     );
   }
@@ -78,7 +76,7 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
         <table className="w-full min-w-[820px] text-left text-sm">
-          <thead className="border-b border-line text-xs uppercase tracking-wide text-faint">
+          <thead className="border-b border-line text-xs text-faint">
             <tr>
               <th className="px-4 py-3 font-medium">#</th>
               <th className="px-4 py-3 font-medium">Time</th>
@@ -91,24 +89,24 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
           <tbody className="divide-y divide-line-soft align-top">
             {entries.map((e) => (
               <tr key={e.seq}>
-                <td className="px-4 py-2"><Mono>{e.seq}</Mono></td>
+                <td className="px-4 py-2"><Code>{e.seq}</Code></td>
                 <td className="whitespace-nowrap px-4 py-2 text-xs text-muted">{formatTime(e.recorded_at)}</td>
-                <td className="px-4 py-2 text-xs"><Mono>{e.actor}</Mono></td>
+                <td className="px-4 py-2 text-xs"><Code>{e.actor}</Code></td>
                 <td className="px-4 py-2 text-xs">
-                  {e.event_type === "ask" ? <Link href={`/runs/${e.seq}`} className="underline"><Mono>{e.event_type}</Mono></Link> : <Mono>{e.event_type}</Mono>}
+                  {e.event_type === "ask" ? <Link href={`/runs/${e.seq}`} className="underline"><Code>{e.event_type}</Code></Link> : <Code>{e.event_type}</Code>}
                 </td>
                 <td className="max-w-md px-4 py-2 text-xs">
                   {e.payload ? (
                     <details>
                       <DisclosureSummary className="text-body">{summarise(e.event_type, e.payload)}</DisclosureSummary>
-                      <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-page p-2 text-[0.7rem]">{JSON.stringify(e.payload, null, 2)}</pre>
+                      <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-page p-2 text-xs">{JSON.stringify(e.payload, null, 2)}</pre>
                     </details>
                   ) : (
                     <span className="text-faint">not shown</span>
                   )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-xs text-faint">
-                  <Mono>{e.prev_hash.slice(0, 8)}</Mono> → <Mono className="text-strong">{e.hash.slice(0, 8)}</Mono>
+                  <Code mono>{e.prev_hash.slice(0, 8)}</Code> → <Code mono className="text-strong">{e.hash.slice(0, 8)}</Code>
                 </td>
               </tr>
             ))}

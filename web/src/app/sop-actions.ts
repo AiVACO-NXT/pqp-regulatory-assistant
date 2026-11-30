@@ -84,11 +84,11 @@ export async function saveSopAnswers(id: string, client: string, patch: SopAnswe
 
 export async function createSopClient(legalName: string, shortName: string): Promise<{ client: SopClient; error?: undefined } | { error: string }> {
   const { current } = await getCurrentPersona();
-  const res = await postJson<{ id: string; legal_name: string; short_name: string; status: "pending" }>("/sop/clients", {
+  const res = await postJson<{ id: string; legal_name: string; short_name: string; status: "confirmed" }>("/sop/clients", {
     persona: current.id, legal_name: legalName, short_name: shortName,
   });
   if (!res.ok) return { error: message(res.detail, `The client was not added (${res.status}).`) };
-  return { client: { id: res.data.id, name: res.data.legal_name, short_name: res.data.short_name, status: "pending", created_by_name: current.name, can_confirm: false } };
+  return { client: { id: res.data.id, name: res.data.legal_name, short_name: res.data.short_name, status: "confirmed", created_by_name: current.name } };
 }
 
 export async function startSopSession(type: string, client: string): Promise<{ id: string; error?: undefined } | { error: string }> {
@@ -106,13 +106,6 @@ export async function inviteSopClient(id: string, client: string, questions: str
   return res.data;
 }
 
-export async function confirmSopClient(clientId: string, sessionId: string): Promise<{ ok: true; error?: undefined } | { error: string }> {
-  const { current } = await getCurrentPersona();
-  const res = await postJson<{ status: string }>(`/sop/clients/${encodeURIComponent(clientId)}/confirm`, { persona: current.id, session: sessionId });
-  if (!res.ok) return { error: message(res.detail, `The profile was not confirmed (${res.status}).`) };
-  refresh();
-  return { ok: true };
-}
 
 export async function generateSopSession(id: string, client: string): Promise<CreateSopOutcome> {
   const opened = await viewSopSession(id, client);

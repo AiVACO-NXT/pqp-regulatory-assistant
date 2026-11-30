@@ -98,11 +98,12 @@ export type SopEvaluation = {
   ready: boolean;
 };
 
-export type SopAnswer = { value: SopValue; by: "client" | "consultant"; note?: string | null };
+// `checked`: a consultant has checked an answer the client gave through its link (the client's answer, unchanged)
+export type SopAnswer = { value: SopValue; by: "client" | "consultant"; note?: string | null; checked?: boolean };
 export type SopAnswers = Record<string, SopAnswer>;
 
 export type SopClient = {
-  id: string; name: string; short_name: string; status: "confirmed" | "pending"; created_by_name: string | null; can_confirm: boolean;
+  id: string; name: string; short_name: string; status: "confirmed" | "pending"; created_by_name: string | null;
 };
 export type SopTypes = { types: SopPack[]; clients: SopClient[] };
 
@@ -118,7 +119,7 @@ export type SopSessionView = SopEvaluation & {
   };
   client_record: {
     id: string; legal_name: string; short_name: string; status: "confirmed" | "pending"; source: "register" | "library";
-    created_by: string | null; created_by_name: string | null; can_confirm: boolean;
+    created_by: string | null; created_by_name: string | null;
   };
   invitation: SopInvitationState | null;
 };
@@ -130,7 +131,7 @@ export type SopSessionSummary = {
 // What an invited client sees: only the questions sent to it.
 export type SopInvitationView = {
   client: string; legal_name: string; sop: string; expires_at: string;
-  status: "open" | "submitted" | "expired";
+  status: "open" | "submitted" | "expired" | "closed";   // closed: PQP has generated the SOP
   questions: SopQuestion[];
 };
 

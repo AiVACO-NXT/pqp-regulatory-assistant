@@ -1,17 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ErrorNote, Mono, PageHeader, Skeleton, Stat } from "@/components/ui";
+import { ErrorNote, Code, PageHeader, Skeleton, Stat } from "@/components/ui";
 import { getPlatformRisk, settle } from "@/lib/api";
 
 export default function RiskPage() {
   return (
     <>
       <PageHeader eyebrow="Platform risk (FMEA)" title="Risk assessment of the assistant itself.">
-        A failure mode and effects analysis of the assistant itself, following ICH Q9(R1). Each risk is scored for
-        severity, occurrence and detection from 1 to 5; the risk priority number (RPN) is their product. Severity never
-        changes. A risk comes down only through a named measure, and measures that are rules show how often they have
-        caught something.
+        A failure mode and effects analysis (FMEA) of the assistant, following ICH Q9(R1). Each risk is scored 1 to 5 for severity, occurrence and detection; the risk priority number (RPN) is their product. A risk is reduced only by a named measure.
       </PageHeader>
       <div className="rounded-card border border-wait/40 bg-wait-bg/50 p-4 text-sm leading-relaxed text-body">
         <span className="font-semibold text-strong">Status: draft for QA review.</span> Scored by the build team on
@@ -27,7 +24,7 @@ export default function RiskPage() {
 
 function Rpn({ value }: { value: number }) {
   const cls = value >= 40 ? "bg-fail-bg text-fail-text" : value >= 15 ? "bg-wait-bg text-wait-text" : "bg-ok-bg text-ok-text";
-  return <span className={`inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center font-mono text-xs font-semibold ${cls}`}>{value}</span>;
+  return <span className={`inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center tabular-nums text-xs font-semibold ${cls}`}>{value}</span>;
 }
 
 async function Register() {
@@ -47,7 +44,7 @@ async function Register() {
       </div>
       <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
         <table className="w-full min-w-[960px] text-left text-sm">
-          <thead className="border-b border-line-soft text-xs uppercase tracking-wide text-faint">
+          <thead className="border-b border-line-soft text-xs text-faint">
             <tr>
               <th className="px-4 py-2.5">#</th><th className="px-2">Failure mode and effect</th><th className="px-2 text-center">S</th>
               <th className="px-2 text-center">Before<br /><span className="normal-case">O × D → RPN</span></th>
@@ -58,7 +55,7 @@ async function Register() {
           <tbody className="divide-y divide-line-soft align-top">
             {risks.map((r) => (
               <tr key={r.id}>
-                <td className="px-4 py-3"><Mono className="font-semibold">{r.id}</Mono></td>
+                <td className="px-4 py-3"><Code className="font-semibold">{r.id}</Code></td>
                 <td className="w-[28%] px-2 py-3">
                   <p className="text-xs text-faint">{r.component}</p>
                   <p className="font-medium text-strong">{r.failure}</p>
@@ -71,7 +68,7 @@ async function Register() {
                     {r.measures.map((m) => (
                       <li key={m.title} className="leading-snug">
                         {m.rule ? (
-                          <><Link href="/assurance" className="font-mono text-xs font-semibold text-brand-text hover:underline">{m.rule}</Link>{" "}
+                          <><Link href="/assurance" className="tabular-nums text-xs font-semibold text-brand-text hover:underline">{m.rule}</Link>{" "}
                             <span className="text-body">{m.title}</span>
                             {m.caught ? <span className="text-xs text-faint"> · caught {m.caught}×</span> : null}</>
                         ) : <span className="text-body">{m.title}</span>}

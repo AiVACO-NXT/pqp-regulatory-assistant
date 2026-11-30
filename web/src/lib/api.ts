@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { DocumentUpdate, LibraryEntry, LibraryPack } from "@/lib/library";
+import type { DocumentUpdate, LibraryEntry, LibraryPack, PackComparison } from "@/lib/library";
 import type { SopCoverage, SopInvitationView, SopIssue, SopSessionSummary, SopTypes } from "@/lib/sop";
 
 // The Python API owns all data access; the web app only calls it server-side.
@@ -578,6 +578,7 @@ export type DraftDetail = {
   status: DraftStatus;
   can_review: boolean;
   can_revise: boolean;
+  meanings: { approve: string; reject: string };   // the signature's meaning, exactly as it is recorded
   update?: DocumentUpdate | null;
   revises: number | null;
   revised_by: number | null;
@@ -615,3 +616,5 @@ export async function getInvitation(token: string): Promise<SopInvitationView | 
 
 export const getLibrary = (persona: string) => getJson<LibraryEntry[]>(`/library?persona=${q(persona)}`);
 export const getLibraryPack = (persona: string, id: string) => getJson<LibraryPack>(`/library/packs/${q(id)}?persona=${q(persona)}`);
+export const getPackComparison = (persona: string, id: string, from: number, to: number) =>
+  getJson<PackComparison>(`/library/packs/${q(id)}/compare?persona=${q(persona)}&from_version=${from}&to_version=${to}`);

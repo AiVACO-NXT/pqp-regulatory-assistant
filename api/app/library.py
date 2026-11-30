@@ -44,7 +44,12 @@ REFERENCE_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
     "application/msword": ".doc",
 }
-AREAS = {"QS": "Quality system", "EV": "Events and changes", "DC": "Documentation", "TR": "Training"}
+AREAS = {  # the 13 areas of the SOP taxonomy (docs/sop-drafting-engine.md, 4.1), by code prefix
+    "QS": "Quality system", "DC": "Documentation", "EV": "Events and changes", "AU": "Audits and oversight",
+    "PE": "Personnel", "RL": "Release", "FE": "Facilities, equipment and systems", "MA": "Materials",
+    "PR": "Production", "PK": "Packaging and labelling", "LB": "Laboratory", "DS": "Storage and distribution",
+    "CT": "Clinical supply",
+}
 
 
 class LibraryRefused(Exception):

@@ -46,7 +46,7 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
       {chats.length === 0 && <p className="text-sm text-muted">Your chats will appear here.</p>}
       {groups.filter(([, items]) => items.length).map(([label, items]) => (
         <div key={label} className="flex flex-col gap-0.5">
-          <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-faint">{label}</p>
+          <p className="px-2 pb-1 text-xs font-medium text-faint">{label}</p>
           {items.slice(0, 40).map((c) => (
             <Link key={c.id} href={`/c/${c.id}`} aria-current={c.id === chatId ? "page" : undefined}
               className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors ${
@@ -56,7 +56,7 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
                 aria-label={`Latest: ${STATUS[c.last.outcome].title}`} />
               <span className="line-clamp-2 flex-1">{c.title}</span>
               {c.turns > 1 && (
-                <span className="mt-0.5 rounded-full bg-sunken px-1.5 text-[11px] font-medium text-muted" aria-label={`${c.turns} messages`}>
+                <span className="mt-0.5 rounded-full bg-sunken px-1.5 text-xs font-medium text-muted" aria-label={`${c.turns} messages`}>
                   {c.turns}
                 </span>
               )}
@@ -91,7 +91,7 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
     return (
       <div className="space-y-6 sm:space-y-8">
         <header className="border-b border-line pb-5">
-          <h1 className="max-w-3xl text-3xl font-semibold leading-tight text-strong sm:text-4xl">
+          <h1 className="max-w-3xl text-strong">
             Ask about your quality documents
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
@@ -103,24 +103,24 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
           {thread}
           <aside aria-label="Workspace shortcuts" className={`grid items-start gap-5 ${canDraft ? "md:grid-cols-2 xl:grid-cols-1" : ""}`}>
             {canDraft && (
-              <Link href="/drafts" className="home-draft-shortcut group relative block rounded-card bg-ink p-5 text-nav-text hover:bg-ink-2 motion-safe:transition-colors">
+              <Link href="/drafts" className="home-draft-shortcut group relative block rounded-card bg-nav p-5 text-nav-text hover:bg-nav-hover motion-safe:transition-colors">
                 <LinkPending />
                 <div className="flex items-start justify-between gap-3">
                   <span className="inline-flex rounded-lg bg-brand-tint p-2 text-ink">
                     <FilePlus aria-hidden="true" className="size-5" />
                   </span>
-                  <span className="inline-flex items-center rounded-full border border-ink-line p-2 group-hover:bg-ink motion-safe:transition-colors">
+                  <span className="inline-flex items-center rounded-full border border-nav-line p-2 group-hover:bg-nav-2 motion-safe:transition-colors">
                     <LinkArrow />
                   </span>
                 </div>
-                <h2 className="mt-4 text-lg font-semibold">Draft a document</h2>
+                <h2 className="mt-4">Draft a document</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-nav-muted">
                   Turn an audit brief into a Word statement of work for review.
                 </p>
               </Link>
             )}
             <section className="min-w-0">
-              <h2 className="mb-3 flex items-center gap-2 border-b border-line pb-3 text-sm font-semibold text-strong">
+              <h2 className="mb-3 flex items-center gap-2 border-b border-line pb-3 text-sm">
                 <History aria-hidden="true" className="size-4 text-brand-text" /> Recent chats
               </h2>
               <div className="max-h-48 overflow-y-auto">{list}</div>
@@ -158,7 +158,7 @@ function Turn({ run, viewerId, compact }: { run: RunDetail; viewerId: string; co
   return (
     <div id={`run-${run.seq}`} className="flex scroll-mt-6 flex-col gap-3">
       <div className="flex flex-col items-end gap-1">
-        <p className="max-w-[85%] whitespace-pre-line rounded-card rounded-br-md bg-ink px-4 py-3 text-[15px] text-white">{run.question}</p>
+        <p className="max-w-[85%] whitespace-pre-line rounded-card rounded-br-md bg-ink px-4 py-3 text-base text-white">{run.question}</p>
         {run.standalone_question && (
           <p className="max-w-[85%] text-right text-xs text-faint">understood as: {run.standalone_question}</p>
         )}

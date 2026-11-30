@@ -2,16 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { LinkArrow } from "@/components/icons";
-import { Card, ErrorNote, formatTime, Mono, PageHeader, Skeleton } from "@/components/ui";
+import { Card, ErrorNote, formatTime, Code, PageHeader, Skeleton } from "@/components/ui";
 import { getSources, settle } from "@/lib/api";
 
 export default function SourcesPage() {
   return (
     <>
       <PageHeader eyebrow="Connected systems" title="Where the documents come from, and which files were rejected.">
-        In this demo the documents arrive by file import, not a live connection to a document management system. Every
-        import checks each file&apos;s metadata first: anything incomplete is rejected and listed here, never quietly
-        loaded.
+        In this demo, documents arrive by file import rather than a live link to a document system. Each file&apos;s metadata is checked first; incomplete files are rejected and listed here.
       </PageHeader>
       <Suspense fallback={<Skeleton lines={3} />}>
         <SourceCards />
@@ -22,9 +20,9 @@ export default function SourcesPage() {
 
 const SOURCES = [
   { format: "markdown", name: "PQP documents and converted regulations", path: "corpus/pqp, corpus/public",
-    what: "PQP company facts checked against its website, how engagements usually run (labelled industry practice), and PQP's quality system and two client engagements (synthetic, written for this demo; client documents are walled off). Also MHRA guidance and 21 CFR 211, converted from web pages with the wording unchanged." },
+    what: "PQP company facts (checked against its website), industry practice for engagements, PQP's quality system and two synthetic client engagements, plus MHRA guidance and 21 CFR 211 converted from web pages, wording unchanged." },
   { format: "pdf", name: "Public regulations and guidelines", path: "corpus/public",
-    what: "Official EU GMP (Annexes 1, 11, 13, 16, the Annex 22 consultation draft, Part IV for advanced therapies) and ICH texts as published, parsed page by page so citations carry page numbers. PQP's own approved SOPs are PDFs too, kept outside git and ingested only on request." },
+    what: "EU GMP Annexes 1, 11, 13 and 16, the Annex 22 consultation draft, Part IV and ICH texts as published, parsed by page so citations carry page numbers. PQP's own SOPs stay outside the repository and are loaded only on request." },
 ];
 
 async function SourceCards() {
@@ -42,8 +40,8 @@ async function SourceCards() {
             <Card key={s.format} title={s.name}
               aside={<span className="rounded-full bg-page px-2 py-0.5 text-xs text-body ring-1 ring-inset ring-line">File import · demo</span>}>
               <p className="text-sm text-body">{s.what}</p>
-              <p className="mt-2 text-xs text-faint"><Mono>{s.path}</Mono> · {s.format}</p>
-              <p className="mt-3 text-2xl font-bold text-strong">{total}</p>
+              <p className="mt-2 text-xs text-faint"><Code mono>{s.path}</Code> · {s.format}</p>
+              <p className="mt-3 text-2xl font-semibold text-strong">{total}</p>
               <p className="text-xs text-faint">document version(s)</p>
               <ul className="mt-2 text-xs text-muted">
                 {rows.map((d) => (
@@ -61,20 +59,19 @@ async function SourceCards() {
         {run ? (
           <div className="flex flex-col gap-2 text-sm">
             <p className="text-body">
-              {formatTime(run.recorded_at)} · audit <Mono>#{run.audit_seq}</Mono> · {run.unchanged} unchanged ·{" "}
+              {formatTime(run.recorded_at)} · audit <Code>#{run.audit_seq}</Code> · {run.unchanged} unchanged ·{" "}
               {run.ingested.length} new · {run.metadata_updated.length} metadata updated · {run.withdrawn.length} withdrawn
             </p>
             {run.rejected.length > 0 && (
               <div className="rounded-xl border border-wait/40 bg-wait-bg p-3">
                 <p className="text-sm font-medium text-wait-text">Rejected ({run.rejected.length}): not loaded until fixed</p>
                 <ul className="mt-1 text-xs text-wait-text">
-                  {run.rejected.map((r) => <li key={r.source}><Mono>{r.source}</Mono>: {r.problems.join(", ")}</li>)}
+                  {run.rejected.map((r) => <li key={r.source}><Code>{r.source}</Code>: {r.problems.join(", ")}</li>)}
                 </ul>
               </div>
             )}
             <p className="text-xs text-faint">
-              Re-run with <Mono>uv run python -m app.ingest</Mono>. Unchanged files are skipped by fingerprint; a document
-              removed from its source is withdrawn, never left searchable.
+              Re-run with <Code mono>uv run python -m app.ingest</Code>. Unchanged files are skipped; a document removed from its source is withdrawn.
             </p>
           </div>
         ) : (

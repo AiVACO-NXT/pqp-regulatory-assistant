@@ -5,7 +5,7 @@ import { getCurrentPersona } from "@/lib/persona";
 // records the upload; the page then shows the result.
 export async function POST(request: Request, ctx: RouteContext<"/library/[id]/references">) {
   const { id } = await ctx.params;
-  const back = new URL(`/library/${encodeURIComponent(id)}?tab=references`, request.url);
+  const back = new URL(`/library/${encodeURIComponent(id)}`, request.url);
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) {

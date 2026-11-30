@@ -67,7 +67,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
               }
             }}
             placeholder={busy ? "Working on it…" : chatId ? "Ask a follow-up…" : "Ask about a procedure, specification, deviation, or regulation…"}
-            className={`min-w-0 text-[15px] text-strong placeholder:text-faint ${chatId
+            className={`min-w-0 text-base text-strong placeholder:text-faint ${chatId
               ? "max-h-40 min-h-11 flex-1 resize-none rounded-lg bg-transparent px-3 py-2.5"
               : "w-full resize-y rounded-md bg-transparent px-1 py-2"
             }`}
@@ -85,7 +85,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
       </form>
       {showSuggestions && !busy && (
         <section aria-labelledby="example-questions-heading" className="pt-2">
-          <h2 id="example-questions-heading" className="pb-3 text-sm font-semibold text-strong">Example questions</h2>
+          <h2 id="example-questions-heading" className="pb-3 text-sm">Example questions</h2>
           <ul className="divide-y divide-line border-y border-line">
             {SUGGESTIONS.map((suggestion) => (
               <li key={suggestion.text}>

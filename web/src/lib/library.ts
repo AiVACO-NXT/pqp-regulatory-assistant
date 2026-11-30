@@ -61,6 +61,22 @@ export const STATE_TEXT: Record<RegionState, string> = {
 };
 export const STATE_TONE: Record<RegionState, "wait" | "ok" | "fail"> = { in_review: "wait", approved: "ok", changes_requested: "fail" };
 export const REGION_SHORT: Record<string, string> = { GB: "GB", EU: "EU", US: "US", ALL: "All regions" };
+export const REGION_NAME: Record<string, string> = { GB: "Great Britain", EU: "European Union", US: "United States", ALL: "All regions" };
+export const STATE_SHORT: Record<RegionState, string> = { in_review: "In review", approved: "Approved", changes_requested: "Changes requested" };
+
+// Document types as the library shows them: short, and in the plural for filters.
+const TYPE_SHORT: Record<string, [string, string]> = {
+  "Standard operating procedure": ["SOP", "SOPs"],
+  "Statement of work": ["Statement of work", "Statements of work"],
+};
+export const typeLabel = (docType: string, plural = false) => TYPE_SHORT[docType]?.[plural ? 1 : 0] ?? docType;
+
+// One status for a whole pack: changes requested anywhere wins, then anything still in review.
+export function overallState(status: Record<string, RegionState>): RegionState {
+  const states = Object.values(status);
+  if (states.includes("changes_requested")) return "changes_requested";
+  return states.length && states.every((s) => s === "approved") ? "approved" : "in_review";
+}
 
 // Stage 2: comparing versions (VER-02) and documents built from an earlier version (VER-05).
 export type DiffRun = { op: "same" | "removed" | "added"; text: string };

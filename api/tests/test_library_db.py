@@ -105,8 +105,20 @@ def test_an_sme_signs_per_region_and_drafts_lose_the_notice_only_when_every_regi
     assert any(b["kind"] == "notice" for b in engine.evaluate("QS-03", "halcyra", gb_us, approvals=approvals)["preview"])
 
 
+library_load = library._load
+
+
+def _baseline(conn, monkeypatch) -> dict:
+    """A version of QS-03 registered in this test's transaction from the current pack files, so the
+    test does not depend on the versions the shared database already holds."""
+    kind, pack = library_load(QRM)
+    base = copy.deepcopy(pack) | {"sha256": library.hashlib.sha256(b"test baseline").hexdigest()}
+    monkeypatch.setattr(library, "_load", lambda pid: (kind, base) if pid == QRM else library_load(pid))
+    return library.ensure_version(conn, QRM)
+
+
 def test_a_new_version_reopens_only_the_regions_whose_content_changed(conn, monkeypatch):
-    v1 = library.ensure_version(conn, QRM)
+    v1 = _baseline(conn, monkeypatch)
     library.decide(conn, SME, QRM, v1["version_no"], ["GB", "EU", "US"], "approved", PASSWORD, None)
     kind, pack = library._load(QRM)
     us_change = copy.deepcopy(pack)
@@ -148,8 +160,6 @@ def _new_version(monkeypatch, change) -> None:
     monkeypatch.setattr(library, "_load", lambda pid: (kind, changed) if pid == QRM else library_load(pid))
 
 
-library_load = library._load
-
 
 def test_two_versions_compare_item_by_item_with_word_differences(conn, monkeypatch):
     v1 = library.ensure_version(conn, QRM)["version_no"]
@@ -174,7 +184,7 @@ def test_two_versions_compare_item_by_item_with_word_differences(conn, monkeypat
 
 
 def test_a_document_needs_an_update_only_for_changes_approved_for_its_clients_regions(conn, monkeypatch):
-    v1 = library.ensure_version(conn, QRM)
+    v1 = _baseline(conn, monkeypatch)
     library.decide(conn, SME, QRM, v1["version_no"], ["EU", "GB", "US"], "approved", PASSWORD, None)
     _new_version(monkeypatch, lambda p: p["sources"]["US-CFR-211"].update(version="eCFR, revised"))
     v2 = library.ensure_version(conn, QRM)

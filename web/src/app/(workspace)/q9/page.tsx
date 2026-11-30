@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Card, DocRefLink, ErrorNote, Mono, PageHeader, Quote, Skeleton, Stat } from "@/components/ui";
+import { Card, DocRefLink, ErrorNote, Code, PageHeader, Quote, Skeleton, Stat } from "@/components/ui";
 import { getQ9, settle, type Outcome } from "@/lib/api";
 import { STATUS } from "@/lib/plain";
 
@@ -9,13 +9,10 @@ export default function Q9Page() {
   return (
     <>
       <PageHeader eyebrow="ICH Q9 alignment" title="How the assistant applies ICH Q9.">
-        How the assistant applies the principles of ICH Q9(R1) Quality Risk Management. Every quote below is checked
-        against the guideline in the document library when this page loads, and the counts are live from the audit trail.
+        How the assistant applies ICH Q9(R1) Quality Risk Management. Each quote is checked against the guideline in the document library; counts are live from the audit trail.
       </PageHeader>
       <div className="rounded-card border border-line bg-white p-4 text-sm leading-relaxed text-body shadow-card">
-        <span className="font-semibold text-strong">What this page is, and is not.</span> A map of how the assistant&apos;s
-        fixed rules apply ICH Q9(R1), built from the rules it actually runs. It is not a compliance claim: QA would
-        confirm it as part of validating the system for its intended use.
+        <span className="font-semibold text-strong">What this page is, and is not.</span> Built from the rules the assistant runs. It is not a compliance claim: QA confirms it when validating the system for its intended use.
       </div>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Alignment />
@@ -51,7 +48,7 @@ async function Alignment() {
                 <DocRefLink r={p.ref} />
                 {p.ref.quote && p.ref.resolved && <Quote>{p.ref.quote}</Quote>}
               </div>
-              <p className="text-[15px] leading-relaxed text-body">{p.how}</p>
+              <p className="text-base leading-relaxed text-body">{p.how}</p>
             </li>
           ))}
         </ol>
@@ -60,14 +57,14 @@ async function Alignment() {
       <Card title="One scale: the consequence tier">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-wide text-faint">
+            <thead className="text-xs text-faint">
               <tr><th className="py-2 pr-4">Tier</th><th className="pr-4">Risk</th><th className="pr-4">What it covers</th>
                 <th className="pr-4">Formality</th><th className="pr-4">Who has to look</th><th className="pr-4">Route</th><th>Now</th></tr>
             </thead>
             <tbody className="divide-y divide-line-soft align-top">
               {tiers.map((t) => (
                 <tr key={t.tier}>
-                  <td className="py-3 pr-4"><span className="rounded-md bg-ink px-2 py-1 font-mono text-xs font-semibold text-white">{t.tier}</span></td>
+                  <td className="py-3 pr-4"><span className="rounded-md bg-ink px-2 py-1 tabular-nums text-xs font-semibold text-white">{t.tier}</span></td>
                   <td className="py-3 pr-4 font-semibold text-strong">{t.risk}</td>
                   <td className="py-3 pr-4 text-body">{t.what}</td>
                   <td className="py-3 pr-4 text-body">{t.formality}</td>
@@ -91,7 +88,7 @@ async function Alignment() {
               <tbody className="divide-y divide-line-soft">
                 {tiers.map((t) => (
                   <tr key={t.tier}>
-                    <td className="py-2.5 text-left"><Mono className="font-semibold">{t.tier}</Mono></td>
+                    <td className="py-2.5 text-left"><Code className="font-semibold">{t.tier}</Code></td>
                     {SHOWN.map((o) => {
                       const n = grid[t.tier]?.[o] ?? 0;
                       return <td key={o} className={n ? "font-semibold text-strong" : "text-faint"}>{n || "·"}</td>;
@@ -110,7 +107,7 @@ async function Alignment() {
           <ul className="divide-y divide-line-soft">
             {tier_rules.map((r) => (
               <li key={r.id} className="py-2 text-sm">
-                <p><Mono className="font-semibold">{r.id}</Mono> <span className="text-strong">{r.rule}</span></p>
+                <p><Code className="font-semibold">{r.id}</Code> <span className="text-strong">{r.rule}</span></p>
                 <p className="text-xs text-faint">{r.outcome}</p>
               </li>
             ))}

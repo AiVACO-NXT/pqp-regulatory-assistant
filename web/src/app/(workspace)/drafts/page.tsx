@@ -2,26 +2,25 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DraftChat } from "@/components/draft-chat";
-import { DraftList } from "@/components/draft-list";
-import { Card, EmptyState, ErrorNote, PageHeader, Pill, Skeleton, formatTime } from "@/components/ui";
-import { getDrafts, getDraftTemplates, getSopSessions, getSopTypes, settle } from "@/lib/api";
+import { DraftList, draftTitles } from "@/components/draft-list";
+import { LinkPending } from "@/components/pending";
+import { EmptyState, ErrorNote, PageHeader, Pill, Skeleton, formatTime } from "@/components/ui";
+import { getDrafts, getDraftTemplates, getSopSessions, getSopTypes, settle, type DraftStatus } from "@/lib/api";
+import { DRAFT_STATUS } from "@/lib/drafts";
 import { getCurrentPersona } from "@/lib/persona";
 
 // The documents planned next, shown so the scope is visible; not yet available.
 const PLANNED = [
   { title: "Audit report and CAPA plan", note: "Observations graded critical, major, other or recommendation; a CAPA row for each." },
   { title: "QP import and release pack", note: "The checklist for the batch's import route, evidence per item with citations, a draft declaration for the QP." },
-  { title: "Other SOP types", note: "Deviation management, change control, CAPA and more, each from its own knowledge pack." },
+  { title: "More SOP types", note: "Release, import and clinical supply next (QP certification, IMP import), then the laboratory, validation, materials and distribution SOPs, each from its own knowledge pack." },
 ];
 
 export default function DraftsPage() {
   return (
     <>
-      <PageHeader title="Draft a document">
-        Say what you need and answer the questions the template asks. The draft fills in beside the conversation,
-        the template keeps its standard wording, and the Word file goes for review when you generate it.
-      </PageHeader>
-      <Suspense fallback={<Skeleton lines={3} />}>
+      <PageHeader title="Drafts">Pick a template, answer its questions, and send the Word draft for QP review.</PageHeader>
+      <Suspense fallback={<Skeleton lines={2} />}>
         <Start />
       </Suspense>
       <Suspense fallback={<Skeleton lines={2} />}>
@@ -38,18 +37,37 @@ async function Start() {
   const persona = await settle(getCurrentPersona());
   if (!persona.data) return <ErrorNote>API unreachable: {persona.error}</ErrorNote>;
   const me = persona.data.current;
-  const [sop, sow] = await Promise.all([settle(getSopTypes(me.id)), settle(getDraftTemplates(me.id))]);
+  const [sop, sow, inProgress] = await Promise.all([
+    settle(getSopTypes(me.id)), settle(getDraftTemplates(me.id)), settle(getSopSessions(me.id)),
+  ]);
   if (!sop.data && !sow.data) return <ErrorNote>Drafting is unavailable: {sop.error ?? sow.error}</ErrorNote>;
   return (
-    <DraftChat catalogue={{
-      person: me.name,
-      sop: sop.data ? { types: sop.data.types, clients: sop.data.clients } : null,
-      sow: sow.data ? {
-        templates: sow.data.templates.filter((t) => !t.problems.length).map((t) => ({ id: t.id, title: t.title, summary: t.summary })),
-        clients: sow.data.clients,
-      } : null,
-      planned: PLANNED,
-    }} />
+    <>
+      {!sop.data && <ErrorNote>SOP templates could not be loaded, so only statements of work are offered: {sop.error}</ErrorNote>}
+      {!sow.data && <ErrorNote>Statement of work templates could not be loaded, so only SOPs are offered: {sow.error}</ErrorNote>}
+      <DraftChat catalogue={{
+        person: me.name,
+        sop: sop.data ? { types: sop.data.types, clients: sop.data.clients, inProgress: inProgress.data ?? [] } : null,
+        sow: sow.data ? {
+          templates: sow.data.templates.filter((t) => !t.problems.length).map((t) => ({ id: t.id, title: t.title, summary: t.summary })),
+          clients: sow.data.clients,
+          rateNotice: sow.data.rate_label,
+        } : null,
+        planned: PLANNED,
+      }} />
+    </>
+  );
+}
+
+function Group({ title, count, tone, children }: { title: string; count: number; tone: "wait" | "ok" | "fail" | "neutral"; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <div className="flex items-center gap-2.5">
+        <h2>{title}</h2>
+        <Pill tone={tone}>{count}</Pill>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -66,46 +84,62 @@ async function InProgress() {
   const sessions = await settle(getSopSessions(persona.data.current.id));
   if (!sessions.data?.length) return null;
   return (
-    <Card title={`SOPs in progress (${sessions.data.length})`}>
-      <ul className="divide-y divide-line-soft">
+    <Group title="In progress" count={sessions.data.length} tone="neutral">
+      <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-white">
         {sessions.data.map((s) => (
           <li key={s.id}>
-            <Link href={`/drafts/sop/s/${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 py-3 hover:bg-page">
-              <span className="font-semibold text-strong">{s.client_name}</span>
-              <span className="text-body">{s.title} SOP</span>
-              {s.client_status === "pending" && <Pill tone="wait">New client, profile to confirm</Pill>}
+            <Link href={`/drafts/sop/s/${s.id}`} className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 hover:bg-page">
+              <LinkPending />
+              <span className="font-semibold text-strong">{s.title} SOP</span>
+              <span className="text-body">{s.client_name}</span>
               {s.invitation && <Pill tone={INVITATION[s.invitation].tone}>{INVITATION[s.invitation].text}</Pill>}
-              <span className="ml-auto text-xs text-muted">{s.answered} answered · by {s.created_by_name} · {formatTime(s.updated_at)}</span>
+              <span className="ml-auto text-sm text-muted">{s.answered} answered · {s.created_by_name}, {formatTime(s.updated_at)}</span>
+              <span className="text-sm font-semibold text-brand-text">Continue</span>
             </Link>
           </li>
         ))}
       </ul>
-    </Card>
+    </Group>
   );
 }
+
+// Drafts grouped by where they stand, the ones that need someone first.
+const ORDER: DraftStatus[] = ["rejected", "pending_review", "approved"];
+const GROUP_TITLE: Record<DraftStatus, string> = {
+  rejected: "Returned for changes",
+  pending_review: DRAFT_STATUS.pending_review.label,
+  approved: DRAFT_STATUS.approved.label,
+};
 
 async function Drafts() {
   const persona = await settle(getCurrentPersona());
   if (!persona.data) return null;
   const me = persona.data.current;
-  const [templates, drafts] = await Promise.all([settle(getDraftTemplates(me.id)), settle(getDrafts(me.id))]);
+  const [templates, titles, drafts] = await Promise.all([
+    settle(getDraftTemplates(me.id)), draftTitles(me.id), settle(getDrafts(me.id)),
+  ]);
   if (!drafts.data) return <ErrorNote>API unreachable: {drafts.error}</ErrorNote>;
-  const waiting = drafts.data.filter((d) => d.can_review);
+  const mine = drafts.data.filter((d) => d.can_review);
   const others = drafts.data.filter((d) => !d.can_review);
   const broken = templates.data?.templates.filter((t) => t.problems.length) ?? [];
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       {broken.map((t) => <ErrorNote key={t.id}>{t.title} has problems and cannot be drafted: {t.problems.join("; ")}</ErrorNote>)}
-      {waiting.length > 0 && (
-        <Card title={`Waiting for your signature (${waiting.length})`}>
-          <DraftList drafts={waiting} />
-        </Card>
+      {mine.length > 0 && (
+        <Group title="Waiting for your signature" count={mine.length} tone="wait">
+          <DraftList drafts={mine} titles={titles} status={false} />
+        </Group>
       )}
-      <Card title="Generated documents">
-        {others.length ? <DraftList drafts={others} /> : <EmptyState>No drafts yet for the engagements you cover.</EmptyState>}
-      </Card>
-      {templates.data && <p className="text-xs text-faint">{templates.data.register_notice} {templates.data.rate_label}</p>}
-    </div>
+      {ORDER.map((status) => {
+        const rows = others.filter((d) => d.status === status);
+        return rows.length > 0 && (
+          <Group key={status} title={GROUP_TITLE[status]} count={rows.length} tone={DRAFT_STATUS[status].tone}>
+            <DraftList drafts={rows} titles={titles} status={false} />
+          </Group>
+        );
+      })}
+      {!drafts.data.length && <EmptyState>No drafts yet for the engagements you cover.</EmptyState>}
+    </>
   );
 }
