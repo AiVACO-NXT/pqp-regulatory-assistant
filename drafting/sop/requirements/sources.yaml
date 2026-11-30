@@ -201,3 +201,9 @@ sources:
     jurisdictions: [GB]
     strength: guidance
     corpus: corpus/public/MHRA-CT-GMP_v2026-04-28.md
+  US-CFR-11:
+    title: "21 CFR Part 11: Electronic Records; Electronic Signatures"
+    version: "eCFR, 25 November 2026"
+    jurisdictions: [US]
+    strength: law
+    corpus: corpus/public/US-CFR-11_v2026-11-25.md
