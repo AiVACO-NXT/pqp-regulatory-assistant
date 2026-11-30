@@ -88,6 +88,12 @@ not allow automated downloads, so these copies were saved by hand.
 | `ich-e6r3.pdf` | ICH | international | Step 4, 6 January 2025 | `e6ce19e36ce7d2e2…` |
 | `US-CFR-312_v2026-11-25.md` | US FDA (eCFR) | US | Subparts A and D, eCFR text current as of 25 November 2026 | `433733972cac52a8…` |
 
+Added for batch 4 (2026-11-30): computerised systems and electronic records.
+
+| File | Issuer | Applies in | Status | SHA-256 |
+|---|---|---|---|---|
+| `US-CFR-11_v2026-11-25.md` | US FDA (eCFR) | US | eCFR text current as of 25 November 2026 | `4c326852f3853ed5…` |
+
 Consolidated texts are documentation tools; the Official Journal texts are
 authentic. Great Britain still applies the 2010 Annex 13 to investigational
 medicinal products, and the safety features of Regulation 2016/161 do not apply
