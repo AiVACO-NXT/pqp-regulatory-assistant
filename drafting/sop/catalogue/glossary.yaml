@@ -83,3 +83,21 @@ terms:
     definition: A measure of the possible consequences of a hazard.
     source: ICH-Q9R1
     locator: "7"
+  - term: Deviation
+    definition: Departure from an approved instruction or established standard.
+    source: ICH-Q7
+    locator: "20 (Glossary)"
+  - term: Corrective action
+    definition: Action to eliminate the cause of a detected non-conformity or other undesirable situation.
+    source: ICH-Q10
+    locator: "5 (Glossary)"
+  - term: Preventive action
+    definition: Action to eliminate the cause of a potential non-conformity or other undesirable potential situation.
+    source: ICH-Q10
+    locator: "5 (Glossary)"
+  - term: Data integrity
+    definition: >-
+      the degree to which data are complete, consistent, accurate, trustworthy, reliable and that these
+      characteristics of the data are maintained throughout the data life cycle.
+    source: MHRA-GXP-DI
+    locator: "6.4"

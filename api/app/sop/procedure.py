@@ -176,9 +176,15 @@ def step_items(instance: dict) -> tuple[list[dict], str | None, str | None]:
                           "segments": n["segments"], "then": then})
         phases.append({"id": phase["id"], "number": phase["number"], "title": phase["title"], "items": items})
     start = next((n for n in instance["nodes"] if n["kind"] == "start"), None)
-    end = next((n for n in instance["nodes"] if n["kind"] == "end"), None)
+    ends = [n for n in instance["nodes"] if n["kind"] == "end"]
     opening = f"The procedure starts when {_lower_first(start['text'])}." if start else None
-    closing = f"It ends when {_lower_first(end['text'])}." if end else None
+    # The normal outcome is the first end in the latest phase that has one; any other end (a change
+    # not approved, a document withdrawn) is named as an alternative.
+    closing = None
+    if ends:
+        main = next(n for n in ends if n["phase"] == ends[-1]["phase"])
+        closing = f"It ends when {_lower_first(main['text'])}"
+        closing += "".join(f", or when {_lower_first(n['text'])}" for n in ends if n is not main) + "."
     return phases, opening, closing
 
 

@@ -36,6 +36,48 @@ def type_ids() -> list[str]:
     return sorted(p.name for p in (PACKS / "types").iterdir() if (p / "sop.yaml").is_file())
 
 
+def _used_terms(sop: dict) -> set[str]:
+    return {t["term"] if isinstance(t, dict) else t for s in sop["sections"] for t in s.get("terms", [])}
+
+
+def used_sources(sop: dict, requirements: dict, tables: list, glossary: dict) -> set[str]:
+    used = {r["source"] for r in requirements.values()}
+    used |= {glossary[t]["source"] for t in _used_terms(sop) if t in glossary}
+    used |= {c for t in tables for r in t["rules"] for c in (r.get("then") or {}).get("cite", [])}
+    return used
+
+
+# Client facts the engine itself reads, whatever the pack says: the document control block (number,
+# owner, sites, periodic review, what it supersedes) and the client's titles for the roles.
+CONTROL_FIELDS = {"sites", "owner_department", "sop_number", "supersedes", "review_interval", "roles"}
+_REFS = re.compile(r"answers\.(\w+)|\{\{(\w+)")
+
+
+def _refs(obj) -> set[str]:
+    """Question ids read by conditions (answers.x) or placeholders ({{x}}) anywhere in obj."""
+    return {a or b for a, b in _REFS.findall(json.dumps(obj))}
+
+
+def used_profile_questions(profile: list[dict], content: list) -> set[str]:
+    """The client-profile questions a pack can be changed by: those its own content reads, those the
+    engine reads, and those that decide whether or how one of these is asked. A profile question no
+    answer of which could change this SOP is not asked in it; the client's profile keeps its value."""
+    ids = {q["id"] for q in profile}
+    used = (_refs(content) | CONTROL_FIELDS) & ids
+    while True:
+        more = _refs([q for q in profile if q["id"] in used]) & ids - used
+        if not more:
+            return used
+        used |= more
+
+
+def _used_roles(sop: dict, procedure: dict, own: dict[str, str]) -> set[str]:
+    used = {lane["role"] for lane in procedure["lanes"]}
+    for rel in own:   # {{role:qa}} placeholders and role ids named in questions
+        used |= set(re.findall(r"role:([\w-]+)", (PACKS / rel).read_text()))
+    return used
+
+
 @cache
 def load_pack(type_id: str) -> dict:
     if not TYPE_ID.match(type_id or "") or not (PACKS / "types" / type_id / "sop.yaml").is_file():
@@ -49,12 +91,29 @@ def load_pack(type_id: str) -> dict:
 
     sop = read(f"types/{type_id}/sop.yaml")
     procedure = read(f"types/{type_id}/{sop['procedure']}")
-    questions = [q for name in sop["questions"] for q in read(f"questions/{name}.yaml")["questions"]]
+    questions = [q for name in sop["questions"] if name != "profile" for q in read(f"questions/{name}.yaml")["questions"]]
     tables = [t for name in sop["rules"] for t in read(f"rules/{name}.yaml")["tables"]]
     requirements = {r["id"]: r for name in sop["requirements"] for r in read(f"requirements/{name}.yaml")["requirements"]}
-    sources = read("requirements/sources.yaml")["sources"]
-    roles = read("catalogue/roles.yaml")["roles"]
-    glossary = {t["term"]: t for t in read("catalogue/glossary.yaml")["terms"]}
+    own = dict(files)
+    if "profile" in sop["questions"]:   # the profile comes first, holding only the questions this pack uses
+        profile = yaml.safe_load((PACKS / "questions/profile.yaml").read_bytes())["questions"]
+        used = used_profile_questions(profile, [sop, procedure, tables, requirements, questions])
+        profile = [q for q in profile if q["id"] in used]
+        files["questions/profile.yaml"] = hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()
+        questions = profile + questions
+    sources = yaml.safe_load((PACKS / "requirements/sources.yaml").read_bytes())["sources"]
+    roles = yaml.safe_load((PACKS / "catalogue/roles.yaml").read_bytes())["roles"]
+    glossary = {t["term"]: t for t in yaml.safe_load((PACKS / "catalogue/glossary.yaml").read_bytes())["terms"]}
+    # The shared catalogues grow with every SOP type, so a pack holds, and is fingerprinted by, only
+    # the entries it uses (the profile questions too, above): adding another type's source, role or term leaves it unchanged, and its
+    # regions and version comparisons are not affected by content it does not use. An entry the pack
+    # names but the catalogue lacks stays missing, so pack_check still reports it.
+    sources = {k: v for k, v in sources.items() if k in used_sources(sop, requirements, tables, glossary)}
+    roles = {k: v for k, v in roles.items() if k in _used_roles(sop, procedure, own)}
+    glossary = {k: v for k, v in glossary.items() if k in _used_terms(sop)}
+    for rel, used in (("requirements/sources.yaml", sources), ("catalogue/roles.yaml", roles),
+                      ("catalogue/glossary.yaml", glossary)):
+        files[rel] = hashlib.sha256(json.dumps(used, sort_keys=True, default=str).encode()).hexdigest()
     digest = hashlib.sha256(ENGINE_VERSION.encode())
     for rel in sorted(files):
         digest.update(f"\n{rel}:{files[rel]}".encode())

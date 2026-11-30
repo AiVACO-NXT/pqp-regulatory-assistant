@@ -80,7 +80,7 @@ First SOP: **quality risk management** (Appendix B). Jurisdictions: **GB, EU and
 
 ### Decisions taken (27 November 2026)
 
-Flowcharts run **left to right, with the roles as rows**, on **one A4 landscape page** whenever the labels stay legible, with lightly coloured boxes. Drafting **starts as a conversation**: what the person is looking for, which document, which client, then that document's own questions; the full forms stay as an alternative. SOP documents gain a **document control table, a table of contents and tables** for definitions, responsibilities, records and references, in one type hierarchy. §25 has the details.
+Flowcharts run **left to right, with the roles as rows**, on **one A4 landscape page** whenever the labels stay legible, with lightly coloured boxes. Drafting **starts as a conversation**: what the person is looking for, which document, which client, then that document's own questions; the full forms stay as an alternative. SOP documents gain a **document control table, a table of contents and tables** for definitions, responsibilities, records and references, in one type hierarchy. The remaining SOP types are built in **nine batches, most crucial first**, starting with the quality system backbone (§22); every type is eventually covered. §25 has the details.
 
 ---
 
@@ -228,13 +228,13 @@ It defines procedures ("otherwise known as Standard Operating Procedures, or SOP
 | Code | SOP type | Arch. | Applies to | Anchor |
 |---|---|---|---|---|
 | **QS** | **Quality system governance** | | | |
-| QS-01 | Quality manual and quality policy (a policy document, not an SOP) | G | all | ICH Q10 1.8, 2.2 |
+| QS-01 | Quality manual and quality policy (a policy document, not an SOP; kept because the engine will draft other documents too) | G | all | ICH Q10 1.8, 2.2 |
 | QS-02 | Management review | P | all | EU GMP 1.6; ICH Q10 2.6, 3.2.4, 4.1; GDP 1.4 |
 | QS-03 | Quality risk management | G | all | EU GMP 1.12–1.13; ICH Q9(R1) |
 | QS-04 | Product quality review | P | M, A, MAH | EU GMP 1.10–1.11; 21 CFR 211.180(e); ICH Q7 2.50–2.51 |
 | QS-05 | Quality metrics and trending | P | all | ICH Q10 3.2.1 |
 | QS-06 | Escalation of significant quality events to management | C | all | ICH Q7 2.18; ICH Q10 2.5(c); EU GMP 2.9 (escalation among shared responsibilities) |
-| QS-07 | Regulatory inspection hosting and commitments | C | all | ICH Q7 2.18; ICH Q10 3.2.4 (inspection results and commitments are review inputs) |
+| QS-07 | Regulatory inspection hosting and commitments (one pack with AU-04) | C | all | ICH Q7 2.18; ICH Q10 3.2.4 (inspection results and commitments are review inputs) |
 | QS-08 | Data governance and data integrity | G | all | MHRA GxP DI guidance (2018) 6.5; PIC/S PI 041-1 §5; WHO TRS 1033 Annex 4; draft EU GMP Ch.4 4.10–4.18 (draft) |
 | **DC** | **Documentation** | | | |
 | DC-01 | Document control ("SOP on SOPs") | W | all | EU GMP 4.1–4.6, 4.32; 21 CFR 211.22(c)–(d), 211.100(a); ICH Q7 6.10–6.11; WHO TRS 986 Annex 2 15.2–15.5; GDP 4.2 |
@@ -245,7 +245,7 @@ It defines procedures ("otherwise known as Standard Operating Procedures, or SOP
 | DC-06 | Master batch record and specification control | W | M, A | EU GMP Ch.4 (specification and instruction sections) †; 21 CFR 211.186 |
 | **EV** | **Events, investigations and improvement** | | | |
 | EV-01 | Deviation management | C | all | EU GMP 1.4(xiv), 1.8(vii), 5.15; 21 CFR 211.100(b), 211.192; ICH Q7 2.16; Annex 16 §3; GDP 1.2(v) |
-| EV-02 | Investigation and root cause analysis (often inside EV-01) | C | all | EU GMP 1.4(xiv), 8.16–8.17; ICH Q10 3.2.2 |
+| EV-02 | Investigation and root cause analysis (built inside EV-01) | C | all | EU GMP 1.4(xiv), 8.16–8.17; ICH Q10 3.2.2 |
 | EV-03 | Corrective and preventive action (CAPA) | C | all | ICH Q10 3.2.2; EU GMP 1.4(xiv), 8.18; GDP 1.2(vi); FDA Quality Systems guidance (2006) III.D |
 | EV-04 | Change control | W | all | EU GMP 1.4(xii)–(xiii); Annex 15 11.1–11.7; ICH Q10 3.2.3; ICH Q7 13.10–13.17; 21 CFR 211.100(a); GDP 1.2; Annex 11 §10 |
 | EV-05 | Out-of-specification and out-of-trend investigation | C | M, L, A | EU GMP 6.7(iv), 6.9, 6.35; 21 CFR 211.192; FDA OOS guidance (Rev. 1, 2022) |
@@ -260,7 +260,7 @@ It defines procedures ("otherwise known as Standard Operating Procedures, or SOP
 | AU-01 | Self-inspection (internal audit) | P | all | EU GMP 1.4(xvii), 9.1–9.3; ICH Q7 2.40–2.41; GDP 2.2(viii); FDA Quality Systems guidance IV.D.2 |
 | AU-02 | Supplier qualification and monitoring, including supplier audits | L | M, V, I, A | EU GMP 5.27–5.29, 5.45, 4.29; ICH Q7 2.22; GDP 2.2(vi); Annex 11 §3 |
 | AU-03 | Outsourced activities and quality (technical) agreements | W | all | EU GMP Ch.7 (Principle, 7.1, 7.5, 7.7–7.8, 7.14–7.17); FDA quality agreements guidance (2016); GDP 1.3 |
-| AU-04 | Hosting client audits and regulatory inspections | C | all | ICH Q7 2.18 (notifying management of inspections); the rest is practice |
+| AU-04 | Hosting client audits and regulatory inspections (one pack with QS-07) | C | all | ICH Q7 2.18 (notifying management of inspections); the rest is practice |
 | **PE** | **Personnel** | | | |
 | PE-01 | Training and qualification, including training effectiveness | P | all | EU GMP 1.8(v), 2.10–2.14 (2.11: effectiveness "periodically assessed"); 21 CFR 211.25(a); GDP 2.2(iii); Annex 11 §2 |
 | PE-02 | Organisation, job descriptions, deputies, delegation, signature lists | G | all | EU GMP 2.2–2.3, 4.29 (signature lists); GDP 2.2 (delegate duties, not responsibilities) |
@@ -310,7 +310,7 @@ It defines procedures ("otherwise known as Standard Operating Procedures, or SOP
 | CT-02 | Emergency unblinding and recall of investigational products | C | V | Annex 13 (GB) † |
 | CT-03 | Sponsor oversight of GMP vendors | L | V | ICH E6(R3) (EU effective 23 July 2025); EU GMP Ch.7 |
 
-Summary of the taxonomy: 13 areas and 69 SOP types. Each type has one primary archetype; five (FE-04, FE-05, FE-08, PR-04, DS-02) combine two in one document. The first build waves should come from QS, DC, EV, AU and PE (§22). Every organisation type needs them, they are the most patterned, and they matter most for the consultancy's typical engagements: remediation after an inspection, QMS builds for virtual companies, and import and QP certification.
+Summary of the taxonomy: 13 areas and 69 SOP types, built as 66 packs: investigation (EV-02) is part of the deviation pack, and QS-07 and AU-04 share one pack (decision 13). Each type has one primary archetype; five (FE-04, FE-05, FE-08, PR-04, DS-02) combine two in one document. The first build waves should come from QS, DC, EV, AU and PE (§22). Every organisation type needs them, they are the most patterned, and they matter most for the consultancy's typical engagements: remediation after an inspection, QMS builds for virtual companies, and import and QP certification.
 
 ---
 
@@ -531,6 +531,8 @@ The SOW engine already separates where values come from. For SOPs the same idea 
 | L6 SOP module | Questions specific to one SOP type (§7.4) | Per SOP | That SOP |
 | L7 Procedure parameters | Step owners that differ from the defaults; forms; system for each step | Per SOP | That SOP |
 | L8 Existing documents | The client's SOP index (codes and titles), the current version of an SOP being revised | Once, then kept up to date | Cross-references; revision mode |
+
+**An SOP asks only the profile questions that can change it.** A profile question is asked in an SOP when the pack's rules, wording, requirements or steps read it, when the engine needs it for the document control block, or when it decides whether or how one of those is asked. "Can change" means some answer would change the SOP, not that the client's current answer does: markets stays in self-inspection for a US-only client, because an EU answer would change it. The rest are not shown; the client's profile keeps their values for the SOPs that use them, and a fact is first asked by the first SOP that needs it. The pack loader works this out from the pack's content, so it follows every edit, and `pack_check` lists the profile questions each pack asks.
 
 L1 to L4 extend the existing client register (`drafting/registers/clients.yaml`). L8 can reuse the existing DMS import in `app/ingest.py`, under the same tenant walls and with the same rule that client documents never leave the client's tenant.
 
@@ -1740,7 +1742,7 @@ SME approval of the pack (gate H0) waits until an SME is available.
 Revised on 27 November 2026:
 
 - **Flowchart:** lanes as rows, read left to right, on one A4 landscape page (QS-03 at 6.4 pt), lightly coloured boxes; layouts carry schema `gxp.layout/v2` and engine `sop-engine/0.2`. Drafts made with the earlier engine show as made from a changed template: they can be read and downloaded, and a new version is generated to approve one.
-- **Word document:** page header with the client, title, number, stamp and notice; footer with page X of Y; document control table; a table of contents that Word fills with page numbers when the file is opened; tables for definitions, responsibilities, records, references and related procedures; Arial throughout (title 20 pt, sections 13 pt, phases 11 pt, body 10 pt, tables 9 pt).
+- **Word document:** page header with the client, title, number, stamp and notice; footer with page X of Y; the title and document control table on the first page; a table of contents on the second page, which Word fills with page numbers when the file is opened; the content starting on the third page; tables for definitions, responsibilities, records, references and related procedures; Arial throughout (title 20 pt, sections 13 pt, phases 11 pt, body 10 pt, tables 9 pt).
 - **Any client:** PQP's client library (`sop_clients`, migration 012), SOPs in progress saved per client (`/drafts/sop/s/<id>`), and 24-hour client invitations (`/respond/<token>`, outside the workspace); see decisions 11 and 12.
 - **Conversational start** at `/drafts`: what the person is looking for (SOW, SOP or everything), which document, which client, then the document's own questions one at a time, with the preview beside them. Typed requests are matched by keywords, without AI. The full forms remain.
 - **Tests:** `tests/test_sop.py` and `tests/test_sop_db.py`, with database tests rolled back.
@@ -1752,9 +1754,37 @@ Not built yet:
 - revision mode that imports a client's current SOP;
 - SME approval of the pack (gate H0).
 
-**Phase 2: deviation management, CAPA, change control, document control.** Reuse the QRM shared policies; checks X-01 to X-03; cross-references resolved against the client's SOP index; parallel impact assessment; the step-table style.
+**Phase 2: the remaining SOP types, in nine batches (decision 13).** The order puts first what every client needs and what other SOPs depend on (§10), then what inspections cite most and what PQP's engagements need. Every type is eventually covered, so the order of the later batches can change.
 
-**Phase 3: complaints, recall (including mock recall), self-inspection, training, supplier qualification.** Client presentation profiles (the client's Word template); revision mode (import the current SOP with quotes); the state view for status flows.
+| Batch | SOP types | Why here | Engine work it brings |
+|---|---|---|---|
+| 1. Quality system backbone | DC-01, DC-02, PE-01, EV-01 (with EV-02), EV-03, EV-04, QS-08 | Every client needs them, and every other SOP requires document control and training (§10.1) | Shared policies from QS-03 reused; checks X-01 to X-03; cross-references resolved against the client's SOP index; parallel impact assessment; the step-table style |
+| 2. Oversight, complaints and suppliers | QS-02, QS-06, EV-06, EV-07, EV-08, AU-01, AU-02, AU-03, PE-02, DC-03 | Every client; closes the loop on batch 1 (management review, self-inspection, suppliers) | Hand-overs to outside parties (MAH, authorities, pharmacovigilance) |
+| 3. Release, import and clinical supply | RL-01, RL-02, RL-03, CT-01, CT-02, CT-03, EV-10, PK-03 | PQP's QP certification and virtual-company work | The state view for status flows; GB and EU wording where Annex 13 and Regulation (EU) 2017/1569 differ |
+| 4. Rest of the quality system | QS-01, QS-04, QS-05, QS-07 with AU-04, EV-12, DC-04, FE-08, PE-04 | Every client, building on batches 1 and 2 | A policy document (QS-01) as well as SOPs |
+| 5. Laboratory | EV-05, LB-01, LB-02, LB-03, LB-04, LB-05 | QC laboratories and manufacturers with their own testing | |
+| 6. Validation, equipment and premises | FE-01, FE-02, FE-03, FE-04, FE-05, PR-02 | Manufacturing sites and laboratories | |
+| 7. Materials, production and packaging | MA-01, MA-02, MA-03, MA-04, PR-01, PR-05, PR-06, PK-01, PK-02, DC-05, DC-06, EV-09, PE-03 | Manufacturing sites; mostly task instructions, low variation and quick to build | |
+| 8. Distribution | DS-01, DS-02, DS-03, EV-11 | Wholesalers and distributors | The EU GDP guidelines in the corpus |
+| 9. Sterile and shared facilities | FE-06, FE-07, PR-03, PR-04 | Only some clients, but heavy when they apply | |
+
+Each batch ends with its packs passing `pack_check`, golden tests for both synthetic clients, and the packs listed in the knowledge pack library for SME review.
+
+**Batch 1 status (27 November 2026).** Built: DC-01, DC-02, PE-01, EV-01 (with EV-02), EV-03, EV-04 and QS-08, each with its requirements, questions, decision tables and procedure model in `drafting/sop/`. All eight packs pass `pack_check`; `tests/test_sop_packs.py` runs every pack for both synthetic clients (complete once policies are accepted, steps match the flowchart, steps written as instructions, flowchart on one A4 landscape page), and each pack has its own behaviour tests. Every pack is `sme_review`. What changed in the engine and the corpus to get there:
+
+- **Sources.** EU GMP Chapters 1, 2, 4, 5 and 8, Annex 15, the EU GDP guidelines, ICH Q7 and the MHRA data integrity guidance are now in `corpus/public/`, so their quotes are checked automatically (the Chapter 1 quotes of QS-03 included). PIC/S PI 041-1 and WHO TRS 1033 Annex 4 are not kept in the repository because of their reuse terms; quotes from them are checked against the official text by hand.
+- **Shared catalogues.** A pack holds, and is fingerprinted by, only the roles, sources and glossary terms it uses, so adding another SOP type does not change it, its regions or its version comparisons. Each SOP type asks for its own record system and related procedures; the client profile keeps only what every SOP shares.
+- **Text.** Fixed bullet lists can be written in a pack; a procedure with more than one end names the normal one and the alternatives ("It ends when the change is closed, or when it is not approved").
+- **Drafting conversation.** A typed request picks the SOP type whose title shares the most words with it.
+
+**Batch 2 status (27 November 2026).** Built: QS-02, QS-06, EV-06, EV-07, EV-08, AU-01, AU-02, AU-03, PE-02 and DC-03. The 18 packs built so far all pass `pack_check` and `tests/test_sop_packs.py`; the behaviour specific to batch 2 is tested in `tests/test_sop_batch2_rules.py`. Every pack is `sme_review`.
+
+- **Sources.** EU GMP Chapters 7 and 9, 21 CFR 314.81, 21 CFR 600.14 and 21 CFR Part 7 Subpart C are now in `corpus/public/`. Chapter 9 has not been revised since the guide was first published, so it has no effective date.
+- **Hand-overs to outside parties.** The marketing authorisation holder, a contract giver, the authorities and pharmacovigilance have no lane of their own, because the client's SOP cannot instruct them. Each hand-over is a step of the client's own: inform, report or pass on. A complaint about an adverse event goes to the pharmacovigilance contact the client names.
+- **Defaults from what the client does.** The areas self-inspection covers, the activities that are outsourced, the supplier controls and the retention periods all follow the client's organisation types and markets. Whether the client holds US drug applications or biological product licences is a fact asked by EV-08, so its US reports appear only when they apply.
+- **Retention.** The record sections of the other packs refer to the client's record retention procedure; DC-03 sets the periods, including the GMP minimums where they apply.
+
+**Phase 3: the client's own presentation.** Client presentation profiles (the client's Word template) and revision mode (import the client's current SOP, with quotes).
 
 **Phase 4: the private LLM and its evaluation.** The regulatory watch workflow. A pack-authoring screen, if editing YAML proves too slow for SMEs.
 
@@ -1873,8 +1903,9 @@ Recorded on 26 November 2026.
 | 7 | Platform boundary | **Drafting only:** generate, review and export SOPs. Clients approve them in their own systems | Assumption A3 is settled |
 | 8 | Flowchart orientation and page (27 November 2026) | **Left to right, lanes as rows, one A4 landscape page, lightly coloured boxes** | Layout stage B shares columns to fit one page (§18.3); the legibility floor is 6 pt (D-04); the chart is cut between columns only when one page cannot hold it |
 | 9 | How drafting starts (27 November 2026) | **A conversation:** what are you looking for (SOW, SOP, all), then the document's own questions | The questions come from the templates and packs; no LLM call drives the conversation. Reading a pasted client request for an SOW stays an optional AI step whose values are shown for checking |
-| 11 | Who may prepare SOPs, and for whom (27 November 2026) | **Anyone at PQP who drafts, for any client in the library or a new one.** SOPs only; statements of work keep the engagement rule | The consultant first names the client: from the library, or new. A new client is pending until a PQP person other than its creator confirms its profile; no SOP is generated before that, and only a confirmed profile is reused. Every SOP in progress is saved and tied to its client for good (`sop_sessions`), every change names the client on screen and is refused for any other, and prefilled values come only from the same client's profile or the pack's public suggestions |
+| 11 | Who may prepare SOPs, and for whom (27 November 2026) | **Anyone at PQP who drafts, for any client in the library or a new one.** SOPs only; statements of work keep the engagement rule | The consultant first names the client: from the library, or new. A new client is added by one PQP person and can be used at once: there is no second-person confirmation for now, and roles may come later (revised on 27 November 2026; migration 014). Each SOP generated for a client saves the company facts it used into the client's profile, recorded in the audit log, and the next SOP for that client starts from them. Every SOP in progress is saved and tied to its client for good (`sop_sessions`), every change names the client on screen and is refused for any other, and prefilled values come only from the same client's profile or the pack's public suggestions |
 | 12 | The client's part (27 November 2026) | **The consultant sends chosen questions with a 24-hour link** (copied into their own email) | The client sees only those questions, saves as it goes, and sends them; it then sees only "Your SOP is being prepared. PQP will present the final SOP." Its answers return to the consultant marked as given by the client. Only the link's hash is stored; creating clients, confirming them, sending links and the client's answers are in the audit log |
+| 13 | Order of the remaining SOP types (27 November 2026) | **Nine batches, most crucial first, starting with the quality system backbone; every type is eventually covered** | §22 lists the batches. Investigation (EV-02) is built inside the deviation pack and QS-07 and AU-04 share one pack, so the 69 types become 66 packs. QS-01, a policy document, stays in scope because the engine will later draft documents other than SOPs and SOWs |
 | 10 | SOP document layout (27 November 2026) | **Document control table, table of contents, tabular definitions and lists, one type hierarchy; the procedure section opens with the flowchart and gives the steps as a table per phase** | The same blocks drive the preview and the Word file. The client's own Word template (presentation profiles) stays in phase 3 |
 
 **Working rules until an SME is available:**

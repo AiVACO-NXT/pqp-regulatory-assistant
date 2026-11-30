@@ -68,7 +68,8 @@ def test_conditions_are_false_for_unknown_facts_and_never_raise():
 def test_the_pack_passes_its_checks_quotes_included():
     problems, notes = pack_check.check("QS-03")
     assert problems == []
-    assert any("EU-GMP-CH1" in n for n in notes)  # no corpus copy: reported, not hidden
+    assert any("FDA-Q9R1" in n for n in notes)  # no corpus copy: reported, not hidden
+    assert not any("EU-GMP-CH1" in n for n in notes)  # in the corpus: its quotes are machine-checked
 
 
 def test_a_misquoted_requirement_is_caught(monkeypatch):

@@ -69,7 +69,7 @@ def _client(client_id: str) -> dict:
 def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = None, *,
              today: date | None = None, draft_ref: str | None = None, client: dict | None = None,
              profile: dict | None = None, approvals: dict | None = None) -> dict:
-    """`client` and `profile` are the client's library record and confirmed profile (the demo register's
+    """`client` and `profile` are the client's library record and profile (the demo register's
     when not given). Only this client's profile ever prefills an answer."""
     try:
         pack = packs.load_pack(type_id)
@@ -257,9 +257,6 @@ def generate(conn: psycopg.Connection, persona_id: str, type_id: str, client_id:
     record = workspace.client_record(conn, client_id)
     if record is None:
         raise _refused("unknown", "This client is not in the client library.")
-    if record["status"] != "confirmed":
-        raise _refused("not_ready", f"{record['short_name']} is a new client: a PQP person other than the one who "
-                                    "added it must confirm its profile before an SOP is generated.")
     try:
         pack = packs.load_pack(type_id)
     except PackError as e:
@@ -320,11 +317,12 @@ def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dic
     pack = packs.load_pack(payload["template"]["id"])
     result = _rebuild(payload)
     questions = {q["id"]: q for q in pack["questions"]}
+    role_names = {k: v["name"] for k, v in pack["roles"].items()}
     fields = []
     for qid, a in payload["answers"].items():
         q = questions.get(qid, {"text": qid, "group": None, "type": "text"})
         fields.append({"name": qid, "label": q["text"], "group": q.get("group"), "type": q.get("type"),
-                       "value": a["value"], "display": _answer_text(q, a["value"]), "source": a["source"],
+                       "value": a["value"], "display": _answer_text(q, a["value"], role_names), "source": a["source"],
                        "by": a["by"], "note": a.get("note")})
     template = {"id": pack["id"], "title": pack["sop"]["title"], "notice": payload["notice"],
                 "version": payload["template"]["version"], "unchanged": result is not None,
@@ -334,11 +332,17 @@ def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dic
     return template, fields, (public(result)["preview"] if result else None), extra
 
 
-def _answer_text(q: dict, value) -> str:
+def _answer_text(q: dict, value, role_names: dict | None = None) -> str:
+    """An answer as the reviewer reads it: role names and procedure titles, never their internal codes."""
     if q.get("type") == "table":
         return f"{len(value)} rows"
+    if q.get("type") == "bool":
+        return "Yes" if value else "No"
     if q.get("type") in ("roles", "sop_refs"):
-        return "; ".join(f"{k}: {v}" for k, v in value.items())
+        if q.get("type") == "roles":   # the client's titles for the roles this SOP uses (its profile may hold more)
+            names = role_names or {}
+            return "; ".join(f"{names[k]}: {v}" for k, v in value.items() if v and k in names)
+        return "; ".join(f"{q.get('sop_types', {}).get(k, k)}: {v or 'not yet written'}" for k, v in value.items())
     return display(q, value)
 
 

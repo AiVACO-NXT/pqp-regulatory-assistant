@@ -1,6 +1,7 @@
-# Client profile questions (layers L1-L4): asked once per client and reused by every SOP. Values are
+# Client profile questions (layers L1-L3): asked once per client and reused by every SOP. Values are
 # prefilled from the client's profile (`profile:` names the key in drafting/registers/sop-profiles.yaml)
 # and can be changed per draft. Every answer records who gave it: the client or a PQP consultant.
+# Each SOP type's own file asks where its records are kept (L4) and which procedures it hands over to.
 
 questions:
   - id: org_types
@@ -37,6 +38,23 @@ questions:
     profile: sterile
     required: true
     visible_when: {includes_any: [answers.org_types, [manufacturer, contract_manufacturer]]}
+
+  - id: products
+    layer: L1
+    group: Organisation
+    text: What does the client manufacture?
+    help: >-
+      Active substances follow ICH Q7 (EU GMP Part II); advanced therapy medicinal products follow
+      EU GMP Part IV. Each brings its own requirements.
+    type: multi
+    options:
+      medicinal: Medicinal products
+      api: Active substances (APIs)
+      atmp: Advanced therapy medicinal products (ATMPs)
+    profile: products
+    required: true
+    visible_when: {includes_any: [answers.org_types, [manufacturer, contract_manufacturer]]}
+    default: {value: [medicinal], class: P, note: Most manufacturers make medicinal products; change it for active substances or ATMPs.}
 
   - id: computerised_systems
     layer: L1
@@ -97,15 +115,6 @@ questions:
     profile: review_interval
     required: true
 
-  - id: qrm_system
-    layer: L4
-    group: Systems
-    text: Where are quality risk management records kept?
-    help: Named in the procedure steps that create records.
-    type: text
-    profile: systems.qrm
-    required: true
-
   - id: roles
     layer: L2
     group: Roles
@@ -115,15 +124,3 @@ questions:
     roles_from: procedure
     profile: roles
     required: true
-
-  - id: sop_refs
-    layer: L3
-    group: Related procedures
-    text: Which of the client's procedures does this SOP hand work over to?
-    help: Leave a row empty if the procedure does not exist yet; it is then listed as a gap.
-    type: sop_refs
-    sop_types:
-      EV-04: Change control
-      EV-03: Corrective and preventive action (CAPA)
-    profile: sop_index
-    required: false

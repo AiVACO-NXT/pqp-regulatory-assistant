@@ -125,6 +125,8 @@ def assemble(pack: dict, scope: dict, ctx: TextContext, instance: dict, included
             met(b.get("basis"), place)
             if "p" in b:
                 blocks.append({"kind": "p", "segments": segments(b["p"], ctx)})
+            elif "bullets" in b and isinstance(b["bullets"], list):   # fixed wording from the pack
+                blocks.append({"kind": "bullets", "items": [segments(t, ctx) for t in b["bullets"]]})
             elif "bullets" in b:
                 qid = b["bullets"]["from"]
                 q = ctx.questions[qid]

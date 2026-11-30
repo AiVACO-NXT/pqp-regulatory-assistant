@@ -2,8 +2,8 @@
 
 A4 portrait pages. Every header carries the document's identity and status (client, title, number,
 the draft stamp and the not-compliance-ready notice) and every footer the page number. The first page
-holds the title, the document control table and the contents; definitions, responsibilities, records
-and references are tables. The flowchart has a landscape section of its own: the PNG drawn from the
+holds the title and the document control table, the second the contents, and the procedure itself
+starts on the third; definitions, responsibilities, records and references are tables. The flowchart has a landscape section of its own: the PNG drawn from the
 stored layout (python-docx cannot embed SVG), on one page whenever its labels stay legible.
 
 Type hierarchy (Arial throughout): title 20 pt, section headings 13 pt with a rule, procedure phases
@@ -497,10 +497,11 @@ def _control(doc, rows: list[dict]) -> None:
 
 
 def _contents(doc, items: list[dict]) -> None:
-    """The table of contents as a Word field, so Word adds the page numbers; until it does, the
-    entries it will show are already there."""
+    """The table of contents on a page of its own, as a Word field, so Word adds the page numbers;
+    until it does, the entries it will show are already there. The content starts on the next page."""
     p = doc.add_paragraph()
-    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(8), Pt(4)
+    p.paragraph_format.page_break_before = True
+    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(0), Pt(4)
     r = p.add_run("Contents")
     r.bold, r.font.size, r.font.color.rgb = True, Pt(13), NAVY
     paragraphs = []

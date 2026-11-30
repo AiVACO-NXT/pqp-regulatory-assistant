@@ -13,6 +13,7 @@ What it proves, per pack:
     defaults accepted, and every step has a short label and a basis.
 A source without a corpus copy is reported as "checked against the official text, not locally"
 (a note, not a failure): its quotes were verified by hand on the date in sources.yaml.
+It also lists, per pack, the client-profile questions the pack asks: only those that can change it.
 """
 
 import re
@@ -21,10 +22,18 @@ import unicodedata
 from functools import cache
 
 import pdfplumber
+import yaml
 
 from app.corpus import REPO_ROOT
 from app.sop import conditions, engine
-from app.sop.pack import load_pack, load_profiles, type_ids
+from app.sop.pack import (
+    CONTROL_FIELDS,
+    PACKS,
+    load_pack,
+    load_profiles,
+    type_ids,
+    used_sources,
+)
 
 CLASSES = {"U", "R", "P", "C", "A"}
 QUESTION_TYPES = {"choice", "multi", "bool", "text", "number", "table", "roles", "sop_refs"}
@@ -41,7 +50,15 @@ def canon(text: str) -> str:
 def corpus_text(rel: str) -> str:
     path = REPO_ROOT / rel
     if path.suffix == ".pdf":
+        # a document printed in two columns (its meta file says `columns: 2`) is read column by
+        # column, or the extracted lines interleave both columns and no quote can match
+        meta = path.with_suffix(".meta.yaml")
+        columns = (yaml.safe_load(meta.read_text()) or {}).get("columns", 1) if meta.is_file() else 1
         with pdfplumber.open(path) as pdf:
+            if columns == 2:
+                return "\n".join((page.crop((0, 0, page.width / 2, page.height)).extract_text() or "") + "\n"
+                                 + (page.crop((page.width / 2, 0, page.width, page.height)).extract_text() or "")
+                                 for page in pdf.pages)
             return "\n".join(page.extract_text() or "" for page in pdf.pages)
     return path.read_text()
 
@@ -79,8 +96,11 @@ def check(type_id: str) -> tuple[list[str], list[str]]:
     problems, notes = [], []
     sop, proc = pack["sop"], pack["procedure"]
 
-    # --- sources, requirements, glossary: quotes against the corpus
+    # --- sources, requirements, glossary: quotes against the corpus (the sources this pack uses)
+    used = used_sources(sop, pack["requirements"], pack["tables"], pack["glossary"])
     for sid, src in pack["sources"].items():
+        if sid not in used:
+            continue
         if not src.get("corpus"):
             notes.append(f"{sid}: no corpus copy; quotes checked against the official text by hand ({src.get('verified', 'date not recorded')})")
             continue
@@ -170,7 +190,7 @@ def check(type_id: str) -> tuple[list[str], list[str]]:
             problems += check_paths(b.get("when"), where)
             problems += check_basis(b.get("basis"), where)
             used_basis |= set(b.get("basis") or [])
-            for text in [b.get("p")] if "p" in b else []:
+            for text in ([b["p"]] if "p" in b else []) + (b["bullets"] if isinstance(b.get("bullets"), list) else []):
                 problems += [f"{where}: {m}" for m in _placeholders(text, known_q, sections, tables, sop_types)]
             ref = (b.get("bullets") or b.get("table") or {}).get("from") if isinstance(b.get("bullets") or b.get("table"), dict) else None
             if ref and ref not in known_q:
@@ -224,9 +244,12 @@ def check(type_id: str) -> tuple[list[str], list[str]]:
 
 def main() -> int:
     failed = False
+    profile_ids = {q["id"] for q in yaml.safe_load((PACKS / "questions/profile.yaml").read_bytes())["questions"]}
     for type_id in type_ids():
         problems, notes = check(type_id)
         print(f"{type_id}: {'OK' if not problems else f'{len(problems)} problem(s)'}")
+        asked = [q["id"] for q in load_pack(type_id)["questions"] if q["id"] in profile_ids and q["id"] not in CONTROL_FIELDS]
+        print(f"  profile {', '.join(asked)} (and the document control facts)")
         for p in problems:
             print(f"  PROBLEM {p}")
         for n in notes:

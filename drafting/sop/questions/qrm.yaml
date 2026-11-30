@@ -1,6 +1,28 @@
-# Questions for the quality risk management SOP (QS-03), layer L6.
+# Questions for the quality risk management SOP (QS-03): its record system (L4), the procedures it
+# hands over to (L3) and its own questions (L6).
 
 questions:
+  - id: qrm_system
+    layer: L4
+    group: Systems
+    text: Where are quality risk management records kept?
+    help: Named in the procedure steps that create records.
+    type: text
+    profile: systems.qrm
+    required: true
+
+  - id: sop_refs
+    layer: L3
+    group: Related procedures
+    text: Which of the client's procedures does this SOP hand work over to?
+    help: Leave a row empty if the procedure does not exist yet; it is then listed as a gap.
+    type: sop_refs
+    sop_types:
+      EV-04: Change control
+      EV-03: Corrective and preventive action (CAPA)
+    profile: sop_index
+    required: false
+
   - id: applications
     layer: L6
     group: Where QRM applies

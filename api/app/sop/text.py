@@ -46,6 +46,8 @@ def join_list(items: list[str]) -> str:
 def labels(q: dict, value) -> list[str]:
     options = q.get("options") or {}
     values = value if isinstance(value, list) else [value]
+    if q.get("type") == "multi":   # in the pack's order, whatever order they were ticked in
+        values = [v for v in options if v in values] + [v for v in values if v not in options]
     return [options.get(v, str(v)) for v in values if v is not None]
 
 
