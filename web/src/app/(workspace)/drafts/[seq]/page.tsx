@@ -121,6 +121,11 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
           <a href={`/drafts/${d.seq}/file?kind=draft`} className={btn.secondary}>
             <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> {d.review?.approved_filename ? "Recorded draft" : "Download draft"}
           </a>
+          {sop && d.template.unchanged && (
+            <a href={`/drafts/${d.seq}/training`} className={btn.secondary}>
+              <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> Training deck
+            </a>
+          )}
           {d.estimate && (
             <a href={`/drafts/${d.seq}/workbook`} className={btn.secondary}>
               <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> Workbook

@@ -680,6 +680,13 @@ export async function getInvitation(token: string): Promise<SopInvitationView | 
 
 export const getLibrary = (persona: string) => getJson<LibraryEntry[]>(`/library?persona=${q(persona)}`);
 export const getLibraryPack = (persona: string, id: string) => getJson<LibraryPack>(`/library/packs/${q(id)}?persona=${q(persona)}`);
+// --- training decks (core GxP topics; a draft's deck is downloaded through /drafts/[seq]/training) ---
+export type TrainingTopic = {
+  id: string; title: string; subtitle: string; audience: string; minutes: number;
+  status: string; slides: number; questions: number;
+};
+export const getTrainingTopics = (persona: string) => getJson<TrainingTopic[]>(`/training/topics?persona=${q(persona)}`);
+
 export const getPackComparison = (persona: string, id: string, from: number, to: number) =>
   getJson<PackComparison>(`/library/packs/${q(id)}/compare?persona=${q(persona)}&from_version=${from}&to_version=${to}`);
 

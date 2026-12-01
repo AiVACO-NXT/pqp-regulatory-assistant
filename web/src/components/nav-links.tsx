@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Coins,
+  Coins, GraduationCap,
   Activity, BookOpen, ClipboardCheck, FilePlus, FileSearch, Inbox, Layers, LayoutDashboard,
   Link as Connection, ListChecks, MessageSquare, Route, ShieldCheck, TriangleAlert, Users, type LucideIcon,
 } from "lucide-react";
@@ -22,6 +22,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
   const libraryGroup = { heading: "Library", links: [
     { href: "/documents", label: "Document library", icon: BookOpen },
     { href: "/library", label: "Knowledge packs", icon: Layers },
+    { href: "/training", label: "Training", icon: GraduationCap },
     { href: "/settings/rates", label: "Rates", icon: Coins },
   ] };
   const teamInput = { href: "/team-input", label: "Team input", icon: Users, badge: teamWaiting };

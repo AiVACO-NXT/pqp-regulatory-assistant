@@ -10,7 +10,23 @@ The Assistant builds editable PowerPoint training decks in two ways, without cal
 Both produce a 16:9 `.pptx` with real title and body placeholders, speaker notes on every slide, a quiz,
 a hidden answer slide for the trainer, a training record page and a list of sources.
 
-## Building a deck
+## In the web app
+
+- **Library > Training** lists the core topics, each with a PowerPoint download.
+- An SOP draft's page has a **Training deck** button. The deck is rebuilt from the draft exactly as recorded
+  (its answers, client record and flowchart layout), so it matches the recorded Word file. If the knowledge
+  pack has changed since the draft was made, the draft cannot be rebuilt exactly, so the button is not shown
+  and the API refuses with a message to make a new draft.
+
+API (PQP staff only; nothing is recorded and no model is called):
+
+| Address | Returns |
+|---|---|
+| `GET /training/topics?persona=` | The topic catalogue |
+| `GET /training/topics/{id}/file?persona=` | One topic as `.pptx` |
+| `GET /drafts/{seq}/training?persona=` | The training deck of a recorded SOP draft as `.pptx` |
+
+## Building a deck from the command line
 
     cd api
     uv run python -m app.training topics                       # list the core topics
@@ -72,6 +88,7 @@ with a fixed seed.
 
     uv run python -m app.training.check
     uv run pytest -q tests/test_training.py
+    RUN_DB_TESTS=1 uv run pytest -q tests/test_training_db.py   # the API service, in a rolled-back transaction
 
 A topic fails if it cites a requirement that does not exist or is ambiguous, a slide has no speaker notes, a
 scenario has no suggested answer, a table row has the wrong number of cells, a quiz item does not have four
@@ -87,7 +104,6 @@ a slide. Theme fonts and colours are set in the slide master, so text a trainer 
 
 ## Not done yet
 
-- No page in the web app and no API endpoint; decks are built from the command line.
 - No LibreOffice on the build machine, so slides were checked with a raster preview of the shapes, not by
   PowerPoint itself. Open a deck in PowerPoint before the first client use.
 - Training on a regulatory change (a new or revised text compared with the previous one) is the next deck

@@ -32,6 +32,7 @@ from app.runs import audit_entries, chat_detail, list_runs, run_detail
 from app.sop import engine as sop_engine
 from app.sop import pack as sop_packs
 from app.sop import workspace as sop_workspace
+from app.training import service as training
 from app.team import (
     TEAMS,
     TeamInputRefused,
@@ -685,6 +686,38 @@ def draft_workbook(seq: int, persona: str) -> Response:
         raise HTTPException(status_code=404, detail="No such workbook visible to you.")
     filename, content = found
     return Response(content, media_type=XLSX, headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/drafts/{seq}/training")
+def draft_training(seq: int, persona: str) -> Response:
+    """A training deck (PowerPoint) made from a recorded SOP draft. Records nothing; no AI is called."""
+    with read_pool.connection() as conn:
+        try:
+            filename, content = training.draft_file(conn, persona, seq)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(content, media_type=training.PPTX, headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/training/topics")
+def training_topics(persona: str) -> list[dict]:
+    """The core GxP training topics."""
+    with read_pool.connection() as conn:
+        try:
+            return training.catalogue(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+
+
+@app.get("/training/topics/{topic_id}/file")
+def training_topic_file(topic_id: str, persona: str) -> Response:
+    """One core topic as an editable PowerPoint deck."""
+    with read_pool.connection() as conn:
+        try:
+            filename, content = training.topic_file(conn, persona, topic_id)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(content, media_type=training.PPTX, headers={"content-disposition": f'attachment; filename="{filename}"'})
 
 
 @app.get("/drafts/{seq}/file")
