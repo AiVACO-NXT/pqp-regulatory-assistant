@@ -1815,6 +1815,11 @@ Each batch ends with its packs passing `pack_check`, golden tests for both synth
 
 - **Sources.** EU GMP Chapters 2, 4 and 5, Annex 1 (aseptic gowning), the EU GDP guidelines (returns), Directive 2001/83/EC (labelling changes) and 21 CFR 211, all already in the corpus. No US rule on notifying supply constraints (section 506C of the FD&C Act) or on labelling changes (21 CFR 314.70) is in the corpus, so those US sides rest on practice.
 
+**Batches 8 and 9 status (1 December 2026).** Built: DS-01, DS-02 and EV-11 (distribution), and FE-06, FE-07, PR-03 and PR-04 (sterile and shared facilities). All 66 packs of the taxonomy are now built; the behaviour specific to these two batches is tested in `tests/test_sop_batch8_9_rules.py`. Every pack is `sme_review`.
+
+- **Sources.** The EU GDP guidelines (Chapters 2, 3, 5 and 9), Annex 1 (sections 2 and 9), EU GMP Chapter 5 (5.18 to 5.22), Annex 15 (sections 6 and 10) and 21 CFR 211, all already in the corpus. Not in the corpus: US wholesale distribution rules (21 CFR Part 205, the Drug Supply Chain Security Act), FDA's aseptic processing guidance (2004) and the EMA guideline on health-based exposure limits.
+- **Applicability.** The distribution packs apply the GDP requirements to a distributor; the sterile packs apply Annex 1 only where the client makes sterile products, and say so in their scope otherwise. The Responsible Person has a lane of its own in DS-01.
+
 **Phase 3: the client's own presentation.** Client presentation profiles (the client's Word template) and revision mode (import the client's current SOP, with quotes).
 
 **Phase 4: the private LLM and its evaluation.** The regulatory watch workflow. A pack-authoring screen, if editing YAML proves too slow for SMEs.

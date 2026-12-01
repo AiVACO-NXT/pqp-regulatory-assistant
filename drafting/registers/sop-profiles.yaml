@@ -63,6 +63,7 @@ profiles:
       R-PROD: CMC (oversight of contract manufacturers)
       R-ENG: CMC (oversight of contract manufacturers)
       R-VAL: CMC (oversight of contract manufacturers)
+      R-RP: Responsible Person (of the distributor used)
     sop_index:
       DC-01: BLF-QA-SOP-001 Document Control
       QS-03: BLF-QA-SOP-004 Quality Risk Management
@@ -129,6 +130,7 @@ profiles:
       R-QC: Quality Control
       R-ENG: Engineering
       R-VAL: Validation
+      R-RP: Responsible Person
     sop_index:
       DC-01: KPS-QA-001 Document Control
       QS-03: KPS-QA-011 Quality Risk Management

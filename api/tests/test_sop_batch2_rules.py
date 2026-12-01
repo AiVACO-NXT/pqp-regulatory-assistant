@@ -167,7 +167,7 @@ def test_a_distributor_is_inspected_against_gdp_including_transport():
     assert "check that GDP is applied" in text(result)
     assert "does not replace a self-inspection" in text(result)
     assert "EU-GDP-2.2-viii" in applying(result)
-    assert "Responsible Person (GDP) makes sure that self-inspections are carried out" in text(result)
+    assert "Responsible Person (of the distributor used) makes sure that self-inspections are carried out" in text(result)
     assert [i["code"] for i in result["issues"]] == ["D-01"]   # only the layout, done in the browser, is left
 
 
