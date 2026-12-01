@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Coins, GraduationCap,
+  ClipboardList, Coins, GraduationCap,
   Activity, BookOpen, ClipboardCheck, FilePlus, FileSearch, Inbox, Layers, LayoutDashboard,
   Link as Connection, ListChecks, MessageSquare, Route, ShieldCheck, TriangleAlert, Users, type LucideIcon,
 } from "lucide-react";
@@ -18,6 +18,7 @@ type Group = { heading: string; links: { href: string; label: string; icon: Luci
 // draft from and answer from gathered under Library.
 function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, draftsWaiting: number): Group[] {
   const drafts = { href: "/drafts", label: "Drafts", icon: FilePlus };
+  const audits = { href: "/audits", label: "Audits", icon: ClipboardList };
   const howItWorks = { href: "/how-it-works", label: "How it works", icon: Route };
   const libraryGroup = { heading: "Library", links: [
     { href: "/documents", label: "Document library", icon: BookOpen },
@@ -29,7 +30,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
   const q9 = { href: "/q9", label: "ICH Q9 alignment", icon: ShieldCheck };
   if (role === "qa_analyst") {
     return [
-      { heading: "Work", links: [{ href: "/", label: "Ask", icon: MessageSquare }, { href: "/runs", label: "Question records", icon: FileSearch }, drafts, teamInput] },
+      { heading: "Work", links: [{ href: "/", label: "Ask", icon: MessageSquare }, { href: "/runs", label: "Question records", icon: FileSearch }, drafts, audits, teamInput] },
       libraryGroup,
       { heading: "Evidence", links: [howItWorks, q9] },
     ];
@@ -41,6 +42,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
         { href: "/", label: "Ask", icon: MessageSquare },
         { href: "/runs", label: "Question records", icon: FileSearch },
         drafts,
+        audits,
         teamInput,
       ] },
       libraryGroup,
@@ -54,7 +56,7 @@ function groupsFor(role: Persona["role"], waiting: number, teamWaiting: number, 
   }
   if (role === "team_member") {
     return [
-      { heading: "Work", links: [teamInput, drafts] },
+      { heading: "Work", links: [teamInput, drafts, audits] },
       libraryGroup,
       { heading: "Evidence", links: [howItWorks] },
     ];
@@ -98,6 +100,8 @@ export function NavLinks({ role, waiting = 0, teamWaiting = 0, draftsWaiting = 0
             <Link
               key={link.href}
               href={link.href}
+              // clicking Drafts always starts from the first question, even when already on the page
+              onClick={() => { if (link.href === "/drafts") window.dispatchEvent(new Event("drafts:restart")); }}
               aria-current={active(link.href) ? "page" : undefined}
               className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-sm motion-safe:transition-colors ${
                 active(link.href) ? "bg-nav-2 font-semibold text-nav-text" : "text-nav-muted hover:bg-nav-hover hover:text-nav-text"

@@ -33,6 +33,7 @@ from app.sop import engine as sop_engine
 from app.sop import pack as sop_packs
 from app.sop import workspace as sop_workspace
 from app.training import service as training
+from app.audits import service as audits
 from app.team import (
     TEAMS,
     TeamInputRefused,
@@ -697,6 +698,61 @@ def draft_training(seq: int, persona: str) -> Response:
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
     return Response(content, media_type=training.PPTX, headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
+# --- audit documents: checklist for a site, then report, observation letter and CAPA form (app/audits) ----
+
+@app.get("/audits/options")
+def audits_options(persona: str) -> dict:
+    with read_pool.connection() as conn:
+        try:
+            return audits.options(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+
+
+class AuditChecklist(BaseModel):
+    persona: str = Field(max_length=64)
+    site_type: str = Field(max_length=40)
+    markets: list[str] = Field(max_length=3)
+    areas: list[str] = Field(default_factory=list, max_length=30)
+    qp_certification: bool = False
+    client: str = Field(default="", max_length=200)
+    auditee: str = Field(default="", max_length=200)
+    site: str = Field(default="", max_length=300)
+    reference: str = Field(default="", max_length=60)
+
+
+@app.post("/audits/checklist")
+def audits_checklist(req: AuditChecklist) -> Response:
+    """The audit checklist workbook for a kind of site: every requirement that applies, word for word."""
+    with read_pool.connection() as conn:
+        try:
+            name, data = audits.checklist_file(conn, req.persona, site_type=req.site_type, markets=req.markets,
+                                               areas=req.areas, qp_certification=req.qp_certification, client=req.client,
+                                               auditee=req.auditee, site=req.site, reference=req.reference)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(data, media_type=audits.XLSX, headers={"content-disposition": f'attachment; filename="{name}"'})
+
+
+class AuditReport(BaseModel):
+    persona: str = Field(max_length=64)
+    content_base64: str = Field(max_length=12_000_000)
+
+
+@app.post("/audits/report")
+def audits_report(req: AuditReport) -> Response:
+    """A filled checklist in; the draft report, observation letter and CAPA response form out, as one zip.
+    Refused with every problem listed when the checklist is not ready. Records nothing."""
+    with read_pool.connection() as conn:
+        try:
+            name, data, summary = audits.report_file(conn, req.persona, req.content_base64)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(data, media_type="application/zip", headers={
+        "content-disposition": f'attachment; filename="{name}"', "x-observations": str(summary["observations"]),
+        "x-worst": summary["worst"]})
 
 
 @app.get("/training/topics")

@@ -680,6 +680,18 @@ export async function getInvitation(token: string): Promise<SopInvitationView | 
 
 export const getLibrary = (persona: string) => getJson<LibraryEntry[]>(`/library?persona=${q(persona)}`);
 export const getLibraryPack = (persona: string, id: string) => getJson<LibraryPack>(`/library/packs/${q(id)}?persona=${q(persona)}`);
+// --- audit documents: checklist, then report, observation letter and CAPA form (files through /audits/*) ---
+export type AuditOptions = {
+  site_types: { id: string; title: string; areas: string[] }[];
+  areas: { id: string; title: string }[];
+  markets: string[];
+  grades: { id: string; label: string }[];
+  clients: { id: string; name: string; sites: { name: string; address: string }[] }[];
+  status: string;
+  notice: string;
+};
+export const getAuditOptions = (persona: string) => getJson<AuditOptions>(`/audits/options?persona=${q(persona)}`);
+
 // --- training decks (core GxP topics; a draft's deck is downloaded through /drafts/[seq]/training) ---
 export type TrainingTopic = {
   id: string; title: string; subtitle: string; audience: string; minutes: number;
