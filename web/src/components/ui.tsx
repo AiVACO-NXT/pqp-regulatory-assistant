@@ -32,7 +32,7 @@ export function Card({ title, aside, children, className = "" }: {
   className?: string;
 }) {
   return (
-    <section className={`rounded-card border border-line bg-white p-5 shadow-card sm:p-6 ${className}`}>
+    <section className={`rounded-card border border-line bg-card p-5 shadow-card sm:p-6 ${className}`}>
       {(title || aside) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {title && <h2>{title}</h2>}
@@ -198,7 +198,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
 }
 
 export function EmptyState({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-card border border-dashed border-line bg-white/60 px-5 py-8 text-center text-sm text-muted">{children}</div>;
+  return <div className="rounded-card border border-dashed border-line bg-card/60 px-5 py-8 text-center text-sm text-muted">{children}</div>;
 }
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
@@ -238,7 +238,7 @@ export function StatusPill({ status, regulatory }: { status: string; regulatory?
 }
 
 export function Stat({ value, label, caption, tone }: { value: React.ReactNode; label: string; caption?: string; tone?: Tone }) {
-  const highlight = tone === "wait" ? "border-wait/40 bg-wait-bg/50" : "border-line bg-white";
+  const highlight = tone === "wait" ? "border-wait/40 bg-wait-bg/50" : "border-line bg-card";
   return (
     <div className={`flex flex-col gap-0.5 rounded-card border p-4 shadow-card ${highlight}`}>
       <p className="text-sm text-muted">{label}</p>

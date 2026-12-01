@@ -51,7 +51,7 @@ async function NewDraft({ searchParams }: { searchParams: PageProps<"/drafts/new
         : { value: field.value };
     }
   }
-  const first = await evaluateDraft(template.id, client.id, inputs, original?.seq);
+  const first = await evaluateDraft(template.id, client.id, inputs, original?.seq, original?.estimate?.input ?? null);
   if (first.error !== undefined) return <ErrorNote>{first.error}</ErrorNote>;
 
   return (
@@ -59,17 +59,18 @@ async function NewDraft({ searchParams }: { searchParams: PageProps<"/drafts/new
       <PageHeader eyebrow={client.name} title={original ? `Revise ${original.number}` : template.title}>
         {original
           ? `Review and edit the fields for version ${original.version + 1}.`
-          : "Complete the fields and check the Word preview before sending the draft for QP review."}
+          : "Complete the fields and the work breakdown, and check the Word preview before sending the draft for review."}
       </PageHeader>
       {original && (
-        <div className="rounded-xl border border-line bg-white p-4 text-sm text-body">
+        <div className="rounded-xl border border-line bg-card p-4 text-sm text-body">
           <p className="font-semibold text-strong">Reviewer’s reason</p>
           <p>{original.review?.reason}</p>
           <Link href={`/drafts/${original.seq}`} className="mt-2 inline-block font-semibold text-brand-text hover:underline">Open rejected version</Link>
         </div>
       )}
       <DraftEditor key={original?.seq ?? `${template.id}:${client.id}`} template={{ id: template.id, title: template.title }}
-        client={{ id: client.id, name: client.name }} initial={first.evaluation} initialInputs={inputs} revises={original?.seq} />
+        client={{ id: client.id, name: client.name }} initial={first.evaluation} initialInputs={inputs}
+        initialEstimate={original?.estimate?.input ?? null} revises={original?.seq} />
     </>
   );
 }

@@ -17,7 +17,7 @@ export function VersionPicker({ id, versions, from, to }: { id: string; versions
   const select = "h-8 rounded-md bg-sunken px-2 text-sm font-semibold text-strong";
   return (
     <div role="group" aria-label="Versions to compare" aria-busy={pending}
-      className={`inline-flex items-center gap-1 rounded-[10px] border border-line-strong bg-white p-1 shadow-card ${pending ? "opacity-70" : ""}`}>
+      className={`inline-flex items-center gap-1 rounded-[10px] border border-line-strong bg-card p-1 shadow-card ${pending ? "opacity-70" : ""}`}>
       <GitCompare aria-hidden="true" className="mx-2 size-[18px] text-muted" strokeWidth={1.75} />
       <label className="sr-only" htmlFor="compare-from">From version</label>
       <select id="compare-from" value={from} onChange={(e) => go(Number(e.target.value), to)} className={select}>
@@ -39,7 +39,7 @@ export function ComparisonView({ comparison }: { comparison: PackComparison }) {
   const groups = [...new Set(comparison.changes.map((c) => c.group))];
   const shown = comparison.changes.filter((c) => !group || c.group === group);
   const chip = (on: boolean) => `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm ${on
-    ? "border-brand bg-brand-soft font-semibold text-brand-text" : "border-line bg-white font-medium text-strong hover:bg-page"}`;
+    ? "border-nav bg-nav font-semibold text-nav-text" : "border-line bg-card font-medium text-strong hover:bg-page"}`;
   return (
     <section aria-labelledby="changes-title" className={`overflow-hidden ${panel}`}>
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-6 py-5">
@@ -62,7 +62,7 @@ export function ComparisonView({ comparison }: { comparison: PackComparison }) {
             <div role="group" aria-label="Layout" className="inline-flex gap-0.5 rounded-lg bg-sunken p-0.5">
               {([["side", "Side by side"], ["inline", "Inline"]] as const).map(([id, label]) => (
                 <button key={id} type="button" aria-pressed={layout === id} onClick={() => setLayout(id)}
-                  className={`h-7 rounded-md px-2.5 text-xs ${layout === id ? "bg-white font-semibold text-strong shadow-card" : "font-medium text-muted hover:text-strong"}`}>{label}</button>
+                  className={`h-7 rounded-md px-2.5 text-xs ${layout === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>{label}</button>
               ))}
             </div>
           </div>

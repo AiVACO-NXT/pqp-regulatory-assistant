@@ -40,7 +40,7 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
   const keyFields = d.fields.filter((f) => f.value !== null && (
     f.source === "override" || f.source === "library" || f.register_value != null
     || ["client_name", "client_signatory_name", "site_name", "site_address", "audit_start", "audit_end",
-      "total_fee", "invoice_execution", "invoice_closure"].includes(f.name)
+      "project_title", "project_start", "project_end", "pricing", "total_fee"].includes(f.name)
   ));
   const stamp = d.status === "approved" ? "APPROVED" : d.status === "rejected" ? "DRAFT · REJECTED" : "DRAFT · NOT APPROVED";
   const viewingAsReviewer = me.can_sign && d.author !== me.id;
@@ -49,10 +49,11 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
   const title = sop && !/\bSOP\b/.test(d.template.title) ? `${d.template.title} SOP` : d.template.title;
   const evidence = sop ? <SopEvidence d={d} /> : (
     <>
+      {d.estimate && <EstimateCard seq={d.seq} est={d.estimate} />}
       <Card title="Key values for review">
         <FieldEvidence fields={keyFields} />
       </Card>
-      <details className="rounded-card border border-line bg-white px-5 py-4">
+      <details className="rounded-card border border-line bg-card px-5 py-4">
         <DisclosureSummary className="font-semibold text-strong">Values and sources ({d.fields.length})</DisclosureSummary>
         <p className="mt-1 text-sm text-muted">Every value in the document and where it came from.</p>
         <div className="mt-3"><FieldEvidence fields={d.fields} /></div>
@@ -120,6 +121,11 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
           <a href={`/drafts/${d.seq}/file?kind=draft`} className={btn.secondary}>
             <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> {d.review?.approved_filename ? "Recorded draft" : "Download draft"}
           </a>
+          {d.estimate && (
+            <a href={`/drafts/${d.seq}/workbook`} className={btn.secondary}>
+              <Download aria-hidden="true" className="size-[18px]" strokeWidth={1.75} /> Workbook
+            </a>
+          )}
           {d.can_revise && (
             <Link href={sop ? `/drafts/sop/new?revise=${d.seq}` : `/drafts/new?revise=${d.seq}`} className={btn.primary}>Revise draft</Link>
           )}
@@ -209,7 +215,7 @@ function SopSummary({ d }: { d: DraftDetail }) {
   return (
     <section aria-label="Summary" className="grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-3">
       {stats.map((s) => (
-        <div key={s.label} className="flex flex-col gap-0.5 bg-white px-5 py-4">
+        <div key={s.label} className="flex flex-col gap-0.5 bg-card px-5 py-4">
           <span className={`text-xl font-semibold leading-tight ${s.tone}`}>{s.value}</span>
           <span className="text-sm text-muted">{s.label}</span>
         </div>
@@ -258,7 +264,7 @@ function SopEvidence({ d }: { d: DraftDetail }) {
           </ul>
         </Card>
       )}
-      <details className="rounded-card border border-line bg-white px-5 py-4">
+      <details className="rounded-card border border-line bg-card px-5 py-4">
         <DisclosureSummary className="font-semibold text-strong">
           Requirement coverage ({applying.filter((c) => c.met_by.length).length} of {applying.length} met)
         </DisclosureSummary>
@@ -272,7 +278,7 @@ function SopEvidence({ d }: { d: DraftDetail }) {
           ))}
         </ul>
       </details>
-      <details className="rounded-card border border-line bg-white px-5 py-4">
+      <details className="rounded-card border border-line bg-card px-5 py-4">
         <DisclosureSummary className="font-semibold text-strong">Values and sources ({d.fields.length})</DisclosureSummary>
         <p className="mt-1 text-sm text-muted">Every value in the document and where it came from.</p>
         <dl className="mt-3 divide-y divide-line-soft text-sm">
@@ -285,5 +291,51 @@ function SopEvidence({ d }: { d: DraftDetail }) {
         </dl>
       </details>
     </>
+  );
+}
+
+// The price behind a statement of work, for PQP's reviewer: what it costs, what the client pays and the
+// margin against the minimum. Internal: drafts are visible only inside PQP, and none of this is in the
+// client's document.
+function EstimateCard({ seq, est }: { seq: number; est: NonNullable<DraftDetail["estimate"]> }) {
+  const t = est.totals;
+  const money = (n: number) => `${est.currency === "USD" ? "$" : `${est.currency} `}${Math.round(n).toLocaleString("en-US")}`;
+  const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+  return (
+    <Card title="Price and margin" aside={<a href={`/drafts/${seq}/workbook`} className="text-sm font-semibold text-brand-text hover:underline">Download the workbook</a>}>
+      {est.below_minimum && (
+        <p role="note" className="mb-4 rounded-lg bg-fail-bg px-3 py-2 text-sm font-medium text-fail-text">
+          The margin is below the {pct(est.minimum_margin)} minimum. Approving this draft approves the price.
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        {([
+          [est.pricing === "tm" ? "Estimated fee" : "Fee", money(t.price), t.discount ? `after ${pct(t.discount_rate)} discount` : est.profile.label],
+          ["Internal cost", money(t.cost), `${t.days.toLocaleString("en-US")} days of effort`],
+          ["Margin", pct(t.margin_pct), money(t.margin)],
+          ["Optional extras", money(t.optional_price), "not in the fee"],
+        ] as const).map(([label, value, note]) => (
+          <div key={label}>
+            <dt className="text-xs font-medium text-muted">{label}</dt>
+            <dd className={`text-lg font-semibold tabular-nums ${label === "Margin" ? (est.below_minimum ? "text-fail-text" : "text-ok-text") : "text-strong"}`}>{value}</dd>
+            <dd className="text-xs text-muted">{note}</dd>
+          </div>
+        ))}
+      </dl>
+      {est.by_role.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <thead><tr className="border-b border-line bg-page text-left text-xs font-semibold text-ink-2">
+            <th scope="col" className="px-2 py-1.5">Role</th><th scope="col" className="px-2 py-1.5 text-right">Days</th>
+            <th scope="col" className="px-2 py-1.5 text-right">Cost</th><th scope="col" className="px-2 py-1.5 text-right">Fee</th>
+          </tr></thead>
+          <tbody className="divide-y divide-line-soft">
+            {est.by_role.map((r) => (
+              <tr key={r.code}><td className="px-2 py-1.5">{r.name}</td><td className="px-2 py-1.5 text-right tabular-nums">{r.days}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{money(r.cost)}</td><td className="px-2 py-1.5 text-right tabular-nums">{money(r.price)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
   );
 }

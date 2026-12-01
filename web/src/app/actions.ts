@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import {
-  getChat, getDraft, getPersonas, getQueue, getRun, postJson, settle, type AskResult, type BriefReading, type DraftEvaluation, type DraftInputs, type SignResult,
+  getChat, getDraft, getPersonas, getQueue, getRun, postJson, settle, type AskResult, type BriefReading, type AssistantDoc, type AssistantTurn, type DraftEvaluation, type DraftInputs, type EstimateInput, type RateCard, type SignResult,
 } from "@/lib/api";
 import { ACCESS_COOKIE, accessToken } from "@/lib/access";
 import { getCurrentPersona, PERSONA_COOKIE } from "@/lib/persona";
@@ -154,9 +154,10 @@ function apiMessage(detail: unknown, fallback: string): string {
 export type EvaluateOutcome = { evaluation: DraftEvaluation; error?: undefined } | { error: string };
 
 // Resolve, check and preview the draft as it is filled in. Records nothing.
-export async function evaluateDraft(template: string, client: string, inputs: DraftInputs, revises?: number): Promise<EvaluateOutcome> {
+export async function evaluateDraft(template: string, client: string, inputs: DraftInputs, revises?: number,
+  estimate?: EstimateInput | null): Promise<EvaluateOutcome> {
   const { current } = await getCurrentPersona();
-  const res = await postJson<DraftEvaluation>("/drafting/evaluate", { persona: current.id, template, client, inputs, revises });
+  const res = await postJson<DraftEvaluation>("/drafting/evaluate", { persona: current.id, template, client, inputs, revises, estimate: estimate ?? null });
   return res.ok ? { evaluation: res.data } : { error: apiMessage(res.detail, `The draft could not be checked (${res.status}).`) };
 }
 
@@ -178,9 +179,10 @@ export async function readBrief(template: string, client: string, brief: string)
 
 export type CreateOutcome = { seq: number; error?: undefined } | { error: string };
 
-export async function createDraft(template: string, client: string, inputs: DraftInputs, revises?: number): Promise<CreateOutcome> {
+export async function createDraft(template: string, client: string, inputs: DraftInputs, revises?: number,
+  estimate?: EstimateInput | null): Promise<CreateOutcome> {
   const { current } = await getCurrentPersona();
-  const res = await postJson<{ seq: number }>("/drafts", { persona: current.id, template, client, inputs, revises });
+  const res = await postJson<{ seq: number }>("/drafts", { persona: current.id, template, client, inputs, revises, estimate: estimate ?? null });
   if (!res.ok) {
     const message = apiMessage(res.detail, `The draft was not generated (${res.status}).`);
     const details = res.detail as { issues?: { label: string; issue: string }[] } | null;
@@ -204,4 +206,36 @@ export async function signDraft(seq: number, _prev: SignState, formData: FormDat
   if (!res.ok) return { result: null, error: apiMessage(res.detail, `Signature refused (${res.status}).`) };
   refresh();
   return { result: res.data, error: null };
+}
+
+// --- the statement of work assistant ---
+
+export type TurnOutcome = { turn: AssistantTurn; error?: undefined } | { error: string };
+
+// One turn of the conversation: with no breakdown yet, the assistant proposes the whole statement of work.
+export async function assistantTurn(args: {
+  template: string; client: string; message: string; documents: AssistantDoc[];
+  history: { role: "consultant" | "assistant"; text: string }[]; inputs: DraftInputs; estimate: EstimateInput | null;
+}): Promise<TurnOutcome> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson<AssistantTurn>("/drafting/assistant", { persona: current.id, ...args });
+  if (res.ok) return { turn: res.data };
+  if (res.status === 429) return { error: "The demo's hourly limit has been reached. Edit the breakdown yourself, or try again later." };
+  return { error: apiMessage(res.detail, `The assistant could not answer (${res.status}).`) };
+}
+
+export type RatesOutcome = { ok: true; error?: undefined } | { error: string; problems: string[] };
+
+// Save PQP's rates for every statement of work from now on (recorded in the audit log).
+export async function saveRates(card: RateCard): Promise<RatesOutcome> {
+  const { current } = await getCurrentPersona();
+  const res = await fetch(`${process.env.API_URL ?? "http://localhost:8000"}/settings/rates`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", ...(process.env.API_SHARED_KEY ? { "x-demo-key": process.env.API_SHARED_KEY } : {}) },
+    body: JSON.stringify({ persona: current.id, card }),
+  });
+  if (res.ok) { refresh(); return { ok: true }; }
+  const detail = (await res.json().catch(() => null))?.detail;
+  if (detail && typeof detail === "object" && "problems" in detail) return { error: String(detail.message), problems: detail.problems as string[] };
+  return { error: typeof detail === "string" ? detail : `The rates were not saved (${res.status}).`, problems: [] };
 }

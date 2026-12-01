@@ -79,9 +79,9 @@ function Effect({ pack, comparison }: { pack: LibraryPack; comparison: PackCompa
           const n = comparison.changes.filter((c) => !c.regions || c.regions.includes(r)).length;
           const name = pack.region_names[r] ?? r;
           return (
-            <div key={r} className={`flex flex-col gap-4 rounded-card border p-5 shadow-card ${n ? "border-wait/30 bg-wait-bg/50" : "border-line bg-white"}`}>
+            <div key={r} className={`flex flex-col gap-4 rounded-card border p-5 shadow-card ${n ? "border-wait/30 bg-wait-bg/50" : "border-line bg-card"}`}>
               <div className="flex items-center gap-3">
-                <RegionBadge region={r} className={n ? "bg-white" : "bg-sunken"} />
+                <RegionBadge region={r} className={n ? "bg-card" : "bg-sunken"} />
                 <span className="text-sm font-semibold text-strong">{name}</span>
               </div>
               {n ? (
@@ -104,7 +104,7 @@ function Effect({ pack, comparison }: { pack: LibraryPack; comparison: PackCompa
 }
 
 function DocumentsToUpdate({ pack }: { pack: LibraryPack }) {
-  const th = "border-y border-line px-4 py-3 text-left text-xs font-semibold text-muted";
+  const th = "border-y border-line px-4 py-3 text-left text-xs font-semibold text-ink-2";
   return (
     <section aria-labelledby="update-title" className={`overflow-hidden ${panel}`}>
       <div className="flex flex-col gap-1 px-6 py-5">
@@ -114,7 +114,7 @@ function DocumentsToUpdate({ pack }: { pack: LibraryPack }) {
       {pack.to_update.length ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] border-collapse text-sm">
-            <thead className="bg-page/70">
+            <thead className="bg-page">
               <tr>
                 <th scope="col" className={`${th} pl-6`}>Document</th>
                 <th scope="col" className={th}>Client</th>

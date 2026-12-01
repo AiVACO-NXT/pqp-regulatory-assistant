@@ -65,7 +65,7 @@ async function Document({ params, searchParams }: {
           {d.versions.map((ver) => (
             <Link key={ver.version} href={`/documents/${encodeURIComponent(d.code)}?v=${encodeURIComponent(ver.version)}`}
               aria-current={ver.version === d.version ? "page" : undefined}
-              className={`rounded-full px-3 py-0.5 ring-1 ring-inset ${ver.version === d.version ? "bg-ink text-white ring-ink" : "bg-white text-body ring-line"}`}>
+              className={`rounded-full px-3 py-0.5 ring-1 ring-inset ${ver.version === d.version ? "bg-ink text-white ring-ink" : "bg-card text-body ring-line"}`}>
               v{ver.version} · {ver.status === "effective" ? "in force" : ver.status}
             </Link>
           ))}
@@ -74,7 +74,7 @@ async function Document({ params, searchParams }: {
       <div className="flex flex-col gap-3">
         {d.sections.map((s) => (
           <section key={s.path} id={sectionAnchor(s.path)}
-            className="scroll-mt-6 rounded-card border border-line bg-white p-5 shadow-card target:border-brand target:ring-2 target:ring-brand/30">
+            className="scroll-mt-6 rounded-card border border-line bg-card p-5 shadow-card target:border-brand target:ring-2 target:ring-brand/30">
             <h2 className="mb-2 flex flex-wrap items-baseline gap-2">
               <a href={`#${sectionAnchor(s.path)}`} className="flex items-baseline gap-2 hover:underline">
                 {/^\d+(\.\d+)*\s/.test(s.path) ? (

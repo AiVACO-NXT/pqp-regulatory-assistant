@@ -58,7 +58,7 @@ async function Pack({ params, searchParams }: { params: PageProps<"/library/[id]
 function RegionStrip({ pack }: { pack: LibraryPack }) {
   const one = pack.regions.length === 1 && pack.regions[0] === "ALL";
   return (
-    <section aria-label="Sign-off by region" className="flex flex-col gap-2 rounded-card border border-line bg-white px-5 py-4">
+    <section aria-label="Sign-off by region" className="flex flex-col gap-2 rounded-card border border-line bg-card px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <h2 className="text-sm">Sign-off by region</h2>
         {pack.regions.map((r) => {

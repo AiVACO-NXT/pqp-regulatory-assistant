@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Questions from PQP", robots: { index
 export default function RespondPage(props: PageProps<"/respond/[token]">) {
   return (
     <div className="min-h-screen bg-canvas">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:px-6">
           <span className="rounded-md bg-ink px-2 py-1 text-sm font-semibold text-white">PQP</span>
           <span className="text-sm text-muted">Standard operating procedure questions</span>
@@ -47,7 +47,7 @@ async function Respond({ params }: { params: PageProps<"/respond/[token]">["para
 
 function Note({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-card border border-line bg-white p-6 shadow-card">
+    <section className="rounded-card border border-line bg-card p-6 shadow-card">
       <h1 className="text-strong">{title}</h1>
       <p className="mt-2 text-body">{children}</p>
     </section>

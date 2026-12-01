@@ -22,10 +22,10 @@ export function DraftList({ drafts, titles = {}, status = true }: {
 }) {
   const cell = "px-4 py-3.5 align-top first:pl-5 last:pr-5";
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-white">
+    <div className="overflow-x-auto rounded-card border border-line bg-card">
       <table className="w-full min-w-[40rem] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-line text-left text-xs font-semibold text-faint">
+          <tr className="whitespace-nowrap border-b border-line bg-page text-left text-xs font-semibold text-ink-2">
             <th scope="col" className={`${cell} py-3`}>Document</th>
             <th scope="col" className={`${cell} py-3`}>Client</th>
             <th scope="col" className={`${cell} py-3`}>Version</th>

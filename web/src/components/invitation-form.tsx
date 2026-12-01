@@ -56,7 +56,7 @@ export function InvitationForm({ token, initial }: { token: string; initial: Sop
 
   if (sent) {
     return (
-      <section className="rounded-card border border-line bg-white p-6 shadow-card" role="status">
+      <section className="rounded-card border border-line bg-card p-6 shadow-card" role="status">
         <h1 className="text-strong">Thank you</h1>
         <p className="mt-2 text-body">Your SOP is being prepared. PQP will present the final SOP.</p>
       </section>
@@ -68,7 +68,7 @@ export function InvitationForm({ token, initial }: { token: string; initial: Sop
   const missing = new Set((error?.issues ?? []).map((x) => view.questions.find((q) => q.text === x.label)?.id).filter(Boolean));
   return (
     <>
-      <section className="rounded-card border border-line bg-white p-6 shadow-card">
+      <section className="rounded-card border border-line bg-card p-6 shadow-card">
         <p className="text-xs font-semibold text-brand-text">{view.legal_name}</p>
         <h1 className="mt-1 text-strong">{view.sop} SOP: your answers</h1>
         <p className="mt-2 text-body">
@@ -78,7 +78,7 @@ export function InvitationForm({ token, initial }: { token: string; initial: Sop
       </section>
       {view.questions.map((q, i) => (
         <section key={q.id} id={`ask-${q.id}`}
-          className={`scroll-mt-6 rounded-card border bg-white p-5 shadow-card ${missing.has(q.id) && q.value === null ? "border-fail ring-1 ring-fail/40" : "border-line"}`}>
+          className={`scroll-mt-6 rounded-card border bg-card p-5 shadow-card ${missing.has(q.id) && q.value === null ? "border-fail ring-1 ring-fail/40" : "border-line"}`}>
           <p className="text-xs font-semibold text-muted">
             Question {i + 1} of {view.questions.length}{q.policy ? " · your company's decision" : ""}
             {missing.has(q.id) && q.value === null && <span className="ml-2 text-fail-text">Still needed</span>}
@@ -116,7 +116,7 @@ export function InvitationForm({ token, initial }: { token: string; initial: Sop
           ) : null}
         </div>
       )}
-      <section className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-5 shadow-card">
+      <section className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-card p-5 shadow-card">
         <button type="button" className={primary} disabled={busy || sending} onClick={send}>
           {sending ? "Sending…" : "Send my answers to PQP"}
         </button>

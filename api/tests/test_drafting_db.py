@@ -56,14 +56,34 @@ def test_the_library_proposes_the_previous_audit_at_the_site(conn):
     assert result["ready"], result["issues"]
 
 
-@pytest.mark.parametrize("who, client", [
-    ("test-consultant-ferrowmoor", "halcyra"),  # another client's engagement
-    ("pqp-auditor", "halcyra"),                 # auditors are read-only
-])
-def test_only_people_on_the_engagement_may_draft(conn, who, client):
+def test_auditors_may_not_draft(conn):
     with pytest.raises(drafting.DraftRefused) as e:
-        drafting.evaluate_for(conn, who, "audit-sow", client, INPUTS, TODAY)
+        drafting.evaluate_for(conn, "pqp-auditor", "audit-sow", "halcyra", INPUTS, TODAY)
     assert e.value.code == "not_allowed"
+
+
+def test_anyone_at_pqp_who_drafts_may_draft_for_any_client_in_the_library(conn):
+    result = drafting.evaluate_for(conn, "test-consultant-ferrowmoor", "audit-sow", "halcyra", INPUTS, TODAY)
+    assert {f["name"]: f["value"] for f in result["fields"]}["client_name"] == "Bluefield Therapeutics, Inc."
+
+
+def test_a_client_added_in_the_app_gets_a_statement_of_work_with_its_details_asked(conn):
+    from app.sop import workspace
+    added = workspace.create_client(conn, AUTHOR, "Northwind Biologics Ltd", "Northwind")
+    assert any(c["id"] == added["id"] for c in drafting.draftable_clients(conn, drafting.persona(conn, AUTHOR)))
+    inputs = {"project_title": {"value": "Remediation"}, "project_objective": {"value": "Close the gaps."},
+              "pricing": {"value": "fixed"}, "project_start": {"value": "2027-02-15"}, "sign_by": {"value": "2027-02-01"},
+              "agreement": {"value": "standalone"}, "client_contact_name": {"value": "Ada Brook"},
+              "client_contact_title": {"value": "Head of Quality"}, "client_contact_email": {"value": "ada@northwind.example"},
+              "invoice_email": {"value": "ap@northwind.example"}, "ap_contact": {"value": "Accounts payable"},
+              "client_signatory_name": {"value": "Ada Brook"}, "client_signatory_title": {"value": "Head of Quality"}}
+    fields = {f["name"]: f for f in drafting.evaluate_for(conn, AUTHOR, "project-sow", added["id"], {}, TODAY)["fields"]}
+    assert fields["client_name"]["value"] == "Northwind Biologics Ltd"
+    assert fields["client_contact_email"]["issue"] == "Missing."   # not in the library: asked in the draft
+    made = drafting.generate(conn, AUTHOR, "project-sow", added["id"], inputs, TODAY)
+    assert "_Northwind_DRAFT" in made["filename"]
+    detail = drafting.draft_detail(conn, "test-consultant-ferrowmoor", made["seq"])
+    assert detail is not None and detail["client_name"] == "Northwind"
 
 
 def test_an_unfinished_draft_is_refused_and_records_nothing(conn):
@@ -88,7 +108,8 @@ def test_generate_numbers_records_and_stores_the_word_file(conn):
     assert name == first["filename"]
     text = "\n".join(p.text for p in Document(io.BytesIO(content)).paragraphs)
     assert f"PQP reference {first['number']} · Client reference BLF-AUD-0142" in text
-    assert drafting.draft_detail(conn, "test-consultant-ferrowmoor", first["seq"]) is None  # client wall
+    assert drafting.draft_detail(conn, "test-consultant-ferrowmoor", first["seq"]) is not None  # anyone at PQP sees it
+    assert drafting.draft_detail(conn, "pqp-auditor", first["seq"]) is not None              # and auditors read it
 
 
 def test_signing_a_draft(conn):
@@ -110,7 +131,7 @@ def test_signing_a_draft(conn):
     name, content = drafting.draft_file(conn, AUTHOR, seq, "approved")
     assert name.endswith("_APPROVED.docx")
     header = Document(io.BytesIO(content)).sections[0].header.paragraphs
-    assert header[0].text == "APPROVED" and "Temporary Signer" in header[1].text
+    assert header[0].text.endswith("\tAPPROVED") and "Temporary Signer" in header[1].text
     with pytest.raises(SignatureRefused) as e:
         drafting.review_draft(conn, SIGNER, seq, "approve", PASSWORD, None)
     assert e.value.code == "already_decided"
@@ -137,9 +158,9 @@ def test_rejection_can_be_revised_once_and_approved_as_a_new_version(conn):
     assert rejected["can_revise"] and rejected["review"]["reason"] == "Correct the audit scope."
     assert not drafting.draft_detail(conn, SIGNER, original_seq)["can_revise"]
     with pytest.raises(drafting.DraftRefused) as denied:
-        drafting.generate(conn, "test-consultant-ferrowmoor", "audit-sow", "ferrowmoor",
+        drafting.generate(conn, "test-consultant-ferrowmoor", "audit-sow", "halcyra",
                           INPUTS, TODAY, revises=original_seq)
-    assert denied.value.code == "not_found"
+    assert denied.value.code == "not_allowed"   # only the author revises, even though everyone at PQP sees it
 
     inputs = INPUTS | {"audit_scope": {"value": "Requalification of the manufacturing site"}}
     revision = drafting.generate(conn, AUTHOR, "audit-sow", "halcyra", inputs, TODAY, revises=original_seq)

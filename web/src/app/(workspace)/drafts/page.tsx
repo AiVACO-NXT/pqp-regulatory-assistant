@@ -19,7 +19,7 @@ const PLANNED = [
 export default function DraftsPage() {
   return (
     <>
-      <PageHeader title="Drafts">Pick a template, answer its questions, and send the Word draft for QP review.</PageHeader>
+      <PageHeader title="Drafts">Pick what to draft and who it is for. For a statement of work, tell the assistant what the client asked; for an SOP, answer its questions. Then send the Word draft for review.</PageHeader>
       <Suspense fallback={<Skeleton lines={2} />}>
         <Start />
       </Suspense>
@@ -85,7 +85,7 @@ async function InProgress() {
   if (!sessions.data?.length) return null;
   return (
     <Group title="In progress" count={sessions.data.length} tone="neutral">
-      <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-white">
+      <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-card">
         {sessions.data.map((s) => (
           <li key={s.id}>
             <Link href={`/drafts/sop/s/${s.id}`} className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 hover:bg-page">

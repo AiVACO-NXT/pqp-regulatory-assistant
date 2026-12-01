@@ -44,7 +44,7 @@ async function DbStatus() {
     ["Latency", `${db.latency_ms} ms`],
   ];
   return (
-    <dl className="divide-y divide-line-soft rounded-card border border-line bg-white">
+    <dl className="divide-y divide-line-soft rounded-card border border-line bg-card">
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4 px-4 py-2 text-sm">
           <dt className="text-faint">{label}</dt>

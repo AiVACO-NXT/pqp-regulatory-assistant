@@ -8,15 +8,15 @@ import { REGION_NAME, STATE_SHORT, STATE_TEXT, type RegionState } from "@/lib/li
 
 export const btn = {
   primary: "inline-flex h-11 items-center justify-center gap-2 rounded-lg action-primary px-5 text-base font-semibold disabled:cursor-not-allowed",
-  secondary: "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line-control bg-white px-4 text-base font-semibold text-strong hover:bg-page disabled:opacity-50",
-  small: "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line-control bg-white px-3 text-sm font-semibold text-strong hover:bg-page disabled:opacity-50",
+  secondary: "inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line-control bg-card px-4 text-base font-semibold text-strong hover:bg-page disabled:opacity-50",
+  small: "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line-control bg-card px-3 text-sm font-semibold text-strong hover:bg-page disabled:opacity-50",
   smallPrimary: "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg action-primary px-3 text-sm font-semibold disabled:cursor-not-allowed",
   ghost: "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-muted hover:bg-sunken hover:text-strong disabled:opacity-50",
 };
 
-export const field = "w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-sm text-strong placeholder:text-faint focus:border-brand";
+export const field = "w-full rounded-lg border border-line-strong bg-card px-3 py-2 text-sm text-strong placeholder:text-faint focus:border-brand";
 
-export const panel = "rounded-card border border-line bg-white shadow-card";
+export const panel = "rounded-card border border-line bg-card shadow-card";
 
 export const when = (iso: string | null, withTime = false) => iso
   ? new Date(iso).toLocaleString("en-GB", withTime

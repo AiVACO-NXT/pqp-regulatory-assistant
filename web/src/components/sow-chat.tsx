@@ -8,7 +8,8 @@ import { createDraft, evaluateDraft, readBrief } from "@/app/actions";
 import { Actions, Assistant, primary, reveal, secondary, Typing, User } from "@/components/draft-chat-ui";
 import { FieldRow, Input, type Setter, type Typer } from "@/components/draft-editor";
 import { DraftPreview } from "@/components/draft-preview";
-import type { DraftEvaluation, DraftField, DraftInputs } from "@/lib/api";
+import { EstimatePanel } from "@/components/estimate-editor";
+import type { DraftEvaluation, DraftField, DraftInputs, EstimateInput } from "@/lib/api";
 
 // The statement of work as a conversation: the template's own questions (its `ask` prompts), one at a
 // time. What the client register already holds is shown once to confirm, the fees and dates the
@@ -17,8 +18,14 @@ import type { DraftEvaluation, DraftField, DraftInputs } from "@/lib/api";
 // several answers at once: those values are read by AI, so each is shown for checking.
 
 type Client = { id: string; name: string; short_name: string };
-type Kind = "client" | "ask" | "derived" | "skip";
+type Kind = "client" | "ask" | "estimate" | "derived" | "skip";
 type Step = { key: string; kind: Kind; names: string[] };
+
+function estimateLine(est: NonNullable<DraftEvaluation["estimate"]>): string {
+  const t = est.totals;
+  const cur = est.currency === "USD" ? "$" : `${est.currency} `;
+  return `Fee ${cur}${t.price.toLocaleString("en-US")} for ${t.days.toLocaleString("en-US")} days · margin ${(t.margin_pct * 100).toFixed(1)}%`;
+}
 
 // what a value reads as: an option's label rather than its code
 function shown(f: DraftField): string {
@@ -42,6 +49,7 @@ export function SowChat({ template, client, initial, opening }: {
   const [evaluation, setEvaluation] = useState(initial);
   const [inputs, setInputs] = useState<DraftInputs>({});
   const current = useRef<DraftInputs>({});
+  const estimateInput = useRef<EstimateInput | null>(null);   // null: the template's own work breakdown
   const [kinds, setKinds] = useState<Record<string, Kind>>(() => Object.fromEntries(initial.fields.map((f) => [f.name, kindOf(f)])));
   const [done, setDone] = useState<string[]>([]);
   const [order, setOrder] = useState<string[]>([]);
@@ -63,7 +71,7 @@ export function SowChat({ template, client, initial, opening }: {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  function evaluate(next: DraftInputs) {
+  function evaluate(next: DraftInputs, estimate: EstimateInput | null = estimateInput.current) {
     current.current = next;
     setInputs(next);
     pending.current = true;
@@ -73,7 +81,7 @@ export function SowChat({ template, client, initial, opening }: {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       try {
-        const res = await evaluateDraft(template.id, client.id, next);
+        const res = await evaluateDraft(template.id, client.id, next, undefined, estimate);
         if (request !== latest.current) return;
         if (res.error !== undefined) { setError(res.error); return; }
         setEvaluation(res.evaluation);
@@ -118,6 +126,7 @@ export function SowChat({ template, client, initial, opening }: {
   const byKind = (k: Kind) => evaluation.fields.filter((f) => applies(f.name) && kindNow(f) === k).map((f) => f.name);
   if (byKind("client").length) steps.push({ key: "confirm:client", kind: "client", names: byKind("client") });
   for (const name of byKind("ask")) steps.push({ key: name, kind: "ask", names: [name] });
+  if (evaluation.estimate) steps.push({ key: "estimate", kind: "estimate", names: ["__estimate"] });
   if (byKind("derived").length) steps.push({ key: "confirm:derived", kind: "derived", names: byKind("derived") });
   const settled = (s: Step) => s.names.every((n) => done.includes(n));
   const next = steps.find((s) => !settled(s));
@@ -164,7 +173,7 @@ export function SowChat({ template, client, initial, opening }: {
   function generate() {
     startGenerate(async () => {
       try {
-        const res = await createDraft(template.id, client.id, current.current);
+        const res = await createDraft(template.id, client.id, current.current, undefined, estimateInput.current);
         if (res.error !== undefined) setError(res.error);
         else router.push(`/drafts/${res.seq}`);
       } catch {
@@ -173,9 +182,38 @@ export function SowChat({ template, client, initial, opening }: {
     });
   }
 
+  function changeEstimate(next: EstimateInput) {
+    estimateInput.current = next;
+    evaluate(current.current, next);
+  }
+
   function turn(step: Step, live: boolean) {
     const fs = step.names.map((n) => fields.get(n)).filter((f): f is DraftField => !!f);
     const open = editing === step.key || (live && opened.includes(step.key));
+    if (step.kind === "estimate") {
+      const est = evaluation.estimate;
+      if (!est) return null;
+      return (
+        <Assistant id="turn-estimate">
+          <p className="font-medium text-strong">
+            Now the work breakdown: who does each part, where, and for how many hours. It starts from the
+            template&apos;s usual effort{evaluation.fields.some((f) => f.name === "audit_days") ? ", scaled to the audit days" : ""}.
+            Change it to fit this job.
+          </p>
+          {(live || open) && (
+            <>
+              <EstimatePanel estimate={est} onChange={changeEstimate} busy={checking}
+                download={{ template: template.id, client: client.id, inputs }} />
+              <Actions>
+                <button type="button" className={primary} disabled={checking || est.issues.length > 0} onClick={() => settle(step)}>
+                  {open ? "Done" : "Use this breakdown"}
+                </button>
+              </Actions>
+            </>
+          )}
+        </Assistant>
+      );
+    }
     if (step.kind !== "ask") {
       return (
         <Assistant id={`turn-${step.key}`}>
@@ -260,8 +298,10 @@ export function SowChat({ template, client, initial, opening }: {
               <label htmlFor="chat-brief" className="text-sm font-semibold text-strong">The client&apos;s request</label>
               <textarea id="chat-brief" rows={4} maxLength={2000} value={brief.text} disabled={reading}
                 onChange={(e) => setBrief({ ...brief, text: e.target.value })}
-                placeholder={`e.g. ${client.short_name} requests an onsite audit of its Bluefield site on 3 to 4 March, reference PO-1182…`}
-                className="w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-base text-strong placeholder:text-faint focus:border-brand" />
+                placeholder={template.id === "audit-sow"
+                  ? `e.g. ${client.short_name} requests an onsite audit of its Bluefield site on 3 to 4 March, reference PO-1182…`
+                  : `e.g. ${client.short_name} wants help closing the gaps from its March inspection, starting mid-February, fixed price…`}
+                className="w-full rounded-lg border border-line-strong bg-card px-3 py-2 text-base text-strong placeholder:text-faint focus:border-brand" />
               <Actions>
                 <button type="button" className={primary} disabled={reading || brief.text.trim().length < 10} onClick={read}>
                   {reading ? "Reading…" : "Read the request"}
@@ -290,7 +330,9 @@ export function SowChat({ template, client, initial, opening }: {
             <div key={step.key} className="flex flex-col gap-2">
               {turn(step, false)}
               {editing !== step.key && (
-                step.kind === "ask"
+                step.kind === "estimate" && evaluation.estimate
+                  ? <User onChange={() => setEditing(step.key)}>{estimateLine(evaluation.estimate)}</User>
+                  : step.kind === "ask"
                   ? <User onChange={() => setEditing(step.key)}>{!f || f.value === null ? "Skipped" : shown(f)}{inputs[step.key]?.source === "brief" ? "\n(from the request)" : ""}</User>
                   : <User onChange={() => setEditing(step.key)}>Confirmed</User>
               )}

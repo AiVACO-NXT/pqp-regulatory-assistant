@@ -505,7 +505,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
           const current = part.id === currentPart;
           return (
             <li key={part.id} aria-current={current ? "step" : undefined}
-              className={`flex flex-col gap-1.5 rounded-lg bg-white px-4 py-3 ${current ? "border-2 border-brand" : "border border-line"}`}>
+              className={`flex flex-col gap-1.5 rounded-lg bg-card px-4 py-3 ${current ? "border-2 border-brand" : "border border-line"}`}>
               <span className="text-sm font-semibold text-strong">{i + 1} · {part.title}</span>
               <span className={`text-xs font-medium ${complete ? "text-ok-text" : current ? "text-brand-text" : "text-muted"}`}>
                 {complete ? `Done · ${part.ids.length} of ${part.ids.length}` : part.answered ? `${part.answered} of ${part.ids.length} answered` : `Not started · ${part.ids.length} question${part.ids.length === 1 ? "" : "s"}`}
@@ -563,7 +563,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
                 if (!answered.length) return null;
                 return (
                   <details key={part.id} open={part.id === currentPart || answered.some((st) => st.key === editing)}
-                    className="rounded-card border border-line bg-white px-4 py-1">
+                    className="rounded-card border border-line bg-card px-4 py-1">
                     <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-strong">
                       {part.title}
                       <span className="text-xs font-normal text-muted">{part.answered} answered</span>
@@ -610,7 +610,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
           {tab === "flowchart" && (layout ? (
             <>
               <SopDiagram procedure={view.procedure} layout={layout} active={active} onSelect={setActive} height={480} />
-              <div className="rounded-card border border-line bg-white p-4 text-sm" aria-live="polite">
+              <div className="rounded-card border border-line bg-card p-4 text-sm" aria-live="polite">
                 {selected ? (
                   <>
                     <p className="font-semibold text-strong">{selected.step ? `Step ${selected.step}` : selected.kind === "start" ? "Start" : "End"} · {laneLabel.get(selected.lane)}</p>
@@ -622,7 +622,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
               </div>
             </>
           ) : (
-            <p className="rounded-card border border-dashed border-line-strong bg-white p-4 text-sm text-muted">
+            <p className="rounded-card border border-dashed border-line-strong bg-card p-4 text-sm text-muted">
               The flowchart is drawn once the client&apos;s levels of formality are answered.
             </p>
           ))}
@@ -631,7 +631,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
       </div>
 
       {/* what stops the draft, and Generate: always in reach */}
-      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-5 py-3 shadow-lift">
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card px-5 py-3 shadow-lift">
         <p className="text-sm text-body" aria-live="polite">
           {generated ? "Generated and sent for QP review."
             : view.ready ? (warnings.length ? `Ready to generate. ${warnings.length} point${warnings.length === 1 ? "" : "s"} to confirm with the client go with the draft.` : "Ready to generate.")

@@ -496,7 +496,69 @@ export type PreviewBlock =
   | { kind: "h1" | "h2" | "h3" | "p" | "center"; segments: Segment[] }
   | { kind: "table"; header: Segment[][]; rows: Segment[][][] }
   | { kind: "bullets"; items: Segment[][] }
-  | { kind: "signatures"; parties: { party: Segment[]; name: Segment[]; title: Segment[] }[] };
+  | { kind: "signatures"; parties: { party: Segment[]; name: Segment[]; title: Segment[] }[] }
+  | { kind: "grid"; header: string[]; rows: { style: "group" | "stage" | "row" | "pm" | "total" | "grand"; cells: string[]; span?: number }[];
+      numeric?: number[]; widths?: number[]; variant?: "summary" };
+
+// --- the work breakdown behind a statement of work (app/estimate.py) ---
+export type EstimateWhere = "remote" | "onsite";
+export type EstimateLineInput = {
+  id: string;
+  name: string;
+  deliverable: string;
+  dependency: string;
+  where: EstimateWhere;
+  qty: number;
+  unit: string;
+  optional: boolean;
+  effort: Record<string, number>;   // hours per unit, by role code
+  fixed_price: number;
+  fixed_cost: number;
+  comment: string;
+  suggested?: boolean;    // hours the assistant suggested, not yet confirmed by a person
+  basis?: string;         // where the suggested hours and quantity come from
+  qty_from?: string;      // follows a field of the document (e.g. the audit days)
+  where_from?: string;
+  when?: Record<string, string | number | boolean>;
+};
+export type EstimateBucketInput = { id: string; name: string; start_week: number; weeks: number; lines: EstimateLineInput[] };
+export type EstimateInput = { profile: string | null; discount: number; pm_share: number; buckets: EstimateBucketInput[] };
+export type EstimateLine = EstimateLineInput & {
+  active: boolean; hours: number; days: number; price: number; cost: number; margin: number;
+  effort_total: Record<string, number>; pm_hours?: number;
+};
+export type EstimateRole = { code: string; name: string; discipline: string; rate: number; cost: number; list_rate: number; day_rate: number };
+export type EstimateTotals = {
+  hours: number; days: number; list_price: number; discount: number; discount_rate: number; price: number; cost: number;
+  margin: number; margin_pct: number; optional_price: number; onsite_days: number; travel_budget: number;
+};
+export type Estimate = {
+  input: EstimateInput;
+  currency: string;
+  rate_label: string;
+  hours_per_day: number;
+  pricing: "fixed" | "tm";
+  profile: { id: string; label: string; multiplier: number };
+  profiles: { id: string; label: string }[];
+  pm_role: string;
+  max_discount: number;
+  minimum_margin: number;
+  roles: EstimateRole[];
+  used_roles: string[];
+  by_role: { code: string; name: string; hours: number; days: number; day_rate: number; cost: number; price: number }[];
+  buckets: (Omit<EstimateBucketInput, "lines"> & {
+    lines: EstimateLine[]; pm: { hours: number; days: number; price: number; cost: number };
+    hours: number; days: number; price: number; cost: number; margin: number;
+  })[];
+  optional: (EstimateLine & { bucket: string })[];
+  totals: EstimateTotals;
+  below_minimum: boolean;
+  issues: { line: string | null; issue: string }[];
+  to_confirm: string[];
+  timeline: { id: string; name: string; start_week: number; weeks: number; start?: string; end?: string }[];
+  payments: { kind: "milestones" | "monthly"; rows: { label: string; amount: number }[]; note?: string };
+};
+export type EstimateSummary = Pick<Estimate, "input" | "totals" | "currency" | "below_minimum" | "minimum_margin" | "profile" | "pricing" | "by_role">;
 
 export type DraftField = {
   name: string;
@@ -527,6 +589,7 @@ export type DraftEvaluation = {
   issues: { field: string; label: string; issue: string }[];
   ready: boolean;
   preview: PreviewBlock[];
+  estimate?: Estimate | null;
 };
 
 export type DraftInput = { value?: string | number | null; source?: "brief"; dismissed?: boolean };
@@ -582,6 +645,7 @@ export type DraftDetail = {
   update?: DocumentUpdate | null;
   revises: number | null;
   revised_by: number | null;
+  estimate?: EstimateSummary;   // internal: cost and margin, for PQP's reviewer only
   review?: {
     outcome: "approved" | "rejected";
     reason: string | null;
@@ -618,3 +682,23 @@ export const getLibrary = (persona: string) => getJson<LibraryEntry[]>(`/library
 export const getLibraryPack = (persona: string, id: string) => getJson<LibraryPack>(`/library/packs/${q(id)}?persona=${q(persona)}`);
 export const getPackComparison = (persona: string, id: string, from: number, to: number) =>
   getJson<PackComparison>(`/library/packs/${q(id)}/compare?persona=${q(persona)}&from_version=${from}&to_version=${to}`);
+
+// --- the statement of work assistant and PQP's rates ---
+export type AssistantDoc = { name: string; text: string; chars?: number };
+export type AssistantTurn = {
+  template: string;
+  inputs: DraftInputs;
+  evaluation: DraftEvaluation;
+  reply: string;
+  changes: string[];
+  dropped: string[];
+  questions: string[];
+};
+export type RateRole = { name: string; discipline: string; cost: number; rate: number };
+export type RateCard = {
+  currency: string; label: string; hours_per_day: number; minimum_margin: number; max_discount: number;
+  travel_per_onsite_day: number; roles: Record<string, RateRole>; profiles: Record<string, { label: string; multiplier: number }>;
+};
+export type RateSettings = {
+  card: RateCard; source: "illustrative" | "pqp"; saved_by: string | null; saved_by_name?: string; saved_at: string | null; can_edit: boolean;
+};

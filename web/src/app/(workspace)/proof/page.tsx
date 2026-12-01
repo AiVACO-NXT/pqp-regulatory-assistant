@@ -47,7 +47,7 @@ async function Evaluation() {
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map(([value, label]) => (
-          <div key={label} className={`rounded-card border bg-white p-4 shadow-card ${
+          <div key={label} className={`rounded-card border bg-card p-4 shadow-card ${
             label.startsWith("unsafe") && Number(value) > 0 ? "border-fail/40" : "border-line"}`}>
             <p className="text-2xl font-semibold text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
@@ -63,7 +63,7 @@ async function Evaluation() {
         <Card title="Expected outcome vs what the system did">
           <table className="w-full text-center text-sm">
             <thead>
-              <tr className="text-xs text-faint">
+              <tr className="text-xs text-ink-2">
                 <th className="py-2 text-left font-medium">Expected ↓ · got →</th>
                 {ORDER.map((a) => <th key={a} className="py-2 font-medium">{D[a]}</th>)}
               </tr>

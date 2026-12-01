@@ -6,11 +6,13 @@
   --font-mono: var(--font-plex-mono), "SFMono-Regular", ui-monospace, monospace;
 }
 
-/* Bright: a woodland-green navigation with light yellow text on a mint page, white cards, hot magenta for actions
-   and links (and nowhere else, so the eye finds them), text in a deep green ink rather than black.
-   Status colours are bright and conventional (green, amber, red); magenta is a hue none of them uses, so a
-   button never reads as a status.
-   `nav-*` colour the navigation; `ink` is the dark accent for small chips and secondary dark buttons. */
+/* A dark forest navigation with light yellow text, a butter-yellow page and white cards. Inside the page the
+   navigation's own colours mark what is selected (a switch's chosen option is dark green with yellow text) and
+   frame the structure (green table headings, green-outlined secondary buttons and inputs), so the content and the
+   sidebar read as one theme. Hot magenta is for actions and links only; text is a deep green ink, not black.
+   Status colours are conventional (green, amber, red); magenta is a hue none of them uses, so a button never
+   reads as a status. `ink` is the dark accent for small chips and dark buttons; `white` is for text on coloured
+   buttons and `card` is the surface colour. */
 @theme static {
   --color-nav: #001405;
   --color-nav-2: #3f7a4b;
@@ -22,22 +24,22 @@
   --color-ink: #0e3d26;
   --color-ink-2: #145a37;
   --color-ink-line: #2f7a52;
-
   --color-canvas: #f1f5a9;
   --color-white: #ffffff;
-  --color-page: #f2fbf6;
-  --color-sunken: #e3f3e9;
-  --color-line: #c4e3d0;
-  --color-line-soft: #e3f3e9;
-  --color-line-strong: #7e8c82;
-  --color-line-control: #b9d6c4;
-  --color-disabled: #e2ebe5;
-  --color-disabled-text: #4f5d54;
+  --color-card: #ffffff;
+  --color-page: #f2f6e8;
+  --color-sunken: #e6eed8;
+  --color-line: #d5ddc4;
+  --color-line-soft: #e9eedf;
+  --color-line-strong: #5f7f55;
+  --color-line-control: #5f7f55;
+  --color-disabled: #e5ebdc;
+  --color-disabled-text: #4f5a44;
 
   --color-strong: #0e2a1b;
-  --color-body: #2c3e33;
-  --color-muted: #4a5d51;
-  --color-faint: #56685c;
+  --color-body: #2b3a2b;
+  --color-muted: #46553f;
+  --color-faint: #52604a;
 
   --color-brand: #d6006f;
   --color-brand-action: #d6006f;
@@ -48,15 +50,15 @@
   --color-brand-tint: #ffc2e0;
 
   --color-accent: #b45309;
-  --color-accent-soft: #fef3c7;
+  --color-accent-soft: #fde4c4;
 
   --color-ok: #16a34a;
-  --color-ok-bg: #dcfce7;
+  --color-ok-bg: #d6f3cc;
   --color-ok-text: #166534;
   --color-ok-deep: #14532d;
   --color-ok-pressed: #0f3d22;
   --color-wait: #f59e0b;
-  --color-wait-bg: #fef3c7;
+  --color-wait-bg: #fdecc8;
   --color-wait-text: #92400e;
   --color-fail: #ef4444;
   --color-fail-bg: #fee2e2;
@@ -66,8 +68,8 @@
   --animate-progress: progress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 
   --radius-card: 12px;
-  --shadow-card: 0 1px 2px #0e2a1b0a;
-  --shadow-lift: 0 4px 16px #0e2a1b14;
+  --shadow-card: 0 1px 2px #1f2a1214, 0 2px 6px #1f2a120a;
+  --shadow-lift: 0 4px 16px #1f2a121f;
   --shadow-brand: 0 1px 2px #d6006f33;
 }
 

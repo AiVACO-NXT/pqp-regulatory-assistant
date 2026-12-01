@@ -49,7 +49,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
   const prompts = run.trace.filter((g) => g.prompt).map((g) => `${g.gate}: ${g.prompt?.version}`).join(" · ");
 
   return (
-    <article className="mx-auto flex w-full max-w-4xl flex-col gap-5 rounded-card border border-line bg-white p-6 shadow-card print:border-0 print:p-0 print:shadow-none">
+    <article className="mx-auto flex w-full max-w-4xl flex-col gap-5 rounded-card border border-line bg-card p-6 shadow-card print:border-0 print:p-0 print:shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-faint">Inspection evidence pack</p>
@@ -90,7 +90,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
         </dl>
         {run.checks.length > 0 && (
           <table className="mt-2 w-full text-left text-xs">
-            <thead className="text-faint"><tr><th className="py-1 pr-2">Check</th><th className="py-1 pr-2">Rule</th><th className="py-1 pr-2">Result</th><th className="py-1">Detail</th></tr></thead>
+            <thead className="text-ink-2"><tr><th className="py-1 pr-2">Check</th><th className="py-1 pr-2">Rule</th><th className="py-1 pr-2">Result</th><th className="py-1">Detail</th></tr></thead>
             <tbody className="divide-y divide-line-soft align-top">
               {run.checks.map((c) => (
                 <tr key={c.id}>
@@ -146,7 +146,7 @@ async function Pack({ params }: { params: PageProps<"/runs/[seq]/evidence">["par
 
       <Section n={5} title="Audit trail entries for this run">
         <table className="w-full text-left text-xs">
-          <thead className="text-faint"><tr><th className="py-1 pr-2">#</th><th className="py-1 pr-2">Time (UTC)</th><th className="py-1 pr-2">Who</th><th className="py-1 pr-2">Event</th><th className="py-1">Hash</th></tr></thead>
+          <thead className="text-ink-2"><tr><th className="py-1 pr-2">#</th><th className="py-1 pr-2">Time (UTC)</th><th className="py-1 pr-2">Who</th><th className="py-1 pr-2">Event</th><th className="py-1">Hash</th></tr></thead>
           <tbody className="divide-y divide-line-soft align-top">
             {run.history.map((h) => (
               <tr key={h.seq}>

@@ -34,7 +34,7 @@ export function ReviewWorkspace({ draft, evidence, audit, decision }: {
 
 export function ReviewAuditDetails({ children }: { children: ReactNode }) {
   return (
-    <details className="rounded-card border border-line bg-white p-4 text-sm">
+    <details className="rounded-card border border-line bg-card p-4 text-sm">
       <DisclosureSummary className="font-semibold text-strong">Audit details</DisclosureSummary>
       <div className="mt-3 space-y-2 text-body">{children}</div>
     </details>

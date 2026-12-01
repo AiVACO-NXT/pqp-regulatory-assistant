@@ -44,7 +44,7 @@ async function Inbox({ searchParams }: { searchParams: PageProps<"/reviews">["se
           { label: "Document drafts", href: "/reviews?tab=drafts", active: showDrafts, count: drafts.data?.waiting },
         ].map(({ label, href, active, count }) => (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`relative rounded-lg border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-white text-body"}`}>
+            className={`relative rounded-lg border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand-soft text-brand-text" : "border-line bg-card text-body"}`}>
             <LinkPending />
             {label}{count != null && <span className="ml-2 text-xs text-muted">({count})</span>}
           </Link>

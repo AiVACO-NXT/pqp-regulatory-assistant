@@ -3,6 +3,7 @@ import csv
 import hmac
 import io
 import json
+import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -15,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import drafting, library
+from app import drafting, library, rates, sow_assistant, sow_workbook
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -45,6 +46,8 @@ from app.team import (
 async def lifespan(app: FastAPI):
     pool.open(wait=True, timeout=30)
     read_pool.open(wait=True, timeout=30)
+    # read every knowledge pack once in the background, so the first library page does not wait for it
+    threading.Thread(target=lambda: [library._load(p) for p in library.pack_ids()], daemon=True).start()
     yield
     read_pool.close()
     pool.close()
@@ -387,8 +390,9 @@ def drafting_templates(persona: str) -> dict:
             p = drafting.persona(conn, persona)
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
-    return {"templates": drafting.template_summaries(), "clients": drafting.draftable_clients(p),
-            "rate_label": drafting.load_register()["pqp"]["rate_card"]["label"],
+        clients = drafting.draftable_clients(conn, p)
+    return {"templates": drafting.template_summaries(), "clients": clients,
+            "rate_label": drafting.sow_estimate.rate_card()["label"],
             "register_notice": drafting.load_register()["notice"]}
 
 
@@ -398,6 +402,7 @@ class DraftInputs(BaseModel):
     client: str = Field(max_length=40)
     inputs: dict = Field(default_factory=dict)
     revises: int | None = Field(default=None, gt=0)
+    estimate: dict | None = None   # the work breakdown as edited; None uses the template's
 
 
 @app.post("/drafting/evaluate")
@@ -409,9 +414,28 @@ def drafting_evaluate(req: DraftInputs) -> dict:
             if req.revises is not None:
                 author = drafting.persona(conn, req.persona)
                 number = drafting.revision_parent(conn, author, req.template, req.client, req.revises)["number"]
-            return drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs, number=number)
+            return drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs, number=number,
+                                         estimate=req.estimate)
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.post("/drafting/workbook")
+def drafting_workbook(req: DraftInputs) -> Response:
+    """The internal estimate workbook for a draft in progress (cost and margin included). Records nothing."""
+    with read_pool.connection() as conn:
+        try:
+            result = drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs, estimate=req.estimate)
+            author = drafting.persona(conn, req.persona).name
+            reference = next((f["value"] for f in result["fields"] if f["name"] == "sow_number" and f["value"]), "SOW-DRAFT")
+            filename, content = drafting.workbook_for(result, drafting.load_template(req.template),
+                                                      drafting.client_for(conn, req.client)["short_name"], reference, author)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(content, media_type=XLSX, headers={"content-disposition": f'attachment; filename="{filename}"'})
 
 
 class BriefRequest(BaseModel):
@@ -449,7 +473,8 @@ def draft_create(req: DraftInputs) -> dict:
     """Check everything again, assign the number, write the Word draft and record it."""
     with pool.connection() as conn:
         try:
-            result = drafting.generate(conn, req.persona, req.template, req.client, req.inputs, revises=req.revises)
+            result = drafting.generate(conn, req.persona, req.template, req.client, req.inputs, revises=req.revises,
+                                       estimate=req.estimate)
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
         conn.commit()
@@ -484,6 +509,182 @@ def draft_get(seq: int, persona: str) -> dict:
     if detail is None:
         raise HTTPException(status_code=404, detail="No draft with this number is visible to you.")
     return detail
+
+
+# --- the statement of work assistant and PQP's rates ----------------------------------------------------
+
+class FileIn(BaseModel):
+    name: str = Field(max_length=200)
+    content_base64: str = Field(max_length=12_000_000)
+
+
+class FilesRequest(BaseModel):
+    persona: str = Field(max_length=64)
+    files: list[FileIn] = Field(max_length=5)
+
+
+@app.post("/drafting/files")
+def drafting_files(req: FilesRequest) -> list[dict]:
+    """The text of files attached to a request (PDF, Word, plain text). Records nothing."""
+    with read_pool.connection() as conn:
+        try:
+            if not drafting.may_draft(drafting.persona(conn, req.persona)):
+                raise drafting.DraftRefused("not_allowed", "You cannot draft documents.")
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    out = []
+    for f in req.files:
+        try:
+            text = sow_assistant.extract_text(f.name, base64.b64decode(f.content_base64, validate=True))
+        except (sow_assistant.AssistantRefused, ValueError) as e:
+            raise HTTPException(status_code=422, detail=str(e) or f"{f.name} could not be read.") from e
+        out.append({"name": f.name, "chars": len(text), "text": text})
+    return out
+
+
+class DocIn(BaseModel):
+    name: str = Field(max_length=200)
+    text: str = Field(max_length=40_000)
+
+
+class TurnIn(BaseModel):
+    role: str = Field(pattern=r"^(consultant|assistant)$")
+    text: str = Field(max_length=8000)
+
+
+class AssistantRequest(BaseModel):
+    persona: str = Field(max_length=64)
+    template: str = Field(max_length=40, pattern=r"^[a-z0-9-]+$")
+    client: str = Field(max_length=40)
+    message: str = Field(default="", max_length=8000)
+    documents: list[DocIn] = Field(default_factory=list, max_length=5)
+    history: list[TurnIn] = Field(default_factory=list, max_length=40)
+    inputs: dict = Field(default_factory=dict)
+    estimate: dict | None = None    # None: propose the whole statement of work from the request
+
+
+@app.post("/drafting/assistant")
+def drafting_assistant(req: AssistantRequest) -> dict:
+    """One turn of the conversation: the first proposes the whole statement of work, later ones change it.
+    The model proposes; the engine checks and prices. Records nothing (generating the draft does)."""
+    if not _within_limit(req.persona):
+        raise HTTPException(status_code=429, detail="The demo's hourly limit has been reached.")
+    docs = [d.model_dump() for d in req.documents]
+    with read_pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, req.persona)
+            if not drafting.may_draft(p):
+                raise drafting.DraftRefused("not_allowed", "You cannot draft documents.")
+            client = drafting.client_for(conn, req.client)
+            if client is None:
+                raise drafting.DraftRefused("unknown", "No such client in the client library.")
+            card = rates.current(conn)[0]
+            try:
+                if req.estimate is None:
+                    out = sow_assistant.propose(request=req.message, documents=docs, client_id=req.client, client=client,
+                                                hint=req.template, card=card, today=date.today(), complete=complete_json)
+                else:
+                    now = drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs,
+                                                estimate=req.estimate)
+                    out = sow_assistant.revise(message=req.message, documents=docs,
+                                               history=[h.model_dump() for h in req.history], template_id=req.template,
+                                               client_id=req.client, client=client, inputs=req.inputs,
+                                               estimate=req.estimate, evaluation=now, card=card, today=date.today(),
+                                               complete=complete_json)
+            except sow_assistant.AssistantRefused as e:
+                raise HTTPException(status_code=422, detail=str(e)) from e
+            except drafting.DraftRefused:
+                raise
+            except Exception as e:  # invariant 5: no fallback model; the person edits the breakdown instead
+                raise HTTPException(status_code=503, detail=f"The assistant could not answer ({type(e).__name__}). "
+                                                            "Try again, or edit the breakdown yourself.") from e
+            evaluation = drafting.evaluate_for(conn, req.persona, out["template"], req.client, out["inputs"],
+                                               estimate=out["estimate"])
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return {"template": out["template"], "inputs": out["inputs"], "evaluation": evaluation, "reply": out["reply"],
+            "changes": out["changes"], "dropped": out["dropped"],
+            "questions": (out.get("asked", []) + sow_assistant.questions(evaluation))[:5]}
+
+
+class WorkbookImport(BaseModel):
+    persona: str = Field(max_length=64)
+    template: str = Field(max_length=40, pattern=r"^[a-z0-9-]+$")
+    client: str = Field(max_length=40)
+    inputs: dict = Field(default_factory=dict)
+    estimate: dict | None = None
+    content_base64: str = Field(max_length=12_000_000)
+
+
+@app.post("/drafting/workbook/import")
+def drafting_workbook_import(req: WorkbookImport) -> dict:
+    """An estimate workbook edited in Excel, read back: hours, quantities, lines and wording. The app prices it
+    again from PQP's rate card; rates typed into the workbook are not used. Records nothing."""
+    with read_pool.connection() as conn:
+        try:
+            now = drafting.evaluate_for(conn, req.persona, req.template, req.client, req.inputs, estimate=req.estimate)
+            if not now.get("estimate"):
+                raise drafting.DraftRefused("not_ready", "This document has no work breakdown.")
+            card = rates.current(conn)[0]
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    try:
+        estimate, changes = sow_workbook.read_back(base64.b64decode(req.content_base64, validate=True),
+                                                   now["estimate"]["input"], now["estimate"], card)
+    except (sow_workbook.WorkbookRefused, ValueError) as e:
+        raise HTTPException(status_code=422, detail=str(e) or "The workbook could not be read.") from e
+    return {"estimate": estimate, "changes": changes or ["Nothing changed in the workbook"]}
+
+
+@app.get("/settings/rates")
+def rates_get(persona: str) -> dict:
+    with read_pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, persona)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+        if p.tenant_id != "pqp":
+            raise HTTPException(status_code=403, detail="Rates are PQP's own.")
+        card, meta = rates.current(conn)
+        if meta["saved_by"]:
+            meta["saved_by_name"] = drafting.persona(conn, meta["saved_by"]).name
+    return {"card": card, **meta, "can_edit": drafting.may_draft(p)}
+
+
+class RatesIn(BaseModel):
+    persona: str = Field(max_length=64)
+    card: dict
+
+
+@app.put("/settings/rates")
+def rates_put(req: RatesIn) -> dict:
+    """Save PQP's rates for every statement of work from now on. Each save is recorded in the audit log."""
+    with pool.connection() as conn:
+        try:
+            p = drafting.persona(conn, req.persona)
+            if not drafting.may_draft(p):
+                raise HTTPException(status_code=403, detail="Only PQP people who draft documents can set rates.")
+            saved = rates.save(conn, p.id, req.card)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+        except rates.RatesRefused as e:
+            raise HTTPException(status_code=422, detail={"message": str(e), "problems": e.problems}) from e
+        conn.commit()
+    return saved
+
+
+@app.get("/drafts/{seq}/workbook")
+def draft_workbook(seq: int, persona: str) -> Response:
+    """The recorded draft's estimate workbook: internal, for people who may see the draft."""
+    with read_pool.connection() as conn:
+        try:
+            found = drafting.draft_workbook(conn, persona, seq)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such workbook visible to you.")
+    filename, content = found
+    return Response(content, media_type=XLSX, headers={"content-disposition": f'attachment; filename="{filename}"'})
 
 
 @app.get("/drafts/{seq}/file")

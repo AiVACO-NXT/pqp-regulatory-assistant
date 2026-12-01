@@ -8,9 +8,10 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition
 import { DisclosureSummary, LinkArrow } from "@/components/icons";
 import { createDraft, evaluateDraft, readBrief } from "@/app/actions";
 import { DraftPreview } from "@/components/draft-preview";
+import { EstimatePanel } from "@/components/estimate-editor";
 import { Spinner } from "@/components/pending";
 import { citationHref } from "@/components/ui";
-import type { BriefReading, DraftEvaluation, DraftField, DraftInput, DraftInputs, DraftSource } from "@/lib/api";
+import type { BriefReading, DraftEvaluation, DraftField, DraftInput, DraftInputs, DraftSource, EstimateInput } from "@/lib/api";
 
 const SOURCE: Record<DraftSource, string> = {
   fixed: "Template",
@@ -22,7 +23,7 @@ const SOURCE: Record<DraftSource, string> = {
   library: "Library",
 };
 
-const field = "w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-strong placeholder:text-faint focus:border-brand aria-invalid:border-fail";
+const field = "w-full rounded-lg border border-line-strong bg-card px-3 py-2.5 text-base text-strong placeholder:text-faint focus:border-brand aria-invalid:border-fail";
 const button = "rounded-lg px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 const VIEWS = [{ guided: false, label: "Sections" }, { guided: true, label: "One at a time" }] as const;
 
@@ -58,15 +59,17 @@ function focusDraftField(name: string) {
   target?.focus({ preventScroll: true });
 }
 
-export function DraftEditor({ template, client, initial, initialInputs, revises }: {
+export function DraftEditor({ template, client, initial, initialInputs, initialEstimate = null, revises }: {
   template: { id: string; title: string };
   client: { id: string; name: string };
   initial: DraftEvaluation;
   initialInputs: DraftInputs;
+  initialEstimate?: EstimateInput | null;   // a revision starts from the rejected version's work breakdown
   revises?: number;
 }) {
   const [inputs, setInputs] = useState(initialInputs);
   const currentInputs = useRef(initialInputs);
+  const estimateInput = useRef<EstimateInput | null>(initialEstimate);
   const [evaluation, setEvaluation] = useState(initial);
   const [showBrief, setShowBrief] = useState(false);
   const [readingBrief, setReadingBrief] = useState(false);
@@ -92,7 +95,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
     saveGuided(next);
   }
 
-  function update(next: DraftInputs) {
+  function update(next: DraftInputs, estimate: EstimateInput | null = estimateInput.current) {
     currentInputs.current = next;
     setInputs(next);
     setChecking(true);
@@ -102,7 +105,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       try {
-        const res = await evaluateDraft(template.id, client.id, next, revises);
+        const res = await evaluateDraft(template.id, client.id, next, revises, estimate);
         if (request !== latest.current) return;
         if (res.error !== undefined) setCheckError(res.error);
         else setEvaluation(res.evaluation);
@@ -172,7 +175,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
   function generate() {
     startGenerate(async () => {
       try {
-        const res = await createDraft(template.id, client.id, currentInputs.current, revises);
+        const res = await createDraft(template.id, client.id, currentInputs.current, revises, estimateInput.current);
         if (res.error !== undefined) setError(res.error);
         else router.push(`/drafts/${res.seq}`);
       } catch {
@@ -183,7 +186,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <section aria-labelledby="draft-fields-heading" className="min-w-0 rounded-card border border-line bg-white shadow-card">
+      <section aria-labelledby="draft-fields-heading" className="min-w-0 rounded-card border border-line bg-card shadow-card">
         <header className="space-y-4 rounded-t-card border-b border-line-soft bg-page p-4 sm:p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="draft-fields-heading" className="text-strong">Document fields</h2>
@@ -195,7 +198,7 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
             <div role="group" aria-label="Field view" className="inline-flex rounded-lg bg-sunken p-1">
               {VIEWS.map((view) => (
                 <button key={view.label} type="button" aria-pressed={guided === view.guided} onClick={() => chooseView(view.guided)}
-                  className={`${button} ${guided === view.guided ? "bg-white text-strong shadow-card" : "text-muted hover:text-strong"}`}>
+                  className={`${button} ${guided === view.guided ? "bg-nav text-nav-text" : "text-muted hover:text-strong"}`}>
                   {view.label}
                 </button>
               ))}
@@ -228,7 +231,17 @@ export function DraftEditor({ template, client, initial, initialInputs, revises 
               active={guidedField} onNext={() => setGuidedField(null)} set={set} type={type} />
           : <FormMode fields={fields} inputs={inputs} set={set} type={type} />}
 
-        <footer className="sticky bottom-0 z-10 space-y-2 rounded-b-card border-t border-line bg-white p-4 sm:p-5">
+        {evaluation.estimate && (
+          <section aria-labelledby="estimate-heading" className="space-y-3 border-t border-line-soft p-4 sm:p-5">
+            <h3 id="estimate-heading">Work breakdown</h3>
+            <p className="text-sm text-muted">Who does each part, where, and for how many hours. The fee, invoices and team days in the document come from here.</p>
+            <EstimatePanel estimate={evaluation.estimate} busy={checking}
+              onChange={(next) => { estimateInput.current = next; update(currentInputs.current, next); }}
+              download={{ template: template.id, client: client.id, inputs, revises }} />
+          </section>
+        )}
+
+        <footer className="sticky bottom-0 z-10 space-y-2 rounded-b-card border-t border-line bg-card p-4 sm:p-5">
           {error && <p role="alert" className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
           {checkError && (
             <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">

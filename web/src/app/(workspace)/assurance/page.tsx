@@ -18,7 +18,7 @@ export default function AssurancePage() {
           ["3", "A failure stops it", "A blocking failure refuses the answer; a review failure holds it for QA."],
           ["4", "The result is recorded", "In the hash-chained audit trail, before anything is shown."],
         ].map(([n, title, text]) => (
-          <li key={n} className="rounded-card border border-line bg-white p-4 shadow-card">
+          <li key={n} className="rounded-card border border-line bg-card p-4 shadow-card">
             <p className="text-xs font-semibold text-faint">Step {n}</p>
             <p className="font-semibold text-strong">{title}</p>
             <p className="text-sm text-muted">{text}</p>
@@ -71,7 +71,7 @@ async function Rules() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map(([value, label]) => (
-          <div key={label} className="rounded-card border border-line bg-white p-4 shadow-card">
+          <div key={label} className="rounded-card border border-line bg-card p-4 shadow-card">
             <p className="text-2xl font-semibold text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
           </div>
@@ -86,7 +86,7 @@ async function Rules() {
       <Card title="The 12 checks on every draft">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="text-xs text-faint">
+            <thead className="text-xs text-ink-2">
               <tr><th className="py-2 pr-3 font-medium">Check</th><th className="py-2 pr-3 font-medium">What it guarantees</th>
                 <th className="py-2 pr-3 font-medium">If it fails</th><th className="py-2 font-medium">Failures recorded</th></tr>
             </thead>

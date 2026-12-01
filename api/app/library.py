@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import psycopg
 
-from app import drafting
+from app import drafting, rates
 from app.audit import append_event
 from app.review import (
     FAILED_ATTEMPTS_SQL,
@@ -270,13 +270,13 @@ def _status(conn: psycopg.Connection, pack_id: str, version_no: int, regions: li
         "SELECT DISTINCT ON (region) region, decision, signer, signer_name, meaning, reason, carried_from, signed_at "
         "FROM pack_decisions WHERE pack_id = %s AND version_no = %s ORDER BY region, id DESC",
         (pack_id, version_no)).fetchall()
-    out = {}
-    for r in rows:
-        if r[0] in regions:
-            out[r[0]] = {"decision": r[1], "signer": r[2], "signer_name": r[3], "meaning": r[4], "reason": r[5],
-                         "carried_from": r[6], "signed_at": r[7].isoformat(),
-                         "approved_on": r[6] if r[6] else version_no}
-    return out
+    return _decisions(rows, regions, version_no)
+
+
+def _decisions(rows, regions: list[str], version_no: int) -> dict[str, dict]:
+    return {r[0]: {"decision": r[1], "signer": r[2], "signer_name": r[3], "meaning": r[4], "reason": r[5],
+                   "carried_from": r[6], "signed_at": r[7].isoformat(), "approved_on": r[6] if r[6] else version_no}
+            for r in rows if r[0] in regions}
 
 
 def approvals(conn: psycopg.Connection, pack_id: str, sha256: str) -> dict[str, dict]:
@@ -298,22 +298,46 @@ def _state(decision: dict | None) -> str:
 
 # --- the library and a pack ---------------------------------------------------------------------
 
+LATEST_DECISIONS_SQL = """
+SELECT DISTINCT ON (d.pack_id, d.region) d.pack_id, d.region, d.decision, d.signer, d.signer_name, d.meaning, d.reason,
+       d.carried_from, d.signed_at
+  FROM pack_decisions d JOIN unnest(%s::text[], %s::int[]) AS v(pack_id, version_no)
+    ON v.pack_id = d.pack_id AND v.version_no = d.version_no
+ ORDER BY d.pack_id, d.region, d.id DESC
+"""
+
+
 def library(conn: psycopg.Connection, persona_id: str) -> list[dict]:
+    """Every pack with its status. Four queries for the whole library, not several per pack: the database is
+    a network hop away, and the library has dozens of packs."""
     _staff(conn, persona_id)
+    ids = pack_ids()
+    registered: dict[str, list[dict]] = {}
+    for r in conn.execute(VERSION_SQL.replace("SELECT ", "SELECT pack_id, ", 1) + " ORDER BY pack_id, version_no").fetchall():
+        registered.setdefault(r[0], []).append({"version_no": r[1], "sha256": r[2], "label": r[3], "regions": r[4],
+                                                "region_prints": r[5], "summary": r[6], "created_at": r[7].isoformat()})
+    current = {}
+    for pid in ids:
+        sha = _load(pid)[1]["sha256"]
+        current[pid] = next((v for v in registered.get(pid, []) if v["sha256"] == sha), None) or ensure_version(conn, pid)
+    rows: dict[str, list] = {}
+    for r in conn.execute(LATEST_DECISIONS_SQL, (ids, [current[p]["version_no"] for p in ids])).fetchall():
+        rows.setdefault(r[0], []).append(r[1:])
+    last = dict(conn.execute("SELECT pack_id, max(signed_at) FROM pack_decisions WHERE carried_from IS NULL "
+                             "GROUP BY pack_id").fetchall())
+    feedback = dict(conn.execute("SELECT pack_id, count(*) FROM pack_feedback WHERE status = 'open' "
+                                 "GROUP BY pack_id").fetchall())
     out = []
-    for pid in pack_ids():
+    for pid in ids:
         kind, pack = _load(pid)
-        version = ensure_version(conn, pid)
-        decisions = _status(conn, pid, version["version_no"], version["regions"])
-        last = conn.execute("SELECT max(signed_at) FROM pack_decisions WHERE pack_id = %s AND carried_from IS NULL",
-                            (pid,)).fetchone()[0]
-        open_feedback = conn.execute("SELECT count(*) FROM pack_feedback WHERE pack_id = %s AND status = 'open'",
-                                     (pid,)).fetchone()[0]
+        version = current[pid]
+        decisions = _decisions(rows.get(pid, []), version["regions"], version["version_no"])
+        last_at, open_feedback = last.get(pid), feedback.get(pid, 0)
         out.append(_describe(kind, pack) | {
             "id": pid, "kind": kind, "version": version["version_no"], "since": version["created_at"],
             "regions": version["regions"],
             "status": {r: _state(decisions.get(r)) for r in version["regions"]},
-            "last_decision": last.isoformat() if last else None, "open_feedback": open_feedback,
+            "last_decision": last_at.isoformat() if last_at else None, "open_feedback": open_feedback,
             "search": " ".join(_text(i["label"]) + " " + _text(json.dumps(i["content"], default=str))
                                for i in items(kind, pack))[:20000].lower(),
         })
@@ -468,7 +492,12 @@ def _sow_example_inputs(today: date) -> dict:
     return {"client_ref": {"value": "EXAMPLE-AUD-0001"}, "site": {"value": site},
             "audit_start": {"value": start.isoformat()}, "audit_end": {"value": end.isoformat()},
             "audit_mode": {"value": "Onsite"}, "audit_scope": {"value": "Example scope: requalification of a fill and finish line"},
-            "sign_by": {"value": weekday(today + timedelta(days=30)).isoformat()}}
+            "sign_by": {"value": weekday(today + timedelta(days=30)).isoformat()},
+            # the project statement of work's own questions (each template ignores the other's)
+            "project_title": {"value": "Example: quality system remediation"}, "pricing": {"value": "fixed"},
+            "project_objective": {"value": "Example objective: close the gaps found at the last inspection and keep "
+                                           "the quality system inspection-ready."},
+            "project_start": {"value": weekday(today + timedelta(days=45)).isoformat()}}
 
 
 def worked_example(conn: psycopg.Connection, persona_id: str, pack_id: str, region: str, layout: dict | None) -> dict:
@@ -482,7 +511,7 @@ def worked_example(conn: psycopg.Connection, persona_id: str, pack_id: str, regi
         return {"kind": "sop", "region": region, "note": EXAMPLE_NOTE, "preview": result["preview"],
                 "procedure": result["procedure"], "ready": result["ready"], "layout_ok": result["layout_ok"],
                 "_result": result}
-    ctx = drafting.Context(EXAMPLE_CLIENT, date.today(), "SOW-EXAMPLE")
+    ctx = drafting.Context(EXAMPLE_CLIENT, date.today(), "SOW-EXAMPLE", rates=rates.current(conn)[0])
     result = drafting.evaluate(pack, drafting.load_register(), ctx, _sow_example_inputs(date.today()))
     return {"kind": "tpl", "region": region, "note": EXAMPLE_NOTE, "preview": result["preview"], "ready": result["ready"],
             "_result": result}
@@ -499,7 +528,7 @@ def example_docx(conn: psycopg.Connection, persona_id: str, pack_id: str, region
         return f"{pack_id}_worked-example_{region}.docx", content
     result = example["_result"]
     template = _load(pack_id)[1]
-    content = drafting.build_docx(drafting.render(template, result["fields"]), stamp=stamp, footer=EXAMPLE_NOTE,
+    content = drafting.build_docx(result["preview"], stamp=stamp, footer=EXAMPLE_NOTE,
                                   title=f"{template['title']} (worked example)", author="PQP knowledge pack library")
     return f"{pack_id}_worked-example.docx", content
 

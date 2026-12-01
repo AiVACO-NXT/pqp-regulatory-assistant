@@ -10,7 +10,7 @@ export type By = "client" | "consultant";
 
 export function Assistant({ children, id, className = "" }: { children: React.ReactNode; id?: string; className?: string }) {
   return (
-    <div id={id} className={`scroll-mt-24 flex max-w-[44rem] flex-col gap-2 rounded-card border border-line bg-white px-5 py-4 text-base text-body motion-safe:animate-fade-in ${className}`}>
+    <div id={id} className={`scroll-mt-24 flex max-w-[44rem] flex-col gap-2 rounded-card border border-line bg-card px-5 py-4 text-base text-body motion-safe:animate-fade-in ${className}`}>
       {children}
     </div>
   );
@@ -84,7 +84,7 @@ export function Actions({ children }: { children: React.ReactNode }) {
 }
 
 export const primary = "inline-flex min-h-10 items-center justify-center rounded-lg action-primary px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed";
-export const secondary = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line-control bg-white px-4 py-2 text-sm font-semibold text-strong hover:bg-page disabled:opacity-50";
+export const secondary = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line-control bg-card px-4 py-2 text-sm font-semibold text-strong hover:bg-page disabled:opacity-50";
 
 // Bring the newest turn into view after the person acts (never on the first render).
 export function reveal(id: string) {

@@ -6,7 +6,7 @@ import { signAnswer, signDraft, type SignState } from "@/app/actions";
 
 const INITIAL: SignState = { result: null, error: null };
 
-const field = "rounded-lg border border-line bg-white px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none";
+const field = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none";
 
 // Electronic signature: the password is re-entered for every signature, and the
 // meaning of the signature is shown before it is applied.
@@ -56,7 +56,7 @@ export function SignForm({ askSeq, draftSeq, signerName, approvalBlocked = false
           {pending ? "Signing…" : "Approve and sign"}
         </button>
         <button name="decision" value="reject" disabled={pending}
-          className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-fail-text ring-1 ring-inset ring-fail/40 enabled:hover:bg-fail-bg enabled:active:ring-fail motion-safe:transition-colors motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-40">
+          className="rounded-lg bg-card px-4 py-2 text-sm font-semibold text-fail-text ring-1 ring-inset ring-fail/40 enabled:hover:bg-fail-bg enabled:active:ring-fail motion-safe:transition-colors motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-40">
           {pending ? "Signing…" : "Reject and sign"}
         </button>
       </div>

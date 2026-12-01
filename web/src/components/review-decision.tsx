@@ -15,7 +15,7 @@ export function ReviewDecision({ children }: { children: ReactNode }) {
         Review decision
       </button>
       <dialog ref={dialog} aria-labelledby={title}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-card border border-line bg-white p-5 text-body shadow-lift backdrop:bg-ink/50 sm:p-6">
+        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-card border border-line bg-card p-5 text-body shadow-lift backdrop:bg-ink/50 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={title} className="text-strong">Sign your review</h2>
           <button type="button" onClick={() => dialog.current?.close()}

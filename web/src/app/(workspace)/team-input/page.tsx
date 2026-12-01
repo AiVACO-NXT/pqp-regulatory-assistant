@@ -54,7 +54,7 @@ function RequestCard({ r, me, people }: { r: TeamRequest; me: Persona; people: P
   // Team members see the question only; the run itself stays visible to whoever could see it before.
   const canOpen = me.role !== "team_member";
   return (
-    <article className="flex flex-col gap-3 rounded-card border border-line bg-white p-5 shadow-card">
+    <article className="flex flex-col gap-3 rounded-card border border-line bg-card p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm text-faint">
           {canOpen ? <Link href={`/runs/${r.ask_seq}`} className="font-medium text-brand-text hover:underline">Question #{r.ask_seq}</Link>

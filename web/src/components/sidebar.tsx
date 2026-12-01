@@ -22,7 +22,7 @@ function Brand() {
   return (
     <div className="flex items-center">
       {/* the mark's blue dots need a white ground on a bright navigation */}
-      <span className="inline-flex shrink-0 rounded-lg bg-white p-1">
+      <span className="inline-flex shrink-0 rounded-lg bg-card p-1">
         <Image src={pqpMark} alt="PQP Group" priority className="h-7 w-auto" />
       </span>
       <div className="workspace-brand-name flex w-max items-center gap-2.5">

@@ -13,11 +13,6 @@ pqp:
   contact_email: leo.brandt@pqp.example
   signatory_name: Leo Brandt
   signatory_title: Commercial and Clinical Operations lead
-  rate_card:
-    currency: USD
-    audit_day: 9000              # fee per audit day
-    closure_per_audit_day: 1500  # part of the fee invoiced at close-out (Task 3)
-    label: Illustrative rate for this demo, not PQP's price list.
 
 clients:
   halcyra:

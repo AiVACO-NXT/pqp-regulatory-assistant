@@ -36,9 +36,14 @@ from functools import cache
 import psycopg
 import yaml
 from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt, RGBColor
 
+from app import estimate as sow_estimate
+from app import rates
+from app import sow_workbook
 from app.audit import append_event, entry_hash
 from app.corpus import REPO_ROOT
 from app.review import SignatureRefused, authenticate, manifestation
@@ -216,7 +221,7 @@ FILTERS = {
     "money": lambda v: f"{v:,}" if isinstance(v, int) else str(v),
     "days": lambda v: (f"{NUMBER_WORDS[v]} day{'s' if v != 1 else ''}" if isinstance(v, int) and v < len(NUMBER_WORDS)
                        else f"{v} days"),
-    "currency": lambda v: load_register()["pqp"]["rate_card"]["currency"],
+    "currency": lambda v: sow_estimate.rate_card()["currency"],
 }
 DEFAULT_FILTER = {"date": "date", "money": "money"}
 
@@ -248,10 +253,6 @@ def _dates(v: dict) -> tuple[date | None, date | None]:
     return _as_date(v.get("audit_start")), _as_date(v.get("audit_end"))
 
 
-def _rate(key: str) -> int:
-    return load_register()["pqp"]["rate_card"][key]
-
-
 def _rule_audit_days(v, ctx):
     start, end = _dates(v)
     if not (start and end and end >= start):
@@ -260,18 +261,13 @@ def _rule_audit_days(v, ctx):
 
 
 def _rule_total_fee(v, ctx):
-    days = v.get("audit_days")
-    return days * _rate("audit_day") if isinstance(days, int) else None
+    est = ctx.computed
+    return est["totals"]["price"] if est and est["totals"]["price"] else None
 
 
-def _rule_invoice_closure(v, ctx):
-    days, fee = v.get("audit_days"), v.get("total_fee")
-    return min(days * _rate("closure_per_audit_day"), fee) if isinstance(days, int) and isinstance(fee, int) else None
-
-
-def _rule_invoice_execution(v, ctx):
-    fee, closure = v.get("total_fee"), v.get("invoice_closure")
-    return fee - closure if isinstance(fee, int) and isinstance(closure, int) else None
+def _rule_project_end(v, ctx):
+    ends = [b["end"] for b in (ctx.computed or {}).get("timeline", []) if b.get("end")]
+    return max(ends) if ends else None
 
 
 def _rule_draft_report_due(v, ctx):
@@ -290,22 +286,23 @@ def _rule_expected_period(v, ctx):
 
 
 RULES = {
-    "audit_days": _rule_audit_days, "total_fee": _rule_total_fee, "invoice_closure": _rule_invoice_closure,
-    "invoice_execution": _rule_invoice_execution, "draft_report_due": _rule_draft_report_due,
+    "audit_days": _rule_audit_days, "total_fee": _rule_total_fee, "project_end": _rule_project_end,
+    "draft_report_due": _rule_draft_report_due,
     "final_report_due": _rule_final_report_due, "expected_period": _rule_expected_period,
     "sow_number": lambda v, ctx: ctx.number,
 }
 RULE_NOTES = {
     "audit_days": "Working days from the first to the last audit day.",
-    "total_fee": "Audit days × the rate card's fee per audit day. {rate_label}",
-    "invoice_closure": "Audit days × the rate card's close-out share, invoiced at close-out.",
-    "invoice_execution": "The fixed fee less the close-out invoice.",
+    "total_fee": "The work breakdown's total: each line's hours × the role's rate ({profile}), plus project "
+                 "management, less any discount. {rate_label}",
+    "project_end": "The end of the last bucket of work in the work breakdown.",
     "draft_report_due": f"{DRAFT_REPORT_WORKING_DAYS} working days after the last audit day.",
     "final_report_due": f"{FINAL_REPORT_DAYS} days after the last audit day.",
     "expected_period": "The month of the first audit day.",
     "sow_number": "The next number in PQP's sequence, assigned when the draft is generated, so it cannot repeat.",
 }
 LIBRARY_RULES = {"previous_audit"}
+ESTIMATE_RULES = {"total_fee", "project_end"}   # worked out from the estimate; change the estimate, not the value
 
 
 # --- evaluation --------------------------------------------------------------------------
@@ -316,6 +313,10 @@ class Context:
     today: date
     number: str | None = None
     library: dict = field(default_factory=dict)  # rule -> {"value", "citation"} proposed from the library
+    estimate: dict | None = None                 # the work breakdown as the person edited it (None: the template's)
+    client: dict | None = None                   # a client added in the app (None: look it up in the register)
+    rates: dict | None = None                    # PQP's saved rate card (None: the illustrative one)
+    computed: dict | None = None                 # every number worked out from it (set while evaluating)
 
 
 def _applies(f: dict, values: dict) -> bool:
@@ -339,7 +340,7 @@ def evaluate(template: dict, register: dict, ctx: Context, inputs: dict) -> dict
     Values the person did not touch come from their declared source; anything the person or the AI
     supplied is checked the same way, and nothing is ever taken on trust from the browser:
     calculated values are recomputed here and register values reread."""
-    client = register["clients"].get(ctx.client_id)
+    client = ctx.client or register["clients"].get(ctx.client_id)
     if client is None:
         raise DraftRefused("unknown", f"No client called {ctx.client_id!r} in the register.")
     sites = {s["name"]: s for s in client.get("sites", [])}
@@ -380,18 +381,25 @@ def evaluate(template: dict, register: dict, ctx: Context, inputs: dict) -> dict
                 put(f, None, "library", dismissed=bool(proposal))
             else:
                 put(f, default, "library", citation=proposal["citation"])
+    ctx.computed = None
     for f in template["fields"]:  # calculated, in template order: later rules use earlier results
         if f["source"] != "calculated":
             continue
+        if f["rule"] in ESTIMATE_RULES and ctx.computed is None and template.get("estimate"):
+            ctx.computed = sow_estimate.compute(ctx.estimate, template, values, ctx.rates)
         given = inputs.get(f["name"], {})
         computed = normalise(f, RULES[f["rule"]](values, ctx))
         typed = normalise(f, given.get("value"))
-        note = RULE_NOTES.get(f["rule"], "").format(rate_label=register["pqp"]["rate_card"]["label"])
-        if "value" in given and typed != computed and f["rule"] != "sow_number":
+        note = RULE_NOTES.get(f["rule"], "").format(
+            rate_label=(ctx.rates or sow_estimate.rate_card())["label"],
+            profile=(ctx.computed or {}).get("profile", {}).get("label", "the rate card"))
+        if "value" in given and typed != computed and f["rule"] not in {"sow_number"} | ESTIMATE_RULES:
             put(f, typed, "override", calculated_value=computed, rule=note)
         else:
             put(f, computed, "calculated", rule=note)
 
+    if template.get("estimate") and ctx.computed is None:
+        ctx.computed = sow_estimate.compute(ctx.estimate, template, values, ctx.rates)
     _check(template, ctx, out, values, sites)
     fields = []
     for f in template["fields"]:
@@ -405,7 +413,7 @@ def evaluate(template: dict, register: dict, ctx: Context, inputs: dict) -> dict
     issues = [{"field": x["name"], "label": x["label"], "issue": x["issue"]} for x in fields if x.get("issue")]
     return {"template": {k: template[k] for k in ("id", "title", "version", "status", "notice")},
             "client": ctx.client_id, "fields": fields, "issues": issues, "ready": not issues,
-            "preview": render(template, fields)}
+            "preview": render(template, fields, ctx.computed), "estimate": ctx.computed}
 
 
 def _options(f: dict, sites: dict) -> dict | None:
@@ -451,8 +459,19 @@ def _check(template: dict, ctx: Context, out: dict, values: dict, ctx_sites: dic
         flag("sign_by", "This date has passed.")
     if sign_by and start and sign_by >= start:
         flag("sign_by", "The client must sign before the audit starts.")
-    if isinstance(values.get("invoice_execution"), int) and values["invoice_execution"] <= 0:
-        flag("total_fee", "The fee does not cover the close-out invoice.")
+    est = ctx.computed
+    if est and est["issues"] and "total_fee" in out:
+        n = len(est["issues"])
+        out["total_fee"]["issue"] = (f"Fix the work breakdown first ({n} problem{'s' if n != 1 else ''}): "
+                                     + est["issues"][0]["issue"])
+    end = _as_date(values.get("project_end"))
+    start_p = _as_date(values.get("project_start"))
+    if start_p and start_p <= ctx.today:
+        flag("project_start", "The project must start after today.")
+    if sign_by and start_p and sign_by >= start_p:
+        flag("sign_by", "The client must sign before the project starts.")
+    if end and start_p and end < start_p:
+        flag("project_end", "The work breakdown ends before it starts.")
 
 
 # --- rendering: one block list for the preview and the Word file -------------------------
@@ -471,7 +490,97 @@ def segments(text: str, fields: dict[str, dict]) -> list[dict]:
     return parts
 
 
-def render(template: dict, fields: list[dict]) -> list[dict]:
+GRID_KINDS = {"estimate", "optional", "team", "payments", "timeline"}   # and "summary", built from the fields
+
+
+def _days_text(v: float) -> str:
+    return f"{v:,.1f}".removesuffix(".0")
+
+
+def _client_days(days: float) -> str:
+    """Days as a client reads them: to the half day, at least half a day."""
+    return _days_text(max(round(days * 2) / 2, 0.5)) if days else "0"
+
+
+SUMMARY_FIELDS = (("client_name", "Client"), ("project_title", "Project"), ("audit_scope", "Scope"),
+                  ("site_name", "Site"))
+
+
+def _summary(by_name: dict[str, dict], est: dict | None) -> dict:
+    """The statement of work at a glance, at the top of the document."""
+    shown = lambda n, flt=None: display(by_name[n], by_name[n]["value"], flt) if n in by_name and by_name[n]["value"] is not None else ""
+    rows = [[label, shown(n)] for n, label in SUMMARY_FIELDS if shown(n)]
+    if shown("audit_start"):
+        rows.append(["Audit", f"{shown('audit_start')} to {shown('audit_end')} · {shown('audit_mode')}".strip(" ·")])
+    if shown("project_start"):
+        rows.append(["Dates", f"{shown('project_start')} to {shown('project_end') or 'end of the work'}"])
+    if est:
+        t = est["totals"]
+        rows.append(["Fee", f"{est['currency']} {t['price']:,}, " + ("time and materials (estimate)" if est["pricing"] == "tm"
+                                                                    else "fixed price") + ", plus travel at cost"])
+    if shown("sign_by"):
+        rows.append(["Valid until", f"Signed by {shown('sign_by')}"])
+    return {"kind": "grid", "header": ["Summary", ""], "rows": [{"style": "row", "cells": r} for r in rows],
+            "variant": "summary"}
+
+
+def _item(line: dict) -> str:
+    unit, qty = line.get("unit"), line.get("qty", 1)
+    if not unit or line.get("qty_from") or qty == 1:
+        return line["name"]
+    plural = unit if qty == 1 or unit.endswith("s") else f"{unit}s"
+    return f"{line['name']} ({qty:g} {plural})"
+
+
+def _grid(kind: str, est: dict) -> dict | None:
+    """The estimate as the client sees it: work, deliverables, days and fees, never cost or margin."""
+    cur, tm, t = est["currency"], est["pricing"] == "tm", est["totals"]
+    fee = f"{'Estimated fee' if tm else 'Fee'} ({cur})"
+    def row(*cells, style="row", span=0):   # span: how many leading columns a label stretches over
+        return {"style": style, "cells": [str(c) for c in cells]} | ({"span": span} if span else {})
+    if kind == "estimate":
+        # each stage is priced as a whole (project management included); its lines say what is in it
+        rows = []
+        for b in est["buckets"]:
+            lines = [x for x in b["lines"] if x["active"] and not x["optional"]]
+            if not lines:
+                continue
+            rows.append(row(b["name"], "", "", "", _client_days(b["days"]), f"{b['price']:,}", style="stage", span=4))
+            rows += [row(_item(x), x["deliverable"], x["dependency"] or "—", sow_estimate.WHERE[x["where"]], "", "")
+                     for x in lines]
+        if t["discount"]:
+            rows.append(row("List price", "", "", "", "", f"{t['list_price']:,}", span=4))
+            rows.append(row(f"Discount ({t['discount_rate']:.0%})", "", "", "", "", f"−{t['discount']:,}", span=4))
+        rows.append(row("Estimated total" if tm else "Total fee", "", "", "", _client_days(t["days"]), f"{t['price']:,}",
+                        style="grand", span=4))
+        return {"kind": "grid", "header": ["Work item", "Deliverable", "Client provides", "Where", "Days", fee],
+                "rows": rows, "numeric": [4, 5]}
+    if kind == "optional":
+        if not est["optional"]:
+            return None
+        return {"kind": "grid", "header": ["Optional extra", "Deliverable", "Days", fee], "numeric": [2, 3],
+                "rows": [row(_item(o), o["deliverable"], _client_days(o["days"]), f"{o['price']:,}") for o in est["optional"]]}
+    if kind == "team":
+        return {"kind": "grid", "header": ["Role", "Days in this statement of work", f"Day rate for additional work ({cur})"],
+                "numeric": [1, 2], "rows": [row(r["name"], _client_days(r["days"]), f"{r['day_rate']:,}") for r in est["by_role"]]}
+    if kind == "payments":
+        pay = est["payments"]
+        if not pay["rows"]:
+            return None
+        rows = [row(r["label"], f"{r['amount']:,}") for r in pay["rows"]]
+        rows.append(row("Total", f"{sum(r['amount'] for r in pay['rows']):,}", style="grand"))
+        return {"kind": "grid", "header": ["Invoice" if pay["kind"] == "milestones" else "Month invoiced", f"Amount ({cur})"],
+                "numeric": [1], "rows": rows}
+    if kind == "timeline":
+        def when(b, key, week):
+            return _date_text(b[key]) if b.get(key) else f"Week {week}"
+        return {"kind": "grid", "header": ["Stage", "Starts", "Ends", "Duration"],
+                "rows": [row(b["name"], when(b, "start", b["start_week"] + 1), when(b, "end", b["start_week"] + b["weeks"]),
+                             f"{b['weeks']} week{'s' if b['weeks'] != 1 else ''}") for b in est["timeline"]]}
+    return None
+
+
+def render(template: dict, fields: list[dict], est: dict | None = None) -> list[dict]:
     by_name = {f["name"]: f for f in fields}
     values = {f["name"]: f["value"] for f in fields}
     blocks = []
@@ -479,6 +588,19 @@ def render(template: dict, fields: list[dict]) -> list[dict]:
         if not _block_applies(block, values):
             continue
         kind, value = next((k, v) for k, v in block.items() if k != "when")
+        if kind == "summary":
+            blocks.append(_summary(by_name, est))
+            continue
+        if kind in GRID_KINDS:   # the block's text is the sentence printed above its table
+            grid = _grid(kind, est) if est else None
+            if grid:
+                cm = COLUMNS_CM.get(grid["header"][0], [])
+                if len(cm) == len(grid["header"]):   # the Word file's column proportions, for the preview
+                    grid["widths"] = [round(100 * w / sum(cm), 1) for w in cm]
+                if isinstance(value, str) and value.strip():
+                    blocks.append({"kind": "p", "segments": segments(" ".join(value.split()), by_name)})
+                blocks.append(grid)
+            continue
         if kind == "table":
             blocks.append({"kind": kind, "header": [segments(h, by_name) for h in value["header"]],
                            "rows": [[segments(c, by_name) for c in row] for row in value["rows"]]})
@@ -502,64 +624,314 @@ def plain_text(blocks: list[dict]) -> list[str]:
             lines += [join(i) for i in b["items"]]
         elif b["kind"] == "signatures":
             lines += [join(v) for p in b["parties"] for v in p.values()]
+        elif b["kind"] == "grid":
+            lines += b["header"] + [c for r in b["rows"] for c in r["cells"]]
         else:
             lines.append(join(b["segments"]))
     return lines
+
+
+# --- the Word file: one house style for every statement of work ------------------------------
+
+INK, INK_2, BODY, MUTED = "0E3D26", "145A37", "2B3A2B", "5B6B57"
+BAND, RULE, LINE, PAPER = "E6EED8", "5F7F55", "D5DDC4", "F7F9F2"
+COLUMNS_CM = {   # column widths by table, keyed by the first header (A4 portrait: 17 cm between margins)
+    "Work item": [3.9, 3.7, 3.3, 2.2, 1.4, 2.5], "Optional extra": [5.2, 7.0, 1.6, 3.2],
+    "Role": [7.0, 4.5, 5.5], "Invoice": [12.0, 5.0], "Month invoiced": [12.0, 5.0], "Stage": [6.2, 4.0, 4.0, 2.8],
+    "Client reference": [2.9, 3.6, 1.8, 3.6, 5.1], "Milestone": [5.0, 12.0],
+}
+
+
+def _rgb(hex_: str) -> RGBColor:
+    return RGBColor.from_string(hex_)
+
+
+def _el(tag: str, **attrs) -> OxmlElement:
+    e = OxmlElement(tag)
+    for k, v in attrs.items():
+        e.set(qn(f"w:{k}"), str(v))
+    return e
+
+
+def _border(parent, edges: dict[str, tuple[int, str] | None]) -> None:
+    """edges: {"top": (eighths of a point, colour) or None for no line}."""
+    for edge, spec in edges.items():
+        parent.append(_el(f"w:{edge}", val="nil") if spec is None else
+                      _el(f"w:{edge}", val="single", sz=spec[0], space=0, color=spec[1]))
+
+
+# Word reads properties only in schema order, so each one is inserted before the elements that follow it.
+AFTER_TC_BORDERS = ("w:shd", "w:noWrap", "w:tcMar", "w:textDirection", "w:tcFitText", "w:vAlign", "w:hideMark")
+AFTER_P_BORDER = ("w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct",
+                  "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd", "w:snapToGrid",
+                  "w:spacing", "w:ind", "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc",
+                  "w:textDirection", "w:textAlignment", "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle",
+                  "w:rPr", "w:sectPr", "w:pPrChange")
+
+
+def _shade(cell, fill: str) -> None:
+    cell._tc.get_or_add_tcPr().insert_element_before(_el("w:shd", val="clear", color="auto", fill=fill), *AFTER_TC_BORDERS[1:])
+
+
+def _cell_border(cell, **edges) -> None:
+    borders = _el("w:tcBorders")
+    _border(borders, edges)
+    cell._tc.get_or_add_tcPr().insert_element_before(borders, *AFTER_TC_BORDERS)
+
+
+def _write(cell, text: str, *, bold=False, colour=BODY, size=9, right=False, italic=False) -> None:
+    para = cell.paragraphs[0]
+    para.paragraph_format.space_before = para.paragraph_format.space_after = Pt(0)
+    para.paragraph_format.line_spacing = 1.1
+    if right:
+        para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run = para.add_run(text)
+    run.bold, run.italic, run.font.size, run.font.color.rgb = bold, italic, Pt(size), _rgb(colour)
+
+
+def _new_table(doc, cols: int, header: list[str]):
+    table = doc.add_table(rows=0, cols=cols)
+    table.autofit = False
+    props = table._tbl.tblPr
+    borders = _el("w:tblBorders")
+    _border(borders, {"top": (8, RULE), "left": None, "bottom": (8, RULE), "right": None,
+                      "insideH": (4, LINE), "insideV": None})
+    props.insert_element_before(borders, "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption")
+    margins = _el("w:tblCellMar")
+    for edge, width in (("top", 50), ("left", 90), ("bottom", 50), ("right", 90)):
+        margins.append(_el(f"w:{edge}", w=width, type="dxa"))
+    props.insert_element_before(margins, "w:tblLook", "w:tblCaption", "w:tblDescription")
+    widths = [Cm(w) for w in (COLUMNS_CM.get(header[0]) if len(COLUMNS_CM.get(header[0], [])) == cols else [17 / cols] * cols)]
+    for column, width in zip(table.columns, widths):   # the grid, read by LibreOffice and Google Docs
+        column.width = width
+    return table, widths
+
+
+def _add_row(table, widths, *, header=False):
+    row = table.add_row()
+    if header:   # repeat the header row at the top of every page the table runs onto
+        row._tr.get_or_add_trPr().append(_el("w:tblHeader"))
+    row._tr.get_or_add_trPr().append(_el("w:cantSplit"))
+    for cell, width in zip(row.cells, widths):
+        cell.width = width
+    return row
+
+
+def _header_row(table, widths, header: list[str], numeric: set[int]) -> None:
+    row = _add_row(table, widths, header=True)
+    for c, text in enumerate(header):
+        _shade(row.cells[c], INK)
+        _write(row.cells[c], text, bold=True, colour="FFFFFF", size=8.5, right=c in numeric)
+
+
+def _docx_table(doc, b: dict, join) -> None:
+    header = [join(h) for h in b["header"]]
+    table, widths = _new_table(doc, len(header), header)
+    _header_row(table, widths, header, set())
+    for r in b["rows"]:
+        row = _add_row(table, widths)
+        for c, cell in enumerate(r):
+            _write(row.cells[c], join(cell))
+    _spacer(doc)
+
+
+def _docx_grid(doc, b: dict) -> None:
+    """Bucket headings are a green band; subtotals are white with a rule above; the total is solid ink."""
+    numeric = set(b.get("numeric", []))
+    if b.get("variant") == "summary":
+        _docx_summary(doc, b)
+        return
+    table, widths = _new_table(doc, len(b["header"]), b["header"])
+    _header_row(table, widths, b["header"], numeric)
+    for r in b["rows"]:
+        style, cells = r["style"], r["cells"]
+        row = _add_row(table, widths)
+        if style == "stage":   # the stage: a green band with its days and fee
+            merged = row.cells[0].merge(row.cells[r.get("span", 4) - 1])
+            _cell_border(merged, top=(12, RULE))
+            _shade(merged, BAND)
+            _write(merged, cells[0], bold=True, colour=INK, size=9.5)
+            for c in range(r.get("span", 4), len(cells)):
+                _cell_border(row.cells[c], top=(12, RULE))
+                _shade(row.cells[c], BAND)
+                _write(row.cells[c], cells[c], bold=True, colour=INK, size=9.5, right=c in numeric)
+            continue
+        if style == "group":
+            merged = row.cells[0].merge(row.cells[-1])
+            _shade(merged, BAND)
+            _cell_border(merged, top=(12, RULE))
+            _write(merged, cells[0], bold=True, colour=INK, size=9.5)
+            continue
+        span = r.get("span", 0)
+        targets = [(0, row.cells[0].merge(row.cells[span - 1]))] + [(c, row.cells[c]) for c in range(span, len(cells))] \
+            if span > 1 else list(enumerate(row.cells))
+        for c, cell in targets:
+            text = cells[c]
+            if style == "grand":
+                _shade(cell, INK)
+                _write(cell, text, bold=True, colour="FFFFFF", size=9.5, right=c in numeric)
+            elif style == "total":
+                _cell_border(cell, top=(8, RULE), bottom=(4, LINE))
+                _write(cell, text, bold=True, colour=INK, right=c in numeric)
+            else:
+                faint = style == "pm" or text in ("—", "") or (c == 3 and text == "Remote")
+                _write(cell, text, colour=MUTED if faint else BODY, size=8.5 if style == "pm" else 9, right=c in numeric)
+    _spacer(doc)
+
+
+def _docx_summary(doc, b: dict) -> None:
+    """Key facts in two columns: labels on a tint, values in ink."""
+    table = doc.add_table(rows=0, cols=2)
+    table.autofit = False
+    props = table._tbl.tblPr
+    borders = _el("w:tblBorders")
+    _border(borders, {"top": (12, INK), "left": None, "bottom": (12, INK), "right": None, "insideH": (4, LINE), "insideV": None})
+    props.insert_element_before(borders, "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption")
+    widths = [Cm(3.6), Cm(13.4)]
+    for column, width in zip(table.columns, widths):
+        column.width = width
+    for r in b["rows"]:
+        row = _add_row(table, widths)
+        _shade(row.cells[0], PAPER)
+        _write(row.cells[0], r["cells"][0], bold=True, colour=INK, size=9)
+        _write(row.cells[1], r["cells"][1], colour=BODY, size=9.5, bold=r["cells"][0] == "Fee")
+    _spacer(doc)
+
+
+def _spacer(doc) -> None:
+    gap = doc.add_paragraph()
+    gap.paragraph_format.space_after = Pt(4)
+
+
+def _field(paragraph, code: str) -> None:
+    run = paragraph.add_run()
+    run.font.size, run.font.color.rgb = Pt(8), _rgb(MUTED)
+    for part in (_el("w:fldChar", fldCharType="begin"), _el("w:instrText"), _el("w:fldChar", fldCharType="end")):
+        if part.tag == qn("w:instrText"):
+            part.set(qn("xml:space"), "preserve")
+            part.text = code
+        run._r.append(part)
+
+
+def _rule_below(paragraph, size: int = 6, colour: str = LINE) -> None:
+    props = paragraph._p.get_or_add_pPr()
+    borders = _el("w:pBdr")
+    borders.append(_el("w:bottom", val="single", sz=size, space=4, color=colour))
+    props.insert_element_before(borders, *AFTER_P_BORDER)
+
+
+def _house_styles(doc) -> None:
+    normal = doc.styles["Normal"]
+    normal.font.name, normal.font.size, normal.font.color.rgb = "Calibri", Pt(10), _rgb(BODY)
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
+    normal.paragraph_format.space_after, normal.paragraph_format.line_spacing = Pt(6), 1.15
+    for level, size, colour, before in ((1, 22, INK, 0), (2, 13, INK, 16), (3, 10.5, INK_2, 10)):
+        style = doc.styles[f"Heading {level}"]
+        style.font.name, style.font.size, style.font.bold, style.font.color.rgb = "Calibri", Pt(size), True, _rgb(colour)
+        style.font.italic = False
+        fonts = style.element.rPr.rFonts   # the default theme font would override Calibri
+        for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+            fonts.attrib.pop(qn(f"w:{attr}"), None)
+        style.paragraph_format.space_before, style.paragraph_format.space_after = Pt(before), Pt(4)
+        style.paragraph_format.keep_with_next = True
+    bullets = doc.styles["List Bullet"]
+    bullets.font.size, bullets.paragraph_format.space_after = Pt(10), Pt(3)
 
 
 def build_docx(blocks: list[dict], *, stamp: str, footer: str, title: str, author: str,
                signature: str | None = None) -> bytes:
     join = lambda segs: "".join(s["text"] for s in segs)
     doc = Document()
-    normal = doc.styles["Normal"]
-    normal.font.name, normal.font.size = "Calibri", Pt(10.5)
+    _house_styles(doc)
     section = doc.sections[0]
+    section.page_width, section.page_height = Cm(21), Cm(29.7)
+    section.left_margin = section.right_margin = Cm(2)
+    section.top_margin, section.bottom_margin = Cm(2.2), Cm(2)
+
     head = section.header.paragraphs[0]
+    head.paragraph_format.tab_stops.add_tab_stop(Cm(17), alignment=WD_TAB_ALIGNMENT.RIGHT)   # right-aligned tab at the margin
+    left = head.add_run(title)
+    left.font.size, left.font.color.rgb = Pt(8), _rgb(MUTED)
+    head.add_run("\t")
     run = head.add_run(stamp)
-    run.bold, run.font.size = True, Pt(11)
-    run.font.color.rgb = RGBColor(0x1E, 0x7B, 0x4A) if stamp == APPROVED_STAMP else RGBColor(0xB4, 0x23, 0x18)
-    head.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run.bold, run.font.size = True, Pt(8.5)
+    run.font.color.rgb = _rgb("1E7B4A") if stamp == APPROVED_STAMP else _rgb("B42318")
+    _rule_below(head, 4)
     if signature:
-        section.header.add_paragraph(signature).alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        sig = section.header.add_paragraph(signature)
+        sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        sig.runs[0].font.size, sig.runs[0].font.color.rgb = Pt(7.5), _rgb(MUTED)
     foot = section.footer.paragraphs[0]
-    foot.text = footer
-    foot.runs[0].font.size = Pt(8)
+    foot.paragraph_format.tab_stops.add_tab_stop(Cm(17), alignment=WD_TAB_ALIGNMENT.RIGHT)
+    text = foot.add_run(footer)
+    text.font.size, text.font.color.rgb = Pt(8), _rgb(MUTED)
+    foot.add_run("\t").font.size = Pt(8)
+    page = foot.add_run("Page ")
+    page.font.size, page.font.color.rgb = Pt(8), _rgb(MUTED)
+    _field(foot, "PAGE")
+    of = foot.add_run(" of ")
+    of.font.size, of.font.color.rgb = Pt(8), _rgb(MUTED)
+    _field(foot, "NUMPAGES")
     doc.core_properties.title, doc.core_properties.author = title, author
 
+    after_title = False
     for b in blocks:
         kind = b["kind"]
-        if kind in ("h1", "h2", "h3"):
-            doc.add_heading(join(b["segments"]), level=int(kind[1]))
-        elif kind == "center":
-            p = doc.add_paragraph(join(b["segments"]))
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if kind == "h1":
+            heading = doc.add_heading(join(b["segments"]), level=1)
+            heading.paragraph_format.space_after = Pt(2)
+            after_title = True
+        elif kind in ("h2", "h3"):
+            heading = doc.add_heading(join(b["segments"]), level=int(kind[1]))
+            if kind == "h2":
+                _rule_below(heading)
+        elif kind == "center":   # the lines under the title: confidentiality, references
+            para = doc.add_paragraph()
+            run = para.add_run(join(b["segments"]))
+            run.font.size, run.font.color.rgb = Pt(9.5), _rgb(MUTED)
+            para.paragraph_format.space_after = Pt(1)
+            if join(b["segments"]).lower() == "confidential":
+                run.bold, run.font.color.rgb, run.font.size = True, _rgb("B42318"), Pt(8)
         elif kind == "p":
+            if after_title:   # close the title block with a rule before the body starts
+                _rule_below(doc.paragraphs[-1], 12, RULE)
+                doc.paragraphs[-1].paragraph_format.space_after = Pt(12)
+                after_title = False
             doc.add_paragraph(join(b["segments"]))
         elif kind == "bullets":
             for item in b["items"]:
                 doc.add_paragraph(join(item), style="List Bullet")
         elif kind == "table":
-            rows = [b["header"], *b["rows"]]
-            table = doc.add_table(rows=len(rows), cols=len(b["header"]))
-            table.style = "Table Grid"
-            for r, row in enumerate(rows):
-                for c, cell in enumerate(row):
-                    table.cell(r, c).text = join(cell)
-                    if r == 0:
-                        for run in table.cell(r, c).paragraphs[0].runs:
-                            run.bold = True
-            doc.add_paragraph()
+            _docx_table(doc, b, join)
+        elif kind == "grid":
+            _docx_grid(doc, b)
         elif kind == "signatures":
-            table = doc.add_table(rows=1, cols=len(b["parties"]))
-            for i, party in enumerate(b["parties"]):
-                cell = table.cell(0, i)
-                cell.text = f"For and on behalf of\n{join(party['party'])}\n\n\nSignature: ______________________"
-                cell.add_paragraph(f"Name: {join(party['name'])}")
-                cell.add_paragraph(f"Title: {join(party['title'])}")
-                cell.add_paragraph("Date:")
+            _signatures(doc, b, join)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
+
+
+def _signatures(doc, b: dict, join) -> None:
+    doc.add_paragraph().paragraph_format.space_after = Pt(10)
+    table = doc.add_table(rows=1, cols=len(b["parties"]))
+    table.autofit = False
+    for i, party in enumerate(b["parties"]):
+        cell = table.cell(0, i)
+        cell.width = Cm(8.2)
+        _write(cell, "For and on behalf of", colour=MUTED, size=8.5)
+        name = cell.add_paragraph()
+        name.add_run(join(party["party"])).bold = True
+        line = cell.add_paragraph()
+        line.paragraph_format.space_before = Pt(26)
+        _rule_below(line, 6, RULE)
+        for label, value in (("Signature", ""), ("Name", join(party["name"])), ("Title", join(party["title"])), ("Date", "")):
+            para = cell.add_paragraph()
+            para.paragraph_format.space_after = Pt(2)
+            lab = para.add_run(f"{label}: ")
+            lab.font.size, lab.font.color.rgb = Pt(8.5), _rgb(MUTED)
+            val = para.add_run(value)
+            val.font.size = Pt(9.5)
 
 
 # --- the library and the database --------------------------------------------------------
@@ -595,16 +967,31 @@ def persona(conn: psycopg.Connection, persona_id: str) -> Persona:
     return Persona(*row)
 
 
-def may_draft(p: Persona, client_id: str) -> bool:
-    return p.role in DRAFTERS and p.tenant_id == "pqp" and client_id in p.client_ids
+def may_draft(p: Persona, client_id: str | None = None) -> bool:
+    """Anyone at PQP who drafts documents may draft any kind of document for any client in the client library
+    (the register's clients and those added in the app), as for SOPs."""
+    return p.role in DRAFTERS and p.tenant_id == "pqp"
 
 
-def draftable_clients(p: Persona) -> list[dict]:
-    if p.role not in DRAFTERS or p.tenant_id != "pqp":
+LIBRARY_CLIENTS_SQL = "SELECT id, legal_name, short_name FROM sop_clients WHERE tenant_id = 'pqp'"
+
+
+def client_for(conn: psycopg.Connection | None, client_id: str) -> dict | None:
+    """A client from the register, or one added in the app. A client added in the app has only its names: the
+    rest (contacts, signatory, agreement, sites) is asked in the draft and recorded there."""
+    known = load_register()["clients"].get(client_id)
+    if known or conn is None:
+        return known
+    row = conn.execute(LIBRARY_CLIENTS_SQL + " AND id = %s", (client_id,)).fetchone()
+    return {"legal_name": row[1], "short_name": row[2], "added_in_app": True} if row else None
+
+
+def draftable_clients(conn: psycopg.Connection, p: Persona) -> list[dict]:
+    if not may_draft(p):
         return []
-    clients = load_register()["clients"]
-    return [{"id": c, "name": clients[c]["legal_name"], "short_name": clients[c]["short_name"]}
-            for c in clients if c in p.client_ids]
+    clients = [{"id": c, "name": v["legal_name"], "short_name": v["short_name"]} for c, v in load_register()["clients"].items()]
+    clients += [{"id": r[0], "name": r[1], "short_name": r[2]} for r in conn.execute(LIBRARY_CLIENTS_SQL).fetchall()]
+    return sorted(clients, key=lambda c: c["short_name"].lower())
 
 
 def library_proposals(conn: psycopg.Connection, persona_id: str, client_id: str, values: dict) -> dict:
@@ -621,12 +1008,16 @@ def library_proposals(conn: psycopg.Connection, persona_id: str, client_id: str,
 
 
 def evaluate_for(conn: psycopg.Connection, persona_id: str, template_id: str, client_id: str, inputs: dict,
-                 today: date | None = None, number: str | None = None) -> dict:
+                 today: date | None = None, number: str | None = None, estimate: dict | None = None) -> dict:
     p = persona(conn, persona_id)
     if not may_draft(p, client_id):
         raise DraftRefused("not_allowed", "You cannot draft documents for this client.")
     template, register = load_template(template_id), load_register()
-    ctx = Context(client_id, today or date.today(), number)
+    client = client_for(conn, client_id)
+    if client is None:
+        raise DraftRefused("unknown", f"No client called {client_id!r} in the client library.")
+    ctx = Context(client_id, today or date.today(), number, estimate=estimate,
+                  client=client if client.get("added_in_app") else None, rates=rates.current(conn)[0])
     first = evaluate(template, register, ctx, inputs)  # resolves the site the library looks up
     ctx.library = library_proposals(conn, persona_id, client_id, {f["name"]: f["value"] for f in first["fields"]})
     return evaluate(template, register, ctx, inputs) if ctx.library else first
@@ -665,7 +1056,7 @@ def _footer(template: dict, number: str, version: int = 1) -> str:
 
 
 def generate(conn: psycopg.Connection, persona_id: str, template_id: str, client_id: str, inputs: dict,
-             today: date | None = None, *, revises: int | None = None) -> dict:
+             today: date | None = None, *, revises: int | None = None, estimate: dict | None = None) -> dict:
     """Check everything again, assign the number, write the Word draft and record it. Caller commits."""
     p = persona(conn, persona_id)
     template = load_template(template_id)
@@ -675,10 +1066,10 @@ def generate(conn: psycopg.Connection, persona_id: str, template_id: str, client
     number, version = (parent["number"], parent.get("version", 1) + 1) if parent else (
         next_number(conn, template, today.year), 1
     )
-    result = evaluate_for(conn, persona_id, template_id, client_id, inputs, today, number)
+    result = evaluate_for(conn, persona_id, template_id, client_id, inputs, today, number, estimate)
     if not result["ready"]:
         raise DraftRefused("not_ready", "The draft is not ready.", result["issues"])
-    client = load_register()["clients"][client_id]
+    client = client_for(conn, client_id)
     filename = _filename(number, client, "DRAFT", version)
     content = build_docx(result["preview"], stamp=DRAFT_STAMP, footer=_footer(template, number, version),
                          title=f"{template['title']} {number}", author=p.name)
@@ -694,6 +1085,10 @@ def generate(conn: psycopg.Connection, persona_id: str, template_id: str, client
                    | ({"calculated_value": f["calculated_value"]} if "calculated_value" in f else {})
                    for f in result["fields"] if f["applies"]],
     }
+    if result.get("estimate"):  # internal: the cost and margin are recorded, never printed for the client
+        payload["estimate"] = result["estimate"]
+    if client.get("added_in_app"):   # its names, so the draft reads the same whatever happens to the library
+        payload["client_record"] = {"legal_name": client["legal_name"], "short_name": client["short_name"]}
     recorded = append_event(conn, f"user:{p.id}", "draft", payload)
     return {"seq": recorded["seq"], "number": number, "filename": filename, "file_sha256": sha,
             "receipt": {"audit_seq": recorded["seq"], "audit_hash": recorded["hash"]}}
@@ -714,9 +1109,8 @@ def client_name(client_id: str, payload: dict | None = None) -> str:
 
 
 def _visible(viewer: Persona, payload: dict) -> bool:
-    if payload.get("kind") == "sop":   # SOPs: anyone at PQP may prepare one for any client, and see it
-        return viewer.tenant_id == payload["tenant"]
-    return viewer.tenant_id == payload["tenant"] and payload["client"] in viewer.client_ids
+    # anyone at PQP may draft any document for any client in the library, and see the drafts
+    return viewer.tenant_id == payload["tenant"]
 
 
 def _may_draft_for(viewer: Persona, payload: dict) -> bool:
@@ -797,7 +1191,9 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
                   for f in template["fields"] if f["name"] in recorded]
         template_view = ({k: template[k] for k in ("id", "title", "notice")}
                          | {"version": payload["template"]["version"], "unchanged": same_template})
-        preview, extra = (render(template, fields) if same_template else None), {}
+        preview, extra = (render(template, fields, payload.get("estimate")) if same_template else None), {}
+        if payload.get("estimate"):
+            extra["estimate"] = _estimate_summary(payload["estimate"])
     names = dict(conn.execute("SELECT id, name FROM users").fetchall())
     rejected = bool(review and review["outcome"] == "rejected")
     successor = _next_revision(conn, seq) if rejected else None
@@ -817,6 +1213,35 @@ def draft_detail(conn: psycopg.Connection, viewer_id: str, seq: int) -> dict | N
                          "approved_file_sha256": review.get("approved_file_sha256"),
                          "receipt": {"audit_seq": review_seq, "audit_hash": review_hash}}
     return out
+
+
+def _estimate_summary(est: dict) -> dict:
+    """What the reviewer needs to judge the price: totals, margin against the minimum, and the input to
+    revise from. Internal: drafts are visible only inside PQP."""
+    return {"input": est["input"], "totals": est["totals"], "currency": est["currency"],
+            "below_minimum": est["below_minimum"], "minimum_margin": est["minimum_margin"],
+            "profile": est["profile"], "pricing": est["pricing"], "by_role": est["by_role"]}
+
+
+def workbook_for(result: dict, template: dict, short_name: str, reference: str, author: str) -> tuple[str, bytes]:
+    if not result.get("estimate"):
+        raise DraftRefused("not_ready", "This document has no work breakdown.")
+    content = sow_workbook.build(result["estimate"], title=template["title"], client=short_name,
+                                 reference=reference, author=author)
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", short_name).strip("-")
+    return f"{reference}_{slug}_estimate.xlsx", content
+
+
+def draft_workbook(conn: psycopg.Connection, viewer_id: str, seq: int) -> tuple[str, bytes] | None:
+    """The recorded estimate as a workbook, for people who may see the draft (all inside PQP)."""
+    viewer = persona(conn, viewer_id)
+    row = _draft_row(conn, seq)
+    if row is None or not _visible(viewer, row[5]) or not row[5].get("estimate"):
+        return None
+    payload = row[5]
+    template = load_template(payload["template"]["id"])
+    return workbook_for({"estimate": payload["estimate"]}, template, client_name(payload["client"], payload),
+                        payload["number"], viewer.name)
 
 
 def _update(conn: psycopg.Connection, payload: dict) -> dict | None:
@@ -897,10 +1322,10 @@ def _review(conn, actor, signer_id, seq, decision, password, reason) -> dict:
                    "value": f["value"]} for f in payload["fields"]]
         fields += [{"name": n, "label": f["label"], "type": f.get("type"), "value": None}
                    for n, f in by_name.items() if n not in {x["name"] for x in fields}]
-        client = load_register()["clients"][payload["client"]]
+        client = {"short_name": client_name(payload["client"], payload)}
         version = payload.get("version", 1)
         filename = _filename(payload["number"], client, "APPROVED", version)
-        content = build_docx(render(template, fields), stamp=APPROVED_STAMP,
+        content = build_docx(render(template, fields, payload.get("estimate")), stamp=APPROVED_STAMP,
                              footer=_footer(template, payload["number"], version),
                              title=f"{template['title']} {payload['number']}", author=name,
                              signature=manifestation(review))
@@ -989,7 +1414,7 @@ def register_site(value: str, sites: list[str]) -> str | None:
 def read_brief(template: dict, register: dict, client_id: str, brief: str, today: date, complete) -> dict:
     """Fields the AI read from the brief, each verified against the brief's words. `complete` is the
     LLM call (app.llm.complete_json); what it returns is never trusted until checked here."""
-    sites = [s["name"] for s in register["clients"][client_id].get("sites", [])]
+    sites = [s["name"] for s in (register["clients"].get(client_id) or {}).get("sites", [])]
     schema, readable = brief_schema(template, sites)
     data, meta = complete(BRIEF_SYSTEM, f"Today's date: {today.isoformat()}\n\nBrief:\n{brief}", schema,
                           "brief", max_output_tokens=2048)

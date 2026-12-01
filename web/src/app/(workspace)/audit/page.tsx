@@ -74,7 +74,7 @@ async function Entries({ searchParams }: { searchParams: PageProps<"/audit">["se
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
+      <div className="overflow-x-auto rounded-card border border-line bg-card shadow-card">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="border-b border-line text-xs text-faint">
             <tr>

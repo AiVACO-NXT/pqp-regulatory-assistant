@@ -46,7 +46,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
     <div className="flex flex-col gap-3">
       {busy && <TopBar />}
       <form onSubmit={(e) => { e.preventDefault(); send(); }}
-        className={`rounded-card border border-line bg-white focus-within:border-brand ${chatId ? "p-2" : "p-4 shadow-lift sm:p-5"}`}>
+        className={`rounded-card border border-line bg-card focus-within:border-brand ${chatId ? "p-2" : "p-4 shadow-lift sm:p-5"}`}>
         {error && !busy && <p role="alert" className="mb-2 rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
         <label htmlFor="question" className={chatId ? "sr-only" : "mb-2 block text-sm font-semibold text-strong"}>
           {chatId ? "Your follow-up" : "Your question"}

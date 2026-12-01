@@ -40,7 +40,7 @@ export function PackSignForm({ pack, me }: { pack: LibraryPack; me: string }) {
   const step = (n: number, title: string, hint: string, children: React.ReactNode, last = false) => (
     <div className="flex gap-5">
       <div className="flex flex-col items-center gap-2">
-        <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${last ? "border-2 border-brand bg-white text-brand-text" : "bg-brand text-white"}`}>{n}</span>
+        <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${last ? "border-2 border-brand bg-card text-brand-text" : "bg-brand text-white"}`}>{n}</span>
         {!last && <span aria-hidden="true" className="w-0.5 flex-1 rounded-full bg-line-soft" />}
       </div>
       <fieldset className={`flex min-w-0 flex-1 flex-col gap-4 pt-1 ${last ? "" : "pb-8"}`}>
@@ -63,9 +63,9 @@ export function PackSignForm({ pack, me }: { pack: LibraryPack; me: string }) {
             {pack.regions.map((r) => {
               const on = regions.includes(r);
               return (
-                <label key={r} className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-4 ${on ? "border-brand bg-brand-soft shadow-[inset_0_0_0_1px_var(--color-brand)]" : "border-line bg-white hover:bg-page"}`}>
+                <label key={r} className={`flex cursor-pointer flex-col gap-3 rounded-xl border p-4 ${on ? "border-brand bg-brand-soft shadow-[inset_0_0_0_1px_var(--color-brand)]" : "border-line bg-card hover:bg-page"}`}>
                   <span className="flex items-center justify-between">
-                    <RegionBadge region={r} className={on ? "bg-white" : "bg-sunken"} />
+                    <RegionBadge region={r} className={on ? "bg-card" : "bg-sunken"} />
                     <input type="checkbox" name="region" value={r} checked={on} onChange={() => toggle(r)} className="size-[18px] accent-brand" />
                   </span>
                   <span className="flex flex-col gap-0.5">
@@ -88,7 +88,7 @@ export function PackSignForm({ pack, me }: { pack: LibraryPack; me: string }) {
                 const on = decision === id;
                 const ring = tone === "ok" ? "border-ok bg-ok-bg/50 shadow-[inset_0_0_0_1px_var(--color-ok)]" : "border-fail bg-fail-bg/50 shadow-[inset_0_0_0_1px_var(--color-fail)]";
                 return (
-                  <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${on ? ring : "border-line bg-white hover:bg-page"}`}>
+                  <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${on ? ring : "border-line bg-card hover:bg-page"}`}>
                     <IconTile icon={Icon} tone={tone} />
                     <span className="flex flex-1 flex-col gap-0.5">
                       <span className="text-sm font-semibold text-strong">{label}</span>

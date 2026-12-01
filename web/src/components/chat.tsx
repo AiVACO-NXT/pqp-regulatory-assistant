@@ -144,7 +144,7 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
           <Plus aria-hidden="true" className="size-4" />
           New chat
         </Link>
-        <details className="w-full max-w-md rounded-lg border border-line bg-white px-3 py-2 sm:w-auto">
+        <details className="w-full max-w-md rounded-lg border border-line bg-card px-3 py-2 sm:w-auto">
           <DisclosureSummary className="text-sm font-semibold text-strong">Chat history ({chats.length})</DisclosureSummary>
           <div className="mt-3 max-h-80 overflow-y-auto pr-1">{list}</div>
         </details>
@@ -174,7 +174,7 @@ function CompactAnswer({ run, viewerId }: { run: RunDetail; viewerId: string }) 
   const preview = run.answer?.text ?? plainReasons(run.reasons)[0] ?? status.title;
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-start gap-3 rounded-card border border-line bg-white px-5 py-3 shadow-card transition-colors hover:border-line-strong group-open:mb-3 group-open:border-transparent group-open:bg-transparent group-open:p-0 group-open:shadow-none [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-start gap-3 rounded-card border border-line bg-card px-5 py-3 shadow-card transition-colors hover:border-line-strong group-open:mb-3 group-open:border-transparent group-open:bg-transparent group-open:p-0 group-open:shadow-none [&::-webkit-details-marker]:hidden">
         <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full group-open:hidden ${DOT[status.tone]}`} aria-hidden />
         <span className="min-w-0 flex-1 group-open:hidden">
           <span className="block text-sm font-semibold text-strong">{status.title}</span>

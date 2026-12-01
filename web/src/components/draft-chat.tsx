@@ -8,7 +8,8 @@ import { evaluateDraft } from "@/app/actions";
 import { createSopClient, startSopSession } from "@/app/sop-actions";
 import { Chips, Typing } from "@/components/draft-chat-ui";
 import { btn, field, panel } from "@/components/library-ui";
-import { SowChat } from "@/components/sow-chat";
+import { DraftStart } from "@/components/draft-start";
+import { SowAssistant } from "@/components/sow-assistant";
 import type { DraftEvaluation } from "@/lib/api";
 import type { SopClient, SopPack, SopSessionSummary } from "@/lib/sop";
 
@@ -58,7 +59,6 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
   const [client, setClient] = useState<Client | null>(null);
   const [started, setStarted] = useState<Started | null>(null);
   const [typed, setTyped] = useState<{ text: string; reply: string | null } | null>(null);
-  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [starting, startStarting] = useTransition();
   const [adding, setAdding] = useState<{ legal: string; short: string } | null>(null);
@@ -125,8 +125,10 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
     // the SOP type whose title shares the most words with the request ("change control" is change
     // control, not document control)
     const pack = sopTypes.map((p) => ({ p, n: matches(p.title, t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)[0]?.p;
-    const template = templates.find((x) => matches(x.title, t) > 0);
-    const sow = /\bsow\b|statement of work|\baudit\b|\bquote\b/.test(t);
+    // the statement of work whose title fits best; a tie ("a statement of work") is asked, not guessed
+    const ranked = templates.map((x) => ({ x, n: matches(x.title, t) })).filter((y) => y.n > 0).sort((a, b) => b.n - a.n);
+    const template = ranked[0] && !(ranked[1]?.n === ranked[0].n) ? ranked[0].x : undefined;
+    const sow = /\bsow\b|statement of work|\baudit\b|\bquote\b|\bproject\b|\bconsulting\b/.test(t);
     const sop = /\bsops?\b|procedure|standard operating/.test(t) || !!pack;
     const all = /\ball\b|everything|\bother\b|\blist\b|what can/.test(t);
     const kind: Family | null = sow && !pack ? "sow" : sop ? "sop" : all ? "all" : template ? "sow" : null;
@@ -150,16 +152,6 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
   }
 
   const picked = choice?.kind === "sop" ? `${choice.pack.title} SOP` : choice?.kind === "sow" ? choice.template.title : null;
-  // the templates in groups: statements of work, then SOPs by area of the quality system, by title
-  const groups: { title: string; options: { key: string; label: string; choice: Choice }[] }[] = [
-    { title: "Statements of work", options: templates.map((x) => ({ key: x.id, label: x.title, choice: { kind: "sow", template: x } as Choice })) },
-    ...[...AREAS, ["", "Other SOPs"] as [string, string]].map(([code, area]) => ({
-      title: code ? `SOPs · ${area}` : area,
-      options: sopTypes.filter((p) => (code ? p.id.startsWith(`${code}-`) : !AREAS.some(([c]) => p.id.startsWith(`${c}-`))))
-        .sort((a, b) => a.title.localeCompare(b.title))
-        .map((p) => ({ key: p.id, label: p.title, choice: { kind: "sop", pack: p } as Choice })),
-    })),
-  ].filter((g) => g.options.length && (family !== "sop" || g.title !== "Statements of work") && (family !== "sow" || g.title === "Statements of work"));
   const pick = (c: Choice) => { setFamily(c.kind); setChoice(c); setTyped(null); setError(null); };
   const startAgain = (
     <button type="button" onClick={reset} className={btn.ghost}>
@@ -175,9 +167,10 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
 
   if (started && choice && client) {
     return started.kind === "sow" && choice.kind === "sow" ? (
-      <SowChat key={`${choice.template.id}:${client.id}`} template={choice.template} client={client} initial={started.evaluation}
+      <SowAssistant key={`${choice.template.id}:${client.id}`} template={choice.template} client={client}
+        templates={catalogue.sow?.templates ?? []}
         opening={(
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card px-5 py-3">
             <div className="flex flex-col gap-0.5">
               <p className="text-base"><span className="font-semibold text-strong">{picked}</span> <span className="text-muted">for {client.name}</span></p>
               {catalogue.sow?.rateNotice && <p className="text-xs text-muted">{catalogue.sow.rateNotice}</p>}
@@ -200,7 +193,7 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
           </div>
           {startAgain}
         </div>
-        {clients.length || choice.kind === "sop" ? (
+        {clients.length || catalogue.sop || catalogue.sow ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm font-semibold text-strong">Which client is it for?</p>
             <Chips label="Client" disabled={!!client || starting} chosen={client?.id ?? existing?.who.id ?? (adding ? NEW_CLIENT : null)}
@@ -208,11 +201,11 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
               options={[
                 ...clients.map((x) => ({ key: x.id, label: x.short_name,
                   note: x.name })),
-                ...(choice.kind === "sop" ? [{ key: NEW_CLIENT, label: "A new client", note: "Add it to the client library" }] : []),
+                { key: NEW_CLIENT, label: "A new client", note: "Add it to the client library" },
               ]} />
           </div>
         ) : (
-          <p className="text-sm text-muted">{catalogue.person} is not on any client engagement that can draft this document.</p>
+          <p className="text-sm text-muted">{catalogue.person} reads documents but does not draft them.</p>
         )}
         {existing && choice.kind === "sop" && !client && (
           <div role="status" className="flex flex-col gap-3 border-t border-line-soft pt-4">
@@ -226,7 +219,7 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
             </div>
           </div>
         )}
-        {adding && choice.kind === "sop" && !client && (
+        {adding && !client && (
           <form className="grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); addClient(choice); }}>
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-medium text-strong">Legal name</span>
@@ -254,59 +247,26 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
     );
   }
 
+  // what to draft: a guided start with a search that suggests documents as you type
+  const pickFrom = (c: Choice, query: string) => {
+    pick(c);
+    const t = plain(query);
+    const who = query ? clientsFor(c).find((x) => [x.short_name, x.name, x.id].some((n) => plain(n).trim() && t.includes(plain(n)))) : undefined;
+    if (who) start(c, who);
+  };
   return (
-    <section aria-labelledby="start-draft" className={`${panel} flex flex-col gap-4 p-5 sm:p-6`}>
-      <h2 id="start-draft">Start a draft</h2>
+    <section className={`${panel} flex flex-col gap-4 p-5 sm:p-6`}>
       {canDraft ? (
         <>
-          <form onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 2) { route(text.trim()); setText(""); } }}
-            className="flex flex-wrap items-end gap-3">
-            <label className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5 text-sm font-medium text-body">
-              What do you need?
-              <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} autoComplete="off"
-                placeholder="e.g. QRM SOP for Kingsley" className={`h-11 text-base ${field}`} />
-            </label>
-            <button type="submit" disabled={text.trim().length < 2} className={btn.primary}>Start</button>
-          </form>
-          {typed?.reply && <p role="status" className="text-sm text-wait-text">{typed.reply}</p>}
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm text-muted">Or pick a template:</span>
-              {(family === "sop" || family === "sow") && (
-                <button type="button" onClick={() => { setFamily(null); setTyped(null); }} className="text-sm font-medium text-brand-text hover:underline">
-                  Show every template
-                </button>
-              )}
-            </div>
-            {groups.map((g) => (
-              <div key={g.title} className="flex flex-col gap-1.5">
-                <p className="text-xs font-semibold text-faint">{g.title}</p>
-                <div className="flex flex-wrap gap-2">
-                  {g.options.map((o) => (
-                    <button key={o.key} type="button" onClick={() => pick(o.choice)}
-                      className="min-h-11 rounded-lg border border-line-control bg-white px-3.5 py-2 text-left text-sm font-semibold text-strong hover:border-brand hover:bg-brand-soft">
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {catalogue.planned.length > 0 && (
-              <button type="button" aria-expanded={family === "all"} onClick={() => setFamily(family === "all" ? null : "all")}
-                className="w-fit text-sm font-medium text-brand-text hover:underline">
-                What else is planned
-              </button>
-            )}
-          </div>
-          {family === "all" && (
-            <ul className="flex flex-col gap-1.5 border-t border-line-soft pt-3 text-sm text-muted">
-              {catalogue.planned.map((n) => <li key={n.title}><span className="font-semibold text-strong">{n.title}</span>: {n.note}</li>)}
-            </ul>
-          )}
+          <DraftStart templates={templates} sopTypes={sopTypes} areas={AREAS} planned={catalogue.planned}
+            clientWords={[...(catalogue.sop?.clients ?? []), ...(catalogue.sow?.clients ?? [])].flatMap((c) => [c.short_name, c.name])}
+            family={family === "sop" || family === "sow" ? family : null} onFamily={setFamily}
+            onPick={pickFrom} onRoute={(t) => route(t)} />
+          {typed?.reply && <p role="status" className="ml-10 text-sm text-wait-text">{typed.reply}</p>}
           {notes}
         </>
       ) : (
-        <p className="text-sm text-muted">{catalogue.person} reads drafts but does not write them: drafting is open to the people on a client&apos;s engagement.</p>
+        <p className="text-sm text-muted">{catalogue.person} reads drafts but does not write them.</p>
       )}
     </section>
   );

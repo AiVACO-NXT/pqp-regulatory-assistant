@@ -22,7 +22,7 @@ const LAYERS: { title: string; note: string; layers: string[] }[] = [
   { title: "The client's risk policies", note: "The client's own decisions. Suggestions are industry practice, not SME-validated.", layers: ["L5"] },
   { title: "This SOP", note: "Questions for quality risk management.", layers: ["L6"] },
 ];
-const field = "w-full rounded-lg border border-line-strong bg-white px-2.5 py-1.5 text-sm text-strong focus:border-brand";
+const field = "w-full rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-sm text-strong focus:border-brand";
 const small = "rounded-md px-2 py-1 text-xs font-semibold";
 
 export function SopEditor({ type, client, initial, initialLayout, initialAnswers, revises }: {
@@ -114,7 +114,7 @@ export function SopEditor({ type, client, initial, initialLayout, initialAnswers
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.1fr)]">
       <section aria-labelledby="sop-questions" className="flex min-w-0 flex-col gap-5">
-        <div className="rounded-xl border border-line bg-white p-4 text-sm">
+        <div className="rounded-xl border border-line bg-card p-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-strong">{evaluation.pack.title}</span>
             <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-semibold text-muted">
@@ -131,7 +131,7 @@ export function SopEditor({ type, client, initial, initialLayout, initialAnswers
           const qs = visible.filter((q) => section.layers.includes(q.layer));
           if (!qs.length) return null;
           return (
-            <div key={section.title} className="rounded-xl border border-line bg-white p-4 sm:p-5">
+            <div key={section.title} className="rounded-xl border border-line bg-card p-4 sm:p-5">
               <h3 className="text-strong">{section.title}</h3>
               <p className="mb-3 text-sm text-muted">{section.note}</p>
               <div className="flex flex-col divide-y divide-line-soft">
@@ -164,7 +164,7 @@ export function SopEditor({ type, client, initial, initialLayout, initialAnswers
           layout ? (
             <>
               <SopDiagram procedure={evaluation.procedure} layout={layout} active={active} onSelect={setActive} />
-              <div className="rounded-xl border border-line bg-white p-4 text-sm" aria-live="polite">
+              <div className="rounded-xl border border-line bg-card p-4 text-sm" aria-live="polite">
                 {selected ? (
                   <>
                     <p className="font-semibold text-strong">{selected.step ? `Step ${selected.step}` : selected.kind === "start" ? "Start" : "End"} · {laneLabel.get(selected.lane)}</p>
@@ -181,14 +181,14 @@ export function SopEditor({ type, client, initial, initialLayout, initialAnswers
               </div>
             </>
           ) : (
-            <p className="rounded-xl border border-dashed border-line-strong bg-white p-4 text-sm text-muted">
+            <p className="rounded-xl border border-dashed border-line-strong bg-card p-4 text-sm text-muted">
               The flowchart is drawn once the procedure is complete: answer the questions marked as needed first.
             </p>
           )
         )}
         {tab === "checks" && <Checks evaluation={evaluation} onPick={pick} />}
 
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
           <button type="button" onClick={generate} disabled={!evaluation.ready || checking || generating}
             className="inline-flex h-11 items-center rounded-lg action-primary px-5 text-base font-semibold disabled:cursor-not-allowed">
             {generating ? "Generating…" : "Generate Word draft"}
@@ -406,7 +406,7 @@ function TableInput({ q, onValue }: { q: SopQuestion; onValue: (v: SopValue) => 
       )}
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr>{cols.map((c) => <th key={c.key} scope="col" className="px-1 pb-1 text-left text-xs font-semibold text-muted">{c.label}</th>)}<th className="w-8" /></tr>
+          <tr>{cols.map((c) => <th key={c.key} scope="col" className="px-1 pb-1 text-left text-xs font-semibold text-ink-2">{c.label}</th>)}<th className="w-8" /></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
@@ -447,7 +447,7 @@ export function Checks({ evaluation, onPick }: { evaluation: SopEvaluation; onPi
   const questionIds = new Set(evaluation.questions.map((q) => q.id));
   const applying = evaluation.coverage.filter((c) => c.applies);
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-line bg-white p-4 text-sm">
+    <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-4 text-sm">
       <div>
         <h3 className="text-strong">Blocking ({evaluation.issues.length})</h3>
         {evaluation.issues.length ? (
@@ -479,7 +479,7 @@ export function Checks({ evaluation, onPick }: { evaluation: SopEvaluation; onPi
         </summary>
         <table className="mt-2 w-full border-collapse text-xs">
           <thead>
-            <tr className="text-left text-muted"><th className="py-1 pr-2">Requirement</th><th className="py-1 pr-2">Met by</th></tr>
+            <tr className="text-left text-ink-2"><th className="py-1 pr-2">Requirement</th><th className="py-1 pr-2">Met by</th></tr>
           </thead>
           <tbody>
             {applying.map((c) => (

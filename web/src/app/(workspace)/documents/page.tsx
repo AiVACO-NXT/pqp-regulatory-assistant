@@ -53,7 +53,7 @@ async function DocumentTable() {
 
   return (
     <>
-      <div className="flex flex-col gap-1 rounded-card border border-line bg-white px-5 py-4 shadow-card">
+      <div className="flex flex-col gap-1 rounded-card border border-line bg-card px-5 py-4 shadow-card">
         <p className="text-base text-strong">
           <span className="font-semibold">{res.data.length} documents</span> visible to {me.name}:{" "}
           {groups.map((g) => `${g.docs.length} ${g.key === "public" ? "public regulations" : g.key === "shared" ? "shared" : g.title}`).join(" · ")}
@@ -80,7 +80,7 @@ async function DocumentTable() {
 
 function DocTable({ docs }: { docs: DocumentSummary[] }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
+    <div className="overflow-x-auto rounded-card border border-line bg-card shadow-card">
       <table className="w-full min-w-[760px] text-left text-sm">
         <thead className="border-b border-line text-xs text-faint">
           <tr>

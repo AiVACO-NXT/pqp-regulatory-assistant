@@ -53,9 +53,9 @@ async function Coverage() {
       {ISSUERS.map(([issuer, heading]) => (
         <section key={issuer} className="flex flex-col gap-3">
           <h2>{heading}</h2>
-          <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
+          <div className="overflow-x-auto rounded-card border border-line bg-card shadow-card">
             <table className="w-full min-w-[860px] text-left text-sm">
-              <thead className="border-b border-line-soft text-xs text-faint">
+              <thead className="border-b border-line-soft bg-page text-xs text-ink-2">
                 <tr><th className="px-4 py-2.5">Requirement</th><th className="px-4">Company procedure</th>
                   <th className="px-4">System control</th><th className="px-4">Status</th></tr>
               </thead>

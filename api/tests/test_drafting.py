@@ -74,23 +74,23 @@ def test_draft_is_ready_when_required_fields_are_filled():
     assert result["ready"], result["issues"]
 
 
-def test_fee_and_invoices_come_from_the_rate_card():
-    f = fields(run(ENTERED))
-    rate = REGISTER["pqp"]["rate_card"]
+def test_fee_and_invoices_come_from_the_work_breakdown():
+    result = run(ENTERED)
+    f, est = fields(result), result["estimate"]
     assert f["audit_days"]["value"] == 2
-    assert f["total_fee"]["value"] == 2 * rate["audit_day"]
-    assert f["invoice_closure"]["value"] == 2 * rate["closure_per_audit_day"]
-    assert f["invoice_execution"]["value"] == f["total_fee"]["value"] - f["invoice_closure"]["value"]
+    assert f["total_fee"]["value"] == est["totals"]["price"] > 0
+    assert sum(p["amount"] for p in est["payments"]["rows"]) == f["total_fee"]["value"]
     assert f["draft_report_due"]["value"] == "2027-03-23"  # 14 working days after 3 March 2027
     assert f["final_report_due"]["value"] == "2027-04-02"
 
 
-def test_a_changed_calculation_updates_dependent_values():
+def test_the_fee_cannot_be_typed_over_only_the_work_breakdown_changes_it():
     result = run(ENTERED | {"total_fee": {"value": "20,000"}})
     assert result["ready"], result["issues"]
     f = fields(result)
-    assert f["total_fee"]["source"] == "override" and f["total_fee"]["value"] == 20000
-    assert f["invoice_execution"]["value"] == 20000 - f["invoice_closure"]["value"]
+    assert f["total_fee"]["source"] == "calculated" and f["total_fee"]["value"] == result["estimate"]["totals"]["price"]
+    moved = fields(run(ENTERED | {"final_report_due": {"value": "2027-04-09"}}))["final_report_due"]
+    assert moved["source"] == "override" and moved["calculated_value"] == "2027-04-02"
 
 
 def test_the_browser_cannot_set_a_calculated_value_without_it_showing():
@@ -114,7 +114,7 @@ def test_a_replaced_register_value_is_the_persons_own_entry():
     ({"audit_start": {"value": "next week"}}, "audit_start", "Use a date like 2027-03-04."),
     ({"client_contact_email": {"value": "dana at halcyra"}}, "client_contact_email", "This is not an email address."),
     ({"site_address": {"value": ""}}, "site_address", "Missing."),
-    ({"total_fee": {"value": ""}}, "total_fee", "Missing."),
+    ({"final_report_due": {"value": ""}}, "final_report_due", "Missing."),
     ({"site": {"value": "Somewhere"}}, "site", "Choose a site from the list."),
 ])
 def test_checks_stop_a_wrong_or_unfinished_value(change, field, issue):
@@ -166,14 +166,15 @@ def test_a_ready_draft_has_no_unfilled_gap_and_the_word_file_says_exactly_the_pr
                       + [c.text for t in doc.tables for row in t.rows for c in row.cells])
     for line in plain_text(result["preview"]):
         assert line in words, line
-    assert doc.sections[0].header.paragraphs[0].text == "DRAFT · PENDING REVIEW"
+    assert doc.sections[0].header.paragraphs[0].text.endswith("\tDRAFT · PENDING REVIEW")
 
 
 def test_fixed_wording_is_never_changed_by_field_values():
     a = plain_text(run(ENTERED)["preview"])
     b = plain_text(run(ENTERED | {"audit_scope": {"value": "Audit of cold chain storage"}})["preview"])
     changed = [(x, y) for x, y in zip(a, b) if x != y]
-    assert len(a) == len(b) and len(changed) == 1 and "cold chain" in changed[0][1]
+    # the scope appears in the summary and the audit table, and nowhere else changes
+    assert len(a) == len(b) and len(changed) == 2 and all("cold chain" in y for _, y in changed)
 
 
 def _segments(block):
@@ -183,6 +184,8 @@ def _segments(block):
         return [s for i in block["items"] for s in i]
     if block["kind"] == "signatures":
         return [s for p in block["parties"] for v in p.values() for s in v]
+    if block["kind"] == "grid":   # built from the work breakdown, not from field gaps
+        return []
     return block["segments"]
 
 

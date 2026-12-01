@@ -11,7 +11,7 @@ import { REGION_NAME, STATE_TEXT, typeLabel, type LibraryEntry, type RegionState
 // type, area, approval status, region and date of last review, combined (LIB-04). Search and type are
 // always in view; the other filters open from the Filters button, which counts the ones in use.
 
-const select = "h-10 w-full appearance-none rounded-lg border border-line-strong bg-white pl-3 pr-9 text-sm text-strong focus:border-brand";
+const select = "h-10 w-full appearance-none rounded-lg border border-line-strong bg-card pl-3 pr-9 text-sm text-strong focus:border-brand";
 
 function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
@@ -85,13 +85,13 @@ export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
           <span className="sr-only">Search the knowledge packs</span>
           <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted" strokeWidth={1.75} />
           <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search titles, wording, questions and requirements"
-            className="h-11 w-full rounded-lg border border-line-strong bg-white pl-11 pr-3 text-base text-strong placeholder:text-faint focus:border-brand" />
+            className="h-11 w-full rounded-lg border border-line-strong bg-card pl-11 pr-3 text-base text-strong placeholder:text-faint focus:border-brand" />
         </label>
         {types.length > 1 && (
-          <div role="group" aria-label="Document type" className="inline-flex gap-1 rounded-lg border border-line bg-white p-1">
+          <div role="group" aria-label="Document type" className="inline-flex gap-1 rounded-lg border border-line bg-card p-1">
             {tabs.map(([id, label]) => (
               <button key={id || "all"} type="button" aria-pressed={type === id} onClick={() => setType(id)}
-                className={`inline-flex h-9 items-center rounded-md px-3 text-sm ${type === id ? "bg-sunken font-semibold text-strong" : "font-medium text-muted hover:text-strong"}`}>
+                className={`inline-flex h-9 items-center rounded-md px-3 text-sm ${type === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>
                 {label}
               </button>
             ))}
@@ -105,7 +105,7 @@ export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
       </div>
 
       {open && (
-        <div id="pack-filters" className="flex flex-wrap gap-4 rounded-card border border-line bg-white p-4">
+        <div id="pack-filters" className="flex flex-wrap gap-4 rounded-card border border-line bg-card p-4">
           <Select label="Approval status" value={state} onChange={(v) => setState(v as RegionState | "")}>
             <option value="">Any status</option>
             {(Object.keys(STATE_TEXT) as RegionState[]).map((s) => <option key={s} value={s}>{STATE_TEXT[s]}</option>)}
@@ -135,15 +135,15 @@ export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
       )}
 
       {!shown.length ? (
-        <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-line bg-white px-6 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-line bg-card px-6 py-10 text-center">
           <p className="text-sm text-muted">No pack matches. Clear a filter or search for other words.</p>
           <button type="button" onClick={() => { clear(); setType(""); }} className="text-sm font-semibold text-brand-text hover:underline">Show every pack</button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-line bg-white">
+        <div className="overflow-x-auto rounded-card border border-line bg-card">
           <table className="w-full min-w-[48rem] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs font-semibold text-faint">
+              <tr className="whitespace-nowrap border-b border-line bg-page text-left text-xs font-semibold text-ink-2">
                 <th scope="col" className={`${cell} py-3`}>Pack</th>
                 <th scope="col" className={`${cell} py-3`}>Type</th>
                 <th scope="col" className={`${cell} py-3`}>Sign-off by region</th>

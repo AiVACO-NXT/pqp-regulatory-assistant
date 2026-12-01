@@ -53,7 +53,7 @@ function BodyBlock({ kind, text }: { kind: string; text: string }) {
       return (
         <div className="overflow-x-auto rounded-lg border border-line-soft">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="bg-page/70"><tr>{t.header.map((h, i) => <th key={i} scope="col" className="border-b border-line-soft px-3 py-2 text-xs font-semibold text-muted"><Fill text={h} /></th>)}</tr></thead>
+            <thead className="bg-page"><tr>{t.header.map((h, i) => <th key={i} scope="col" className="border-b border-line-soft px-3 py-2 text-xs font-semibold text-ink-2"><Fill text={h} /></th>)}</tr></thead>
             <tbody className="divide-y divide-line-soft">{t.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-3 py-2 align-top"><Fill text={c} /></td>)}</tr>)}</tbody>
           </table>
         </div>
@@ -102,7 +102,7 @@ export function PackView({ pack, initialTab, notice }: { pack: LibraryPack; init
   const comment = (t: Target) => { setTarget(t); composer.current?.focus(); };
   const Comment = ({ kind, id, label, reveal = false }: Target & { reveal?: boolean }) => pack.can_act ? (
     <button type="button" onClick={() => comment({ kind, id, label })} aria-label={`Comment on ${label}`} title="Comment on this"
-      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-semibold text-brand-text ring-1 ring-inset ring-brand/30 hover:bg-brand-soft ${reveal ? "lg:absolute lg:right-2 lg:top-2 lg:opacity-0 lg:shadow-card lg:focus-visible:opacity-100 lg:group-hover:opacity-100" : ""}`}>
+      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-card px-2.5 text-xs font-semibold text-brand-text ring-1 ring-inset ring-brand/30 hover:bg-brand-soft ${reveal ? "lg:absolute lg:right-2 lg:top-2 lg:opacity-0 lg:shadow-card lg:focus-visible:opacity-100 lg:group-hover:opacity-100" : ""}`}>
       <MessageSquarePlus aria-hidden="true" className="size-3.5" /> Comment
     </button>
   ) : null;
@@ -193,17 +193,17 @@ function DocumentTab({ pack, target, openOn, Comment }: {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="View" className="inline-flex gap-1 rounded-[10px] border border-line bg-white p-1">
+          <div role="group" aria-label="View" className="inline-flex gap-1 rounded-[10px] border border-line bg-card p-1">
             {([["template", "Template"], ["example", "Worked example"]] as const).map(([id, label]) => (
               <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}
-                className={`h-8 rounded-md px-3 text-sm ${mode === id ? "bg-sunken font-semibold text-strong" : "font-medium text-muted hover:text-strong"}`}>{label}</button>
+                className={`h-8 rounded-md px-3 text-sm ${mode === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>{label}</button>
             ))}
           </div>
           {mode === "template" && sections.length > 0 && (
             <label className="inline-flex items-center gap-2 text-sm text-muted">
               Jump to
               <select defaultValue="" onChange={(e) => { document.getElementById(e.target.value)?.scrollIntoView({ block: "start" }); e.target.value = ""; }}
-                className="h-9 max-w-[16rem] rounded-lg border border-line-strong bg-white px-2 text-sm font-medium text-strong">
+                className="h-9 max-w-[16rem] rounded-lg border border-line-strong bg-card px-2 text-sm font-medium text-strong">
                 <option value="" disabled>Section…</option>
                 {sections.map((sec) => {
                   const n = sectionOpen(sec);
@@ -217,7 +217,7 @@ function DocumentTab({ pack, target, openOn, Comment }: {
           {mode === "example" && (
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               {pack.regions.length > 1 && (
-                <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-white pl-3 pr-1 text-sm text-muted shadow-card">
+                <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-card pl-3 pr-1 text-sm text-muted shadow-card">
                   <Globe aria-hidden="true" className="size-4" strokeWidth={1.75} /> Client in
                   <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-7 bg-transparent pr-1 font-semibold text-strong">
                     {pack.regions.map((r) => <option key={r} value={r}>{pack.region_names[r] ?? r}</option>)}
@@ -232,7 +232,7 @@ function DocumentTab({ pack, target, openOn, Comment }: {
         </div>
 
         {mode === "example" ? <ExampleView key={region} pack={pack} region={region} /> : (
-          <article className="overflow-hidden rounded-card border border-line bg-white shadow-lift">
+          <article className="overflow-hidden rounded-card border border-line bg-card shadow-lift">
             <div className="flex flex-wrap justify-between gap-2 border-b border-line-soft bg-page/60 px-6 py-3 text-xs text-faint sm:px-10">
               <span>Template · {pack.code} version {pack.version}</span>
               {pack.can_act && <span>Point at any paragraph to comment on it</span>}
@@ -326,7 +326,7 @@ function ExampleView({ pack, region }: { pack: LibraryPack; region: string }) {
   useEffect(load, [load]);
   if (!example) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-white px-6 py-12 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-card px-6 py-12 text-center">
         {error ? (
           <>
             <p role="alert" className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>
@@ -489,7 +489,7 @@ function CommentsTab({ pack, onNew }: { pack: LibraryPack; onNew: () => void }) 
         <div role="group" aria-label="Show" className="inline-flex flex-wrap gap-1 rounded-lg bg-sunken p-0.5">
           {([["open", "Open"], ["accepted", "Accepted"], ["not_accepted", "Not accepted"], ["resolved", "Resolved"], ["all", "All"]] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={show === id} onClick={() => setShow(id)}
-              className={`h-7 rounded-md px-2.5 text-xs ${show === id ? "bg-white font-semibold text-strong shadow-card" : "font-medium text-muted hover:text-strong"}`}>
+              className={`h-7 rounded-md px-2.5 text-xs ${show === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>
               {label} {id === "all" ? pack.feedback.length : counts[id]}
             </button>
           ))}
@@ -620,7 +620,7 @@ function ReferencesPanel({ pack }: { pack: LibraryPack }) {
       {pack.can_act && (
         <form action={`/library/${pack.id}/references`} method="post" encType="multipart/form-data" className="flex flex-col gap-2">
           <label className="flex cursor-pointer flex-col items-center gap-3 rounded-[10px] border border-dashed border-line-strong bg-page/60 px-4 py-5 text-center text-sm text-muted focus-within:border-brand hover:bg-page">
-            <span className="inline-flex size-10 items-center justify-center rounded-[10px] border border-line bg-white text-muted shadow-card">
+            <span className="inline-flex size-10 items-center justify-center rounded-[10px] border border-line bg-card text-muted shadow-card">
               <Upload aria-hidden="true" className="size-5" strokeWidth={1.75} />
             </span>
             <span>{file ? <span className="font-semibold text-strong">{file}</span> : <><span className="font-semibold text-brand-text">Choose a model file</span> to upload</>}</span>

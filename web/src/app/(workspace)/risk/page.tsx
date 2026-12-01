@@ -42,9 +42,9 @@ async function Register() {
         <Stat value={risks.filter((r) => r.after.rpn >= 40).length} label="High after measures" caption="RPN 40 or more" tone="ok" />
         <Stat value={top.after.rpn} label="Highest residual" caption={`${top.id}: ${top.failure}`} />
       </div>
-      <div className="overflow-x-auto rounded-card border border-line bg-white shadow-card">
+      <div className="overflow-x-auto rounded-card border border-line bg-card shadow-card">
         <table className="w-full min-w-[960px] text-left text-sm">
-          <thead className="border-b border-line-soft text-xs text-faint">
+          <thead className="border-b border-line-soft bg-page text-xs text-ink-2">
             <tr>
               <th className="px-4 py-2.5">#</th><th className="px-2">Failure mode and effect</th><th className="px-2 text-center">S</th>
               <th className="px-2 text-center">Before<br /><span className="normal-case">O × D → RPN</span></th>

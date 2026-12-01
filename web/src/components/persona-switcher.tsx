@@ -43,7 +43,7 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
         <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-nav-muted group-data-[collapsed=true]/sidebar:hidden" />
       </button>
       <div id={id} ref={popover} popover="auto" aria-label="Demo roles"
-        className="fixed inset-auto bottom-3 left-3 m-0 max-h-[min(24rem,calc(100dvh-6rem))] w-[min(19rem,calc(100vw-1.5rem))] overflow-y-auto rounded-card border border-line bg-white p-2 text-body shadow-lift lg:bottom-17">
+        className="fixed inset-auto bottom-3 left-3 m-0 max-h-[min(24rem,calc(100dvh-6rem))] w-[min(19rem,calc(100vw-1.5rem))] overflow-y-auto rounded-card border border-line bg-card p-2 text-body shadow-lift lg:bottom-17">
         <div className="border-b border-line-soft px-3 pb-2 pt-1">
           <p className="text-sm font-semibold text-strong">Switch demo role</p>
           {scope && <p className="mt-0.5 text-xs text-muted">{scope}</p>}
@@ -73,7 +73,7 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
           <Overlay>
             <div role="status" aria-live="polite"
               className="fixed inset-0 z-40 flex items-center justify-center bg-page/60 backdrop-blur-[2px] motion-safe:animate-fade-in">
-              <div className="flex items-center gap-3 rounded-card border border-line bg-white px-5 py-4 text-strong shadow-lift">
+              <div className="flex items-center gap-3 rounded-card border border-line bg-card px-5 py-4 text-strong shadow-lift">
                 <Spinner className="size-5 text-brand" />
                 <div>
                   <p className="font-semibold">Switching to {target.name}</p>

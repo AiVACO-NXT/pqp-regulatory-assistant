@@ -76,7 +76,7 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
           return (
             <Link key={p.label} href={p.filter ? `/runs?filter=${p.filter}` : "/runs"} aria-current={active ? "page" : undefined}
               className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                active ? "bg-ink text-white" : "border border-line bg-white text-body hover:border-line-strong"}`}>
+                active ? "bg-ink text-white" : "border border-line bg-card text-body hover:border-line-strong"}`}>
               <LinkPending />
               {p.label} <span className={active ? "text-white/60" : "text-faint"}>{counts[p.filter ?? "all"]}</span>
             </Link>
@@ -91,7 +91,7 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
           {runs.map((run) => (
             <li key={run.seq}>
               <Link href={`/runs/${run.seq}`}
-                className="flex flex-col gap-2 rounded-card border border-line bg-white p-4 shadow-card transition-shadow hover:shadow-lift sm:flex-row sm:items-center sm:gap-4">
+                className="flex flex-col gap-2 rounded-card border border-line bg-card p-4 shadow-card transition-shadow hover:shadow-lift sm:flex-row sm:items-center sm:gap-4">
                 <LinkPending />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-strong">{run.question}</p>
@@ -114,7 +114,7 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             {page > 1 && (
-              <Link href={pageHref(filter, page - 1)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-medium text-body hover:border-line-strong">
+              <Link href={pageHref(filter, page - 1)} className="rounded-lg border border-line bg-card px-3 py-1.5 font-medium text-body hover:border-line-strong">
                 <LinkPending />
                 <LinkArrow direction="left" /> Previous
               </Link>
@@ -122,12 +122,12 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <Link key={n} href={pageHref(filter, n)} aria-current={n === page ? "page" : undefined}
                 className={`min-w-9 rounded-lg px-2.5 py-1.5 text-center font-medium ${
-                  n === page ? "bg-ink text-white" : "border border-line bg-white text-body hover:border-line-strong"}`}>
+                  n === page ? "bg-ink text-white" : "border border-line bg-card text-body hover:border-line-strong"}`}>
                 <LinkPending />{n}
               </Link>
             ))}
             {page < pages && (
-              <Link href={pageHref(filter, page + 1)} className="rounded-lg border border-line bg-white px-3 py-1.5 font-medium text-body hover:border-line-strong">
+              <Link href={pageHref(filter, page + 1)} className="rounded-lg border border-line bg-card px-3 py-1.5 font-medium text-body hover:border-line-strong">
                 <LinkPending />
                 Next <LinkArrow />
               </Link>

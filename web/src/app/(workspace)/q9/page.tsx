@@ -11,7 +11,7 @@ export default function Q9Page() {
       <PageHeader eyebrow="ICH Q9 alignment" title="How the assistant applies ICH Q9.">
         How the assistant applies ICH Q9(R1) Quality Risk Management. Each quote is checked against the guideline in the document library; counts are live from the audit trail.
       </PageHeader>
-      <div className="rounded-card border border-line bg-white p-4 text-sm leading-relaxed text-body shadow-card">
+      <div className="rounded-card border border-line bg-card p-4 text-sm leading-relaxed text-body shadow-card">
         <span className="font-semibold text-strong">What this page is, and is not.</span> Built from the rules the assistant runs. It is not a compliance claim: QA confirms it when validating the system for its intended use.
       </div>
       <Suspense fallback={<Skeleton lines={6} />}>
@@ -57,7 +57,7 @@ async function Alignment() {
       <Card title="One scale: the consequence tier">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-xs text-faint">
+            <thead className="text-xs text-ink-2">
               <tr><th className="py-2 pr-4">Tier</th><th className="pr-4">Risk</th><th className="pr-4">What it covers</th>
                 <th className="pr-4">Formality</th><th className="pr-4">Who has to look</th><th className="pr-4">Route</th><th>Now</th></tr>
             </thead>
@@ -82,7 +82,7 @@ async function Alignment() {
         <Card title="Where every question ended up">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-center text-sm">
-              <thead className="text-xs text-faint">
+              <thead className="text-xs text-ink-2">
                 <tr><th className="py-2 text-left">Tier</th>{SHOWN.map((o) => <th key={o} className="px-1 font-medium">{STATUS[o].title.split(" ").slice(0, 3).join(" ")}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-line-soft">

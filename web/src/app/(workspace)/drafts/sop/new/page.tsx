@@ -61,7 +61,7 @@ async function NewSopDraft({ searchParams }: { searchParams: PageProps<"/drafts/
           : "Answer with the client's facts and decisions. The procedure text comes from the approved template; AI writes none of it."}
       </PageHeader>
       {original?.review?.reason && (
-        <div className="rounded-xl border border-line bg-white p-4 text-sm text-body">
+        <div className="rounded-xl border border-line bg-card p-4 text-sm text-body">
           <p className="font-semibold text-strong">Reviewer’s reason</p>
           <p>{original.review.reason}</p>
         </div>

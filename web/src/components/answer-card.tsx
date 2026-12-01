@@ -41,7 +41,7 @@ export function AnswerCard({ run, viewerId }: { run: RunDetail; viewerId: string
   const counted = run.checks.filter((c) => c.status !== "skip").length;
 
   return (
-    <article className="overflow-hidden rounded-card border border-line bg-white shadow-card">
+    <article className="overflow-hidden rounded-card border border-line bg-card shadow-card">
       <header className={`px-5 py-3 sm:px-6 ${TONE_PILL[status.tone]}`}>
         <p className="flex items-center gap-2 font-semibold">
           <StatusIcon aria-hidden="true" className="size-4 shrink-0" /> {status.title}

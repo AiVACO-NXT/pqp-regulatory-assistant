@@ -30,11 +30,11 @@ function Runs({ runs, show }: { runs: DiffRun[]; show: "both" | "before" | "afte
 function Side({ before, after, from, to }: { before: React.ReactNode; after: React.ReactNode; from: string; to: string }) {
   return (
     <div className="grid gap-px overflow-hidden rounded-lg border border-line-soft bg-line-soft sm:grid-cols-2">
-      <div className="bg-white">
+      <div className="bg-card">
         <p className="flex items-center gap-2 bg-fail-bg/60 px-4 py-2 text-xs font-semibold text-fail-text"><Minus aria-hidden="true" className="size-3.5" />{from}</p>
         <p className="px-4 py-3 text-sm leading-6 text-body">{before ?? <span className="text-faint">Not in this version</span>}</p>
       </div>
-      <div className="bg-white">
+      <div className="bg-card">
         <p className="flex items-center gap-2 bg-ok-bg/60 px-4 py-2 text-xs font-semibold text-ok-text"><Plus aria-hidden="true" className="size-3.5" />{to}</p>
         <p className="px-4 py-3 text-sm leading-6 text-body">{after ?? <span className="text-faint">Not in this version</span>}</p>
       </div>
