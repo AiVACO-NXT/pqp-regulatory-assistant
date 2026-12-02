@@ -107,9 +107,10 @@ export function PackView({ pack, initialTab, notice }: { pack: LibraryPack; init
     </button>
   ) : null;
 
+  const asks = pack.kind === "sop" || pack.kind === "tpl";   // the audit pack and training topics ask no questions
   const tabs: [Tab, string, LucideIcon, number | null][] = [
     ["document", "Document", FileText, null],
-    ["questions", "Questions", CircleHelp, pack.questions.length],
+    ...(asks ? [["questions", "Questions", CircleHelp, pack.questions.length] as [Tab, string, LucideIcon, number]] : []),
     ["requirements", "Requirements", Scale, pack.requirements.length],
     ["comments", "Comments", MessageSquare, open.length],
     ["details", "References and details", Layers, null],
@@ -179,11 +180,11 @@ function DocumentTab({ pack, target, openOn, Comment }: {
   const steps = pack.template.steps ?? [];
   const active = (kind: string, id: string) => target.kind === kind && target.id === id;
   const sectionOpen = (s: (typeof sections)[number]) => openOn("section", s.id) + s.blocks.reduce((n, b) => n + openOn("wording", b.id), 0);
-  const block = (kind: string, id: string, label: string, children: React.ReactNode, meta?: React.ReactNode) => (
-    <div className={`group relative -mx-3 flex flex-col gap-1.5 rounded-lg px-3 py-2 ${active(kind, id) ? "bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]" : "hover:bg-page"}`}>
+  const block = (kind: string, id: string, label: string, children: React.ReactNode, meta?: React.ReactNode, commentable = true) => (
+    <div className={`group relative -mx-3 flex flex-col gap-1.5 rounded-lg px-3 py-2 ${commentable && active(kind, id) ? "bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]" : commentable ? "hover:bg-page" : ""}`}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1 text-base leading-7 text-body">{children}</div>
-        <Comment kind={kind} id={id} label={label} reveal />
+        {commentable && <Comment kind={kind} id={id} label={label} reveal />}
       </div>
       {meta}
     </div>
@@ -213,7 +214,13 @@ function DocumentTab({ pack, target, openOn, Comment }: {
               </select>
             </label>
           )}
-          {mode === "example" && <p className="text-sm text-muted">The template filled in for a fictional client, so you can read it as a client would.</p>}
+          {mode === "example" && (
+            <p className="text-sm text-muted">
+              {pack.kind === "aud" ? "Every audit document for a fictional site, from programme to CAPA form, as an auditor would use them."
+                : pack.kind === "trn" ? "The deck as a trainer would present it: every slide, its speaker notes and the quiz."
+                : "The template filled in for a fictional client, so you can read it as a client would."}
+            </p>
+          )}
           {mode === "example" && (
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               {pack.regions.length > 1 && (
@@ -225,7 +232,8 @@ function DocumentTab({ pack, target, openOn, Comment }: {
                 </label>
               )}
               <a href={`/library/${pack.id}/example?region=${region}`} className={btn.small}>
-                <Download aria-hidden="true" className="size-4" strokeWidth={1.75} /> Word file
+                <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                {pack.kind === "aud" ? "All documents (zip)" : pack.kind === "trn" ? "PowerPoint deck" : "Word file"}
               </a>
             </div>
           )}
@@ -298,12 +306,19 @@ function DocumentTab({ pack, target, openOn, Comment }: {
 
               {pack.template.body && (
                 <section className="flex flex-col gap-1">
-                  {pack.template.body.map((b) => (
-                    <div key={b.id}>
-                      {block("wording", b.id, b.text.replace(/\{\{([^}|]+)[^}]*\}\}/g, "$1").slice(0, 90), <BodyBlock kind={b.kind} text={b.text} />,
-                        openOn("wording", b.id) > 0 && <div className="flex flex-wrap items-center gap-2 text-xs text-faint"><OpenCount n={openOn("wording", b.id)} /></div>)}
-                    </div>
-                  ))}
+                  {pack.template.body.map((b) => {
+                    // a block names the item it is about (the audit pack, training topics); otherwise it is its own wording
+                    const t = b.target === undefined
+                      ? { kind: "wording", id: b.id, label: b.text.replace(/\{\{([^}|]+)[^}]*\}\}/g, "$1").slice(0, 90) }
+                      : b.target;
+                    const n = t ? openOn(t.kind, t.id) : 0;
+                    return (
+                      <div key={b.id}>
+                        {block(t?.kind ?? "", t?.id ?? b.id, t?.label ?? "", <BodyBlock kind={b.kind} text={b.text} />,
+                          n > 0 && <div className="flex flex-wrap items-center gap-2 text-xs text-faint"><OpenCount n={n} /></div>, t !== null)}
+                      </div>
+                    );
+                  })}
                 </section>
               )}
             </div>

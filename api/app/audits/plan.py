@@ -72,7 +72,7 @@ def plan_docx(content: dict, *, auditee: str, site: str, client: str, reference:
     remote = mode.lower().startswith("remote")
     span = start.isoformat() if end == start else f"{start.isoformat()} to {end.isoformat()}"
     doc = _doc(f"Audit plan · {auditee or content['site_type_title']}", reference or "Audit plan",
-               f"Audit plan · {auditee} · {span}")
+               f"Audit plan · {auditee} · {span}", content.get("notice", scope.notice()))
     doc.add_paragraph("Audit plan", style="Title")
     _kv_table(doc, [("Client", client), ("Auditee", auditee), ("Site", site), ("Audit reference", reference),
                     ("Dates", span), ("Mode", mode), ("Lead auditor", lead), ("Other auditors", auditors),

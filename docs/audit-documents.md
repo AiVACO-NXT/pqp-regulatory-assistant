@@ -114,8 +114,14 @@ workbook, so editing the requirement text in Excel cannot change what the report
 - The letter lists the observations and asks for a CAPA plan on the CAPA response form, which has one table
   per observation (root cause, correction, corrective and preventive action, owner, date, effectiveness check).
 
-The grading scale, response times, conclusions and letter wording are authored, so `audit.yaml` is
-`sme_review` and every document carries its notice until an expert approves it.
+The grading scale, response times, conclusions and the fixed wording of the report, letter and CAPA form
+(`letter` in `audit.yaml`) are authored. They are reviewed in the knowledge pack library as the audit pack
+`aud.audit`, with the audit areas, kinds of site and the programme and plan rules. Every document carries the
+draft notice until an SME approves the current version there.
+
+The requirements come from the SOP packs, which are approved separately for each market. On the checklist, a
+topic whose pack is not approved for the site's markets is marked "pack not SME-approved", and the notice says
+so. The report and letter carry the same note when an observation quotes such a pack.
 
 ## Checks
 
@@ -128,7 +134,12 @@ These check that:
 - a distributor gets GDP and not manufacturing GMP;
 - the workbook reads back what was written;
 - the report orders observations and sets response dates;
-- an unready checklist is refused with every problem listed.
+- an unready checklist is refused with every problem listed;
+- the letter's fixed sentences come from the audit pack;
+- topics whose pack is not approved are marked, and the notice says so.
+
+With the database (`RUN_DB_TESTS=1 uv run pytest -q tests/test_library_db.py`): the audit pack is reviewed in
+the library like any pack, and approving it removes the draft notice.
 
 ## Known gaps
 

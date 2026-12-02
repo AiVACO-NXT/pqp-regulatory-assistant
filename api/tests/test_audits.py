@@ -167,3 +167,27 @@ def test_the_plan_fits_the_days_and_ends_with_the_closing_meeting(sterile):
     assert {a["title"] for a in sterile["areas"]} <= covered
     one_day = plan.agenda(scope.build("distributor", ["GB"]), date(2027, 3, 2), date(2027, 3, 2), remote=True)
     assert not any(r["what"] == "Tour of the site" for r in one_day) and one_day[-1]["to"] <= "17:00"
+
+
+def test_the_letter_wording_comes_from_the_audit_pack(sterile):
+    refs = _refs(sterile)
+    a = report.assemble(checklist.read(checklist.build(sterile, fields=FIELDS, answers={refs[0]: ("Major", "Gap.", "")})),
+                        today=TODAY)
+    letter = "\n".join(p.text for p in Document(io.BytesIO(report.letter_docx(a))).paragraphs)
+    said = scope.config()["letter"]
+    assert scope.fill(said["thanks_for_client"], client="Bluefield Therapeutics, Inc") in letter
+    assert scope.fill(said["capa_request"], last_due="2026-12-31") in letter
+    assert "{{" not in letter
+
+
+def test_topics_whose_pack_is_not_approved_are_marked_and_the_notice_says_so():
+    content = scope.build("distributor", ["GB"])
+    first = content["areas"][0]["topics"][0]["type"]
+    others = {t["type"] for a in content["areas"] for t in a["topics"]} - {first}
+    scope.mark_approvals(content, audit_approved=True, approved_packs=others)
+    assert content["notice"] == " ".join(scope.config()["pack_notice"].split())
+    cells = checklist._sheet_cells(checklist.build(content), "Checklist")
+    marked = [v for v in cells.values() if isinstance(v, str) and v.endswith("pack not SME-approved")]
+    assert marked == [next(v for v in cells.values() if isinstance(v, str) and v.endswith(f"({first})  ·  pack not SME-approved"))]
+    scope.mark_approvals(content, audit_approved=True, approved_packs=others | {first})
+    assert content["notice"] == ""

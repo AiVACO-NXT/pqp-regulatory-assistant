@@ -1114,7 +1114,9 @@ def library_example(pack_id: str, req: LibraryExample) -> dict:
 @app.post("/library/packs/{pack_id}/example.docx")
 def library_example_docx(pack_id: str, req: LibraryExample) -> Response:
     name, content = _library(False, library.example_docx, req.persona, pack_id, req.region, req.layout)
-    return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    media = {"zip": "application/zip", "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation"}
+    return Response(content, media_type=media.get(name.rsplit(".", 1)[-1],
+                                                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
                     headers={"content-disposition": f'attachment; filename="{name}"'})
 
 

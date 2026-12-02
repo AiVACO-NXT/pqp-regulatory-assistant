@@ -26,6 +26,23 @@ def config() -> dict:
     return data
 
 
+def notice(*, approved: bool = False, unapproved_packs: bool = False) -> str:
+    """The notice on every audit document: the draft notice until an SME approves the audit pack (aud.audit) in
+    the knowledge pack library, and a note when some of the SOP packs quoted are not yet approved."""
+    parts = [] if approved else [" ".join(config()["notice"].split())]
+    if unapproved_packs:
+        parts.append(" ".join(config()["pack_notice"].split()))
+    return " ".join(parts)
+
+
+def fill(text: str, **values: str) -> str:
+    """Authored wording with its {{name}} fill-ins replaced."""
+    out = " ".join(text.split())
+    for k, v in values.items():
+        out = out.replace("{{" + k + "}}", v)
+    return out
+
+
 def site_types() -> dict[str, dict]:
     return {s["id"]: s for s in config()["site_types"]}
 
@@ -103,8 +120,9 @@ def build(site_type: str, markets: list[str], area_ids: list[str] | None = None,
                     continue
                 seen.add(norm)
                 reqs.append(r)
-            if reqs:
-                topics.append({"type": type_id, "title": got["title"], "records": got["records"], "requirements": reqs})
+            if reqs:   # `approved`: the caller sets it from the library (mark_approvals)
+                topics.append({"type": type_id, "title": got["title"], "records": got["records"], "requirements": reqs,
+                               "approved": None})
         out_areas.append({"id": aid, "title": area["title"], "topics": topics})
     n = 0
     for a in out_areas:
@@ -115,8 +133,19 @@ def build(site_type: str, markets: list[str], area_ids: list[str] | None = None,
                 n += 1
                 r["ref"] = f"{a['id']}-{k:03d}"
     return {"site_type": site_type, "site_type_title": site_types()[site_type]["title"], "markets": prof["markets"],
-            "profile": prof, "areas": out_areas, "count": n, "packs": pack_shas,
+            "profile": prof, "areas": out_areas, "count": n, "packs": pack_shas, "notice": notice(),
             "config": {"version": config()["version"], "sha256": config()["_sha"], "status": config()["status"]}}
+
+
+def mark_approvals(content: dict, *, audit_approved: bool, approved_packs: set[str]) -> dict:
+    """Mark each topic whose SOP pack is SME-approved for the site's markets, and set the notice to match."""
+    for a in content["areas"]:
+        for t in a["topics"]:
+            t["approved"] = t["type"] in approved_packs
+    some_not = any(t["approved"] is False for a in content["areas"] for t in a["topics"])
+    content["notice"] = notice(approved=audit_approved, unapproved_packs=some_not)
+    content["config"]["status"] = "approved" if audit_approved else content["config"]["status"]
+    return content
 
 
 def requirement(key: str) -> dict | None:

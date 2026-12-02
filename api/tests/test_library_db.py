@@ -208,3 +208,64 @@ def test_feedback_shows_the_version_in_which_its_item_changed(conn, monkeypatch)
     v2 = library.ensure_version(conn, QRM)["version_no"]
     changed = library.item_changes_since(conn, QRM, library.feedback(conn, QRM))
     assert changed[fb["id"]] == v2 and other["id"] not in changed and v2 == v1 + 1
+
+
+# --- the audit pack and the core training topics (app/library_kinds.py) -----------------------------------
+
+AUD, GX1 = "aud.audit", "trn.GX-01"
+
+
+def test_the_audit_pack_and_training_topics_are_reviewed_like_any_pack(conn):
+    from app.audits import scope
+    packs = {p["id"]: p for p in library.library(conn, OTHER)}
+    assert packs[AUD]["regions"] == ["ALL"] and packs[GX1]["doc_type"] == "Training topic"
+    detail = library.pack_detail(conn, OTHER, AUD)
+    targets = {(b["target"]["kind"], b["target"]["id"]) for b in detail["template"]["body"] if b["target"]}
+    assert {("grade", "critical"), ("wording", "letter.capa_request"), ("site", "distributor")} <= targets
+    assert [r["id"] for r in detail["requirements"]] == scope.config()["programme"]["basis"]
+    out = library.add_feedback(conn, SME, AUD, "grade", "major", "Say what a combination of minors means.", None)
+    assert next(f for f in library.feedback(conn, AUD) if f["id"] == out["id"])["item_label"] == "Major"
+    name, data = library.example_docx(conn, OTHER, AUD, "ALL", None)
+    assert name.endswith(".zip") and data[:2] == b"PK"
+    example = library.worked_example(conn, OTHER, GX1, "ALL", None)
+    assert example["preview"][0]["segments"][0]["text"] == "GMP and GDP awareness"
+    assert library.example_docx(conn, OTHER, GX1, "ALL", None)[0].endswith(".pptx")
+
+
+def _text_of_sheet(data: bytes, sheet: str) -> str:
+    from app.audits import checklist
+    return " ".join(str(v) for v in checklist._sheet_cells(data, sheet).values())
+
+
+def _pptx_text(data: bytes) -> str:
+    import io
+    from pptx import Presentation
+    return " ".join(sh.text_frame.text for s in Presentation(io.BytesIO(data)).slides for sh in s.shapes if sh.has_text_frame)
+
+
+def test_approving_the_audit_pack_and_a_topic_removes_their_draft_notices(conn):
+    from app.audits import scope
+    from app.audits import service as audits
+    from app.training import service as training
+    draft = scope.notice()
+    choice = dict(site_type="distributor", markets=["GB"], areas=[], qp_certification=False, client="", auditee="Example",
+                  site="", reference="EX-1")
+    assert audits.options(conn, SME)["notice"] == draft
+    assert draft in _text_of_sheet(audits.checklist_file(conn, SME, **choice)[1], "Audit")
+    assert "DRAFT · PENDING REVIEW" in _pptx_text(training.topic_file(conn, SME, "GX-01")[1])
+
+    library.decide(conn, SME, AUD, library.ensure_version(conn, AUD)["version_no"], ["ALL"], "approved", PASSWORD, None)
+    library.decide(conn, SME, GX1, library.ensure_version(conn, GX1)["version_no"], ["ALL"], "approved", PASSWORD, None)
+    opts = audits.options(conn, SME)
+    assert opts["status"] == "approved" and opts["notice"] == ""
+    sheet = _text_of_sheet(audits.checklist_file(conn, SME, **choice)[1], "Checklist")
+    audit_sheet = _text_of_sheet(audits.checklist_file(conn, SME, **choice)[1], "Audit")
+    assert draft not in audit_sheet
+    # a topic quoting a pack that is not approved for GB stays marked, and the notice says so
+    held = library.current_approvals(conn, [f"sop.{t}" for t in ("QS-01", "DS-01")])
+    for t in ("QS-01", "DS-01"):
+        if not library.approved_for(held[f"sop.{t}"], ["GB"]):
+            assert f"({t})  ·  pack not SME-approved" in sheet and "not yet approved by an SME" in audit_sheet
+    deck = _pptx_text(training.topic_file(conn, SME, "GX-01")[1])
+    assert "DRAFT · PENDING REVIEW" not in deck
+    assert next(t for t in training.catalogue(conn, SME) if t["id"] == "GX-01")["status"] == "approved"

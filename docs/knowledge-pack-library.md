@@ -7,8 +7,8 @@
 ## Purpose
 
 A library, inside PQP's workspace, of every document template ("knowledge pack") that needs approval
-from a subject-matter expert (SME) before PQP relies on it: SOP packs, statement-of-work templates, and
-later audit reports, CAPA plans, QP release packs and other document types. SMEs review each pack
+from a subject-matter expert (SME) before PQP relies on it: SOP packs, statement-of-work templates, the
+audit pack, the core training topics, and later QP release packs and other document types. SMEs review each pack
 through a worked example and the questions it asks, give feedback, upload reference templates, and
 approve it. PQP improves and standardises its templates from that feedback.
 
@@ -154,4 +154,32 @@ Stages 1 and 2 are built: `api/app/library.py`, migration `013_knowledge_pack_li
 | CHG-01 to CHG-05 | Not yet (stage 3) |
 
 An SME needs a signing password before signing: `uv run python -m app.review_cli set-password <id>`.
+
+### Kinds of pack (2 December 2026)
+
+| Kind | Pack ids | Source | Worked example |
+|---|---|---|---|
+| SOP pack | `sop.<type>` | `drafting/sop/types/<type>/` | The SOP for the fictional client, per region (screen and Word) |
+| Statement-of-work template | `tpl.<id>` | `drafting/templates/<id>.yaml` | The statement of work (screen and Word) |
+| Audit pack | `aud.audit` | `drafting/audit/audit.yaml` | Every audit document for a fictional sterile manufacturer: programme, plan, filled checklist, report, observation letter and CAPA form (screen and zip) |
+| Training topic | `trn.GX-01` to `trn.GX-08` | `drafting/training/topics/<id>.yaml` | The deck: every slide, its speaker notes and the quiz (screen and PowerPoint) |
+
+`api/app/library_kinds.py` turns the audit pack and the training topics into the library's shapes. Neither has
+content of its own for one region, so each is approved once for all regions. Neither asks questions, so its
+page has no Questions tab. Its document view puts each part on its own line, so an SME can comment on that
+item: a grade, a conclusion, a sentence of the letter, an audit area, a kind of site, a programme rule, a
+training objective, a slide or a quiz question. The fingerprint covers the file and the verified quotations it
+uses, so a change to a quoted requirement makes a new version.
+
+What approval changes:
+
+- **Audit pack approved:** the audit programme, plan, checklist, report, letter and CAPA form lose the draft
+  notice. Each checklist topic also depends on its own SOP pack. A topic whose pack is not approved for the
+  site's markets is marked "pack not SME-approved", and the notice says so. The report and letter say so too,
+  when an observation quotes such a pack.
+- **Training topic approved:** its deck loses the draft stamp, the "Draft, pending review" footer and the
+  notice, and the Training page stops showing "Pending SME review".
+
+The `status: sme_review` in these files does not change: approval is recorded in the library, against the
+version with that fingerprint, as for SOP packs.
 

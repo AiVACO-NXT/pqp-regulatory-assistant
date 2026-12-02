@@ -76,9 +76,11 @@ quotation, so the quotation shown is the one `pack_check` has verified against t
 IDs carry different extracts in different files; a topic names the file for those (`computerised:ANX11-14`),
 and the check refuses an unqualified one.
 
-Topic explanations are authored, so every topic is `sme_review`. Until an expert approves a topic, its deck
-carries a draft stamp on the title slide, "Draft, pending review" in the footer and the not-compliance-ready
-notice on the sources slide.
+Topic explanations are authored, so every topic is reviewed in the knowledge pack library (`trn.GX-01` to
+`trn.GX-08`). An SME can comment on any objective, slide or quiz question there, and read the whole deck as
+a worked example. Until an SME approves a topic's current version, its deck carries a draft stamp on the
+title slide, "Draft, pending review" in the footer and the not-compliance-ready notice on the sources slide.
+The `status: sme_review` in the file does not change: the approval is recorded in the library.
 
 Slide kinds a topic may use: `bullets`, `rule`, `columns` (two panels, `good`, `bad` or `neutral`),
 `scenario`, `table` and `steps`. Quiz items give one `right` and three `wrong` answers; the order is shuffled

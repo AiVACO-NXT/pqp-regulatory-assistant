@@ -1,4 +1,4 @@
-import { Briefcase, ChevronRight, CircleAlert, CircleCheck, Clock, FileText, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronRight, CircleAlert, CircleCheck, ClipboardCheck, Clock, FileText, GraduationCap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { REGION_NAME, STATE_SHORT, STATE_TEXT, type RegionState } from "@/lib/library";
@@ -64,7 +64,8 @@ export function IconTile({ icon: Icon, tone = "brand", size = "md" }: { icon: Lu
   );
 }
 
-export const packIcon = (kind: string): LucideIcon => (kind === "sop" ? FileText : Briefcase);
+const PACK_ICONS: Record<string, LucideIcon> = { sop: FileText, tpl: Briefcase, aud: ClipboardCheck, trn: GraduationCap };
+export const packIcon = (kind: string): LucideIcon => PACK_ICONS[kind] ?? FileText;
 
 export function LibraryHeader({ title, meta, icon, actions, children }: {
   title: string; meta?: React.ReactNode; icon?: LucideIcon; actions?: React.ReactNode; children?: React.ReactNode;

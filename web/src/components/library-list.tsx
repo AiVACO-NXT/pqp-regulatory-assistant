@@ -158,7 +158,7 @@ export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
                     <Link href={`/library/${e.id}`} className="font-semibold text-strong hover:text-brand-text hover:underline">{e.title}</Link>
                     <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted">{e.summary}</p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
-                      <span className="tabular-nums">{e.kind === "sop" ? `${e.code} · ` : ""}version {e.version}</span>
+                      <span className="tabular-nums">{e.kind === "sop" || e.kind === "trn" ? `${e.code} · ` : ""}version {e.version}</span>
                       {e.open_feedback > 0 && (
                         <span className="inline-flex items-center gap-1 font-semibold text-wait-text">
                           <MessageSquare aria-hidden="true" className="size-3.5" />{e.open_feedback} open comment{e.open_feedback === 1 ? "" : "s"}

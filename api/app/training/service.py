@@ -9,7 +9,7 @@ import re
 
 import psycopg
 
-from app import drafting
+from app import drafting, library
 from app.drafting import DraftRefused
 from app.sop import engine as sop_engine
 from app.training import deck, from_sop, topics
@@ -24,9 +24,15 @@ def _staff(conn: psycopg.Connection, persona_id: str) -> drafting.Persona:
     return p
 
 
+def _approved_topics(conn: psycopg.Connection, ids: list[str]) -> set[str]:
+    """The topics whose current version is SME-approved in the knowledge pack library (trn.<id>)."""
+    held = library.current_approvals(conn, [f"trn.{t}" for t in ids])
+    return {pid.split(".", 1)[1] for pid, regions in held.items() if library.approved_for(regions, [])}
+
+
 def catalogue(conn: psycopg.Connection, persona_id: str) -> list[dict]:
     _staff(conn, persona_id)
-    return topics.catalogue()
+    return topics.catalogue(_approved_topics(conn, list(topics.load_all())))
 
 
 def topic_file(conn: psycopg.Connection, persona_id: str, topic_id: str) -> tuple[str, bytes]:
@@ -34,7 +40,8 @@ def topic_file(conn: psycopg.Connection, persona_id: str, topic_id: str) -> tupl
     if topic_id not in topics.load_all():
         raise DraftRefused("unknown", f"No training topic called {topic_id!r}.")
     t = topics.load_all()[topic_id]
-    return f"{topic_id} {t['title']}.pptx", deck.build(topics.deck_for(topic_id))
+    approved = topic_id in _approved_topics(conn, [topic_id])
+    return f"{topic_id} {t['title']}.pptx", deck.build(topics.deck_for(topic_id, approved=approved))
 
 
 def draft_file(conn: psycopg.Connection, persona_id: str, seq: int) -> tuple[str, bytes]:

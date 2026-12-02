@@ -20,7 +20,7 @@ function message(detail: unknown, fallback: string): string {
 
 export type Example =
   | { kind: "sop"; region: string; note: string; preview: SopBlock[]; procedure: SopProcedure; ready: boolean; layout: Layout | null }
-  | { kind: "tpl"; region: string; note: string; preview: PreviewBlock[]; ready: boolean };
+  | { kind: "tpl" | "aud" | "trn"; region: string; note: string; preview: PreviewBlock[]; ready: boolean };
 
 // The worked example for a fictional client in one region, with its flowchart laid out.
 export async function workedExample(id: string, region: string): Promise<{ example: Example; error?: undefined } | { error: string }> {

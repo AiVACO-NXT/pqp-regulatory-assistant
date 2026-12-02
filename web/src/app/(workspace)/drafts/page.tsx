@@ -11,24 +11,50 @@ import { getCurrentPersona } from "@/lib/persona";
 
 // The documents planned next, shown so the scope is visible; not yet available.
 const PLANNED = [
-  { title: "Audit report and CAPA plan", note: "Observations graded critical, major, other or recommendation; a CAPA row for each." },
   { title: "QP import and release pack", note: "The checklist for the batch's import route, evidence per item with citations, a draft declaration for the QP." },
-  { title: "More SOP types", note: "Release, import and clinical supply next (QP certification, IMP import), then the laboratory, validation, materials and distribution SOPs, each from its own knowledge pack." },
 ];
 
-export default function DraftsPage() {
+type Tab = "new" | "progress" | "review";
+
+export default function DraftsPage(props: PageProps<"/drafts">) {
   return (
     <>
-      <PageHeader title="Drafts">Pick what to draft and who it is for. For a statement of work, tell the assistant what the client asked; for an SOP, answer its questions. Then send the Word draft for review.</PageHeader>
-      <Suspense fallback={<Skeleton lines={2} />}>
-        <Start />
+      <PageHeader title="Drafts">Start a draft by chatting, carry on with one in progress, or follow the ones waiting for QP review.</PageHeader>
+      <Suspense fallback={<Skeleton lines={1} />}>
+        <Tabs searchParams={props.searchParams} />
       </Suspense>
-      <Suspense fallback={<Skeleton lines={2} />}>
-        <InProgress />
-      </Suspense>
-      <Suspense fallback={<Skeleton lines={4} />}>
-        <Drafts />
-      </Suspense>
+    </>
+  );
+}
+
+// Three views of the same work: the chat that starts a draft, SOPs being answered, and drafts waiting for QP review.
+async function Tabs({ searchParams }: { searchParams: PageProps<"/drafts">["searchParams"] }) {
+  const sp = await searchParams;
+  const tab: Tab = sp.tab === "progress" || sp.tab === "review" ? sp.tab : "new";
+  const persona = await settle(getCurrentPersona());
+  const me = persona.data?.current;
+  const [sessions, drafts] = me ? await Promise.all([settle(getSopSessions(me.id)), settle(getDrafts(me.id))]) : [null, null];
+  const waiting = drafts?.data?.filter((d) => d.status === "pending_review").length ?? 0;
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "new", label: "New draft" },
+    { id: "progress", label: "In progress", count: sessions?.data?.length ?? 0 },
+    { id: "review", label: "Waiting for QP review", count: waiting },
+  ];
+  return (
+    <>
+      <nav aria-label="Drafts views" className="flex flex-wrap gap-x-6 border-b border-line">
+        {tabs.map((t) => (
+          <Link key={t.id} href={t.id === "new" ? "/drafts" : `/drafts?tab=${t.id}`} aria-current={tab === t.id ? "page" : undefined}
+            className={`-mb-px inline-flex h-11 items-center gap-2 border-b-2 px-0.5 text-sm ${tab === t.id
+              ? "border-brand font-semibold text-brand-text" : "border-transparent font-medium text-muted hover:text-strong"}`}>
+            {t.label}
+            {!!t.count && <span className={`inline-flex h-5 items-center rounded-full px-2 text-xs ${t.id === "review" ? "bg-wait-bg text-wait-text" : "bg-sunken text-strong"}`}>{t.count}</span>}
+          </Link>
+        ))}
+      </nav>
+      {tab === "new" && <Suspense fallback={<Skeleton lines={2} />}><Start /></Suspense>}
+      {tab === "progress" && <Suspense fallback={<Skeleton lines={3} />}><InProgress /></Suspense>}
+      {tab === "review" && <Suspense fallback={<Skeleton lines={4} />}><Drafts /></Suspense>}
     </>
   );
 }
@@ -82,7 +108,7 @@ async function InProgress() {
   const persona = await settle(getCurrentPersona());
   if (!persona.data) return null;
   const sessions = await settle(getSopSessions(persona.data.current.id));
-  if (!sessions.data?.length) return null;
+  if (!sessions.data?.length) return <EmptyState>No SOPs in progress. Start one from New draft.</EmptyState>;
   return (
     <Group title="In progress" count={sessions.data.length} tone="neutral">
       <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-card">

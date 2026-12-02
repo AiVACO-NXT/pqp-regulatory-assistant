@@ -60,7 +60,7 @@ def parse_date(v) -> date | None:
 # --- the template ----------------------------------------------------------------------------------
 
 def template(*, client: str = "", start: date | None = None, sites: list[dict] | None = None, site_type: str | None = None,
-             suppliers: list[list] | None = None, areas: list[list] | None = None) -> bytes:
+             suppliers: list[list] | None = None, areas: list[list] | None = None, notice: str | None = None) -> bytes:
     """The blank programme template; `sites` (from the client register) and `suppliers`/`areas` rows pre-fill it."""
     start = start or date(date.today().year + 1, 1, 1)
     types = scope.config()["site_types"]
@@ -82,8 +82,9 @@ def template(*, client: str = "", start: date | None = None, sites: list[dict] |
     ws.set_column(0, 0, 26)
     ws.set_column(1, 1, 60)
     ws.write(0, 0, "Audit programme: inputs", f["title"])
-    ws.merge_range(1, 0, 2, 1, scope.config()["notice"] + " List the suppliers on the Suppliers sheet and the areas on the "
-                   "Self-inspection sheet, then upload the workbook to the assistant to draft the programme.", f["note"])
+    ws.merge_range(1, 0, 2, 1, ((scope.notice() if notice is None else notice) + " List the suppliers on the Suppliers sheet "
+                   "and the areas on the Self-inspection sheet, then upload the workbook to the assistant to draft the "
+                   "programme.").strip(), f["note"])
     ws.write(4, 0, "Client", f["label"])
     ws.write(4, 1, client, f["input"])
     ws.write(5, 0, "Programme starts", f["label"])
@@ -347,7 +348,7 @@ def workbook(p: dict) -> bytes:
     for i, wdt in enumerate((11, 11, 34, 15, 14, 26, 6, 11, 60)):
         ws.set_column(i, i, wdt)
     ws.write(0, 0, f"Audit programme {p['start'].isoformat()} to {add_months(p['start'], 12).isoformat()}" + (f": {p['client']}" if p["client"] else ""), title)
-    ws.write(1, 0, scope.config()["notice"].strip(), note)
+    ws.write(1, 0, p.get("notice", scope.notice()), note)
     for i, h in enumerate(cols):
         ws.write(3, i, h, hd)
     r = 4
@@ -406,7 +407,7 @@ def _rule_rows() -> list[tuple[str, str]]:
 def document(p: dict) -> bytes:
     from app.audits.report import _doc, _grid, _kv_table, _bytes
     doc = _doc(f"Audit programme{' · ' + p['client'] if p['client'] else ''}", "Audit programme",
-               f"Audit programme {p['start'].isoformat()} to {p['end'].isoformat()}")
+               f"Audit programme {p['start'].isoformat()} to {p['end'].isoformat()}", p.get("notice", scope.notice()))
     doc.add_paragraph("Audit programme", style="Title")
     _kv_table(doc, [("Client", p["client"]), ("Period", f"{p['start'].isoformat()} to {p['end'].isoformat()}"),
                     ("Prepared by", p["by"]), ("Audits in the period", str(p["in_year"])),

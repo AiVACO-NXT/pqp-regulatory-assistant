@@ -2,8 +2,11 @@
 
 export type RegionState = "in_review" | "approved" | "changes_requested";
 
+// sop: SOP knowledge pack; tpl: statement-of-work template; aud: the audit pack; trn: a core training topic.
+export type PackKind = "sop" | "tpl" | "aud" | "trn";
+
 export type LibraryEntry = {
-  id: string; kind: "sop" | "tpl"; code: string; title: string; doc_type: string; summary: string; area: string;
+  id: string; kind: PackKind; code: string; title: string; doc_type: string; summary: string; area: string;
   label: string; version: number; since: string; regions: string[]; status: Record<string, RegionState>;
   last_decision: string | null; open_feedback: number; search: string;
 };
@@ -48,7 +51,8 @@ export type LibraryPack = Omit<LibraryEntry, "search" | "since" | "last_decision
     steps?: { id: string; kind: string; lane: string; phase: string; label: string | null; text: string; when: string | null; regions: string[] | null }[];
     phases?: { id: string; title: string }[];
     roles?: { id: string; name: string }[];
-    body?: { id: string; kind: string; text: string }[];
+    // target: the item a comment on this block is about (null: none, e.g. a heading; absent: the block's own wording)
+    body?: { id: string; kind: string; text: string; target?: { kind: string; id: string; label: string } | null }[];
   };
   questions: PackQuestion[];
   requirements: { id: string; source: string; source_title: string; locator: string; quote: string; class: string; regions: string[] | null; applies_when: string | null }[];
@@ -68,6 +72,8 @@ export const STATE_SHORT: Record<RegionState, string> = { in_review: "In review"
 const TYPE_SHORT: Record<string, [string, string]> = {
   "Standard operating procedure": ["SOP", "SOPs"],
   "Statement of work": ["Statement of work", "Statements of work"],
+  "Audit documents": ["Audit pack", "Audit documents"],
+  "Training topic": ["Training topic", "Training topics"],
 };
 export const typeLabel = (docType: string, plural = false) => TYPE_SHORT[docType]?.[plural ? 1 : 0] ?? docType;
 

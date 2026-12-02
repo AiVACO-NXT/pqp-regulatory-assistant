@@ -77,12 +77,13 @@ def assemble(filled: dict, *, today: date | None = None) -> dict:
             sources[req["source_title"]] = req["version"]
     return {"fields": f, "meta": filled["meta"], "observations": observations, "counts": counts, "by_area": by_area,
             "worst": worst, "conclusion": " ".join(scope.config()["conclusions"][worst].split()), "sources": sources,
-            "date": today.isoformat(), "site_type": scope.site_types().get(filled["meta"]["site_type"], {}).get("title", "")}
+            "date": today.isoformat(), "site_type": scope.site_types().get(filled["meta"]["site_type"], {}).get("title", ""),
+            "notice": scope.notice()}   # the service sets it from the library
 
 
 # --- Word ---------------------------------------------------------------------------------------
 
-def _doc(title: str, number: str, footer: str):
+def _doc(title: str, number: str, footer: str, notice: str):
     doc = Document()
     w._style(doc, "Normal", size=10, after=6, base=None)
     w._style(doc, "Title", size=20, bold=True, colour=w.NAVY, after=4)
@@ -91,7 +92,7 @@ def _doc(title: str, number: str, footer: str):
     section = doc.sections[0]
     w._page(section, PAGE, False)
     w._furniture(section, PAGE, meta=title, number=number, stamp=STAMP, approved=False,
-                 notice=" ".join(scope.config()["notice"].split()), signature=None, footer=footer)
+                 notice=notice or None, signature=None, footer=footer)
     w._update_fields_on_open(doc)
     doc.core_properties.title = title
     return doc
@@ -132,6 +133,11 @@ def _cite(req: dict) -> str:
     return src.cite(req["source"], req["locator"])
 
 
+def _say(key: str, **values: str) -> str:
+    """A fixed sentence of the letter or report (audit.yaml `letter`), filled in."""
+    return scope.fill(scope.config()["letter"][key], **values)
+
+
 def _bytes(doc) -> bytes:
     out = io.BytesIO()
     doc.save(out)
@@ -141,7 +147,7 @@ def _bytes(doc) -> bytes:
 def report_docx(a: dict) -> bytes:
     f = a["fields"]
     number = f.get("reference") or "Audit report"
-    doc = _doc(f"Audit report · {f['auditee']}", number, f"Audit report · {f['auditee']} · {_dates(f)}")
+    doc = _doc(f"Audit report · {f['auditee']}", number, f"Audit report · {f['auditee']} · {_dates(f)}", a["notice"])
     doc.add_paragraph("Audit report", style="Title")
     p = doc.add_paragraph(f"{f['auditee']}" + (f", {f['site']}" if f.get("site") else ""))
     p.runs[0].font.size, p.runs[0].font.color.rgb = Pt(12), w.GREY
@@ -170,7 +176,7 @@ def report_docx(a: dict) -> bytes:
 
     doc.add_paragraph("3. Observations", style="Heading 1")
     if not a["observations"]:
-        doc.add_paragraph("No observations were raised.")
+        doc.add_paragraph(_say("report_none"))
     for o in a["observations"]:
         h = doc.add_paragraph(f"{o['n']}  ·  {o['label']}  ·  {o['area']}", style="Heading 2")
         _rule_under(h)
@@ -215,7 +221,7 @@ def report_docx(a: dict) -> bytes:
 def letter_docx(a: dict) -> bytes:
     f = a["fields"]
     pqp = drafting.load_register()["pqp"]
-    doc = _doc(f"Observation letter · {f['auditee']}", f.get("reference") or "Letter", f"{pqp['legal_name']} · observation letter")
+    doc = _doc(f"Observation letter · {f['auditee']}", f.get("reference") or "Letter", f"{pqp['legal_name']} · observation letter", a["notice"])
     p = doc.add_paragraph(pqp["legal_name"])
     p.runs[0].bold, p.runs[0].font.size, p.runs[0].font.color.rgb = True, Pt(12), w.NAVY
     doc.add_paragraph(a["date"])
@@ -224,35 +230,29 @@ def letter_docx(a: dict) -> bytes:
     p.add_run(f"Audit of {f['auditee']} {_on(f)}" + (f" (reference {f['reference']})" if f.get("reference") else "")
               + ": observations").bold = True
     doc.add_paragraph(f"Dear {f.get('contact') or 'colleague'},")
-    doc.add_paragraph(
-        "Thank you for hosting the audit" + (f" on behalf of {f['client'].rstrip('.')}" if f.get("client") else "") + ". "
-        + a["conclusion"])
+    doc.add_paragraph((_say("thanks_for_client", client=f["client"].rstrip(".")) if f.get("client") else _say("thanks"))
+                      + " " + a["conclusion"])
     due = [o for o in a["observations"] if o["due"]]
     if a["observations"]:
-        doc.add_paragraph(f"The audit raised {len(a['observations'])} observation{'s' if len(a['observations']) != 1 else ''}, "
-                          "listed below and set out in full in the audit report.")
+        n = len(a["observations"])
+        doc.add_paragraph(_say("raised", observations=f"{n} observation{'s' if n != 1 else ''}"))
         _grid(doc, ["No.", "Grade", "Observation", "Requirement", "Response by"],
               [[o["n"], o["label"], o["finding"] if len(o["finding"]) <= 240 else o["finding"][:237] + "…",
                 _cite(o["req"]), o["due"] or "No response needed"]
                for o in a["observations"]], [16, 20, 76, 36, 22])
     if due:
-        doc.add_paragraph(
-            "Please send a CAPA plan for each observation that needs a response, using the attached CAPA response form, "
-            f"by the date shown for it, and no later than {max(o['due'] for o in due)}. For each one, give the root cause, "
-            "the correction, the corrective and preventive actions, who is responsible, the target date and how you will "
-            "check that the actions worked.")
-    doc.add_paragraph("Please contact me with any questions about these observations.")
-    doc.add_paragraph("Yours sincerely,")
+        doc.add_paragraph(_say("capa_request", last_due=max(o["due"] for o in due)))
+    doc.add_paragraph(_say("questions"))
+    doc.add_paragraph(_say("closing"))
     doc.add_paragraph(f"\n\n{f['lead']}\nLead auditor, {pqp['legal_name']}")
     return _bytes(doc)
 
 
 def capa_form_docx(a: dict) -> bytes:
     f = a["fields"]
-    doc = _doc(f"CAPA response form · {f['auditee']}", f.get("reference") or "CAPA form", f"CAPA response form · {f['auditee']}")
+    doc = _doc(f"CAPA response form · {f['auditee']}", f.get("reference") or "CAPA form", f"CAPA response form · {f['auditee']}", a["notice"])
     doc.add_paragraph("CAPA response form", style="Title")
-    doc.add_paragraph(f"Audit of {f['auditee']} {_on(f)}. Complete one table for each observation and return the form "
-                      "to the lead auditor by the date shown.")
+    doc.add_paragraph(_say("capa_intro", auditee=f["auditee"], dates=_on(f)))
     widths = [50, TEXT_W - 50]
     for o in a["observations"]:
         if not o["due"]:
@@ -270,7 +270,7 @@ def capa_form_docx(a: dict) -> bytes:
                 cells[1].paragraphs[0].paragraph_format.space_after = Pt(18)
         w._after_table(doc)
     if not any(o["due"] for o in a["observations"]):
-        doc.add_paragraph("No observation needs a response.")
+        doc.add_paragraph(_say("capa_none"))
     return _bytes(doc)
 
 

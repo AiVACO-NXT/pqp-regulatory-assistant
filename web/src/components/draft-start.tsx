@@ -1,13 +1,15 @@
 "use client";
 
-import { Briefcase, ChevronDown, Clock, FileText, Search, Sparkles } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { ArrowUp, Briefcase, Building2, ChevronDown, Clock, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { SopPack } from "@/lib/sop";
 
-// The start of a draft as a short conversation: what kind of document, then which one. One search box
-// works at every step and suggests documents as you type (like a search engine's suggestions): titles,
-// common abbreviations (CAPA, OOS, QRM) and words from each document's summary. No AI: it is instant.
+// Starting a draft as one conversation: what kind of document, which one, for which client (or a new one),
+// and whether to continue one already in progress. Each answer stays in the thread and can be changed. One
+// chat box at the bottom works at every step and suggests as you type (documents, then clients), like a
+// search engine's suggestions: titles, common abbreviations (CAPA, OOS, QRM) and words from each summary.
+// No AI here: it is instant. The SOP's questions or the statement of work assistant continue the thread.
 
 export type StartTemplate = { id: string; title: string; summary: string };
 export type StartPick = { kind: "sow"; template: StartTemplate } | { kind: "sop"; pack: SopPack };
@@ -57,22 +59,49 @@ function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
   return <>{text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="rounded-sm bg-nav-text/60 px-0.5 text-strong">{part}</mark> : part))}</>;
 }
 
-export function DraftStart({ templates, sopTypes, areas, planned, clientWords, family, onFamily, onPick, onRoute }: {
+export type StartClient = { id: string; name: string; short_name: string };
+export type StartSession = { id: string; answered: number; created_by_name: string };
+type Suggestion = { key: string; title: string; note: string; icon: typeof FileText; run: () => void; item?: Item };
+
+export function DraftConversation(props: {
   templates: StartTemplate[];
   sopTypes: SopPack[];
   areas: [string, string][];
   planned: { title: string; note: string }[];
-  clientWords: string[];                  // client names, ignored when matching documents ("CAPA for Kingsley")
-  family: Family | null;                  // the kind of document chosen so far (also set by a typed request)
+  clients: StartClient[];                 // the client library
+  family: Family | null;
+  choice: StartPick | null;
+  client: StartClient | null;
+  adding: { legal: string; short: string } | null;
+  existing: { session: StartSession; who: StartClient } | null;
+  busy: boolean;
+  error: string | null;
+  note: string | null;                    // a reply to a typed request ("Which SOP?")
   onFamily: (family: Family | null) => void;
-  onPick: (pick: StartPick, query: string) => void;
-  onRoute: (text: string) => void;        // free text with no suggestion chosen: the existing keyword routing
+  onPick: (pick: StartPick | null, query: string) => void;
+  onClient: (client: StartClient) => void;
+  onAdding: (adding: { legal: string; short: string } | null) => void;
+  onAddClient: (legal: string, short: string) => void;
+  onContinue: () => void;
+  onStartNew: () => void;
+  onRoute: (text: string) => void;
+  onRestart: () => void;
+  after?: React.ReactNode;                // what continues the thread once started (the SOW assistant)
 }) {
-  const [query, setQuery] = useState("");
+  const { templates, sopTypes, areas, planned, clients, family, choice, client, adding, existing, busy } = props;
+  const [typed, setTyped] = useState({ step: "", text: "" });
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const listId = useId();
+
+  const step = props.after ? "started" : !family ? "kind" : !choice ? "which" : client ? "starting"
+    : existing ? "existing" : adding ? (adding.legal ? "short" : "legal") : "client";
+  const query = typed.step === step ? typed.text : "";      // what was typed belongs to the step it was typed at
+  const setQuery = (text: string) => setTyped({ step, text });
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [step]);
+  useEffect(() => { if (["kind", "which", "client", "legal", "short"].includes(step)) input.current?.focus({ preventScroll: true }); }, [step]);
 
   const areaOf = (id: string) => areas.find(([code]) => id.startsWith(`${code}-`))?.[1] ?? "Other SOPs";
   const items: Item[] = useMemo(() => [
@@ -83,87 +112,56 @@ export function DraftStart({ templates, sopTypes, areas, planned, clientWords, f
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [templates, sopTypes]);
 
-  const ignore = new Set(clientWords.flatMap((c) => words(c)));
+  // what the chat box suggests at this step
+  const ignore = new Set(clients.flatMap((c) => words(`${c.short_name} ${c.name}`)));
   const tokens = words(query).filter((t) => !STOP.has(t) && !ignore.has(t));
-  const scoped = items.filter((i) => !family || i.pick.kind === family);
-  const ranked = tokens.length
-    ? scoped.map((i) => ({ i, s: score(i, tokens) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i.title.localeCompare(b.i.title))
-    : [];
-  // a strong match hides the weak ones (summary mentions) instead of burying it among them
-  const results = ranked.filter((x) => x.s >= (ranked[0]?.s ?? 0) / 2).slice(0, 8).map((x) => x.i);
-
-  function choose(item: Item) {
-    setOpen(false);
-    onPick(item.pick, query);
+  let suggestions: Suggestion[] = [];
+  if (step === "kind" || step === "which") {
+    const scoped = items.filter((i) => !family || i.pick.kind === family);
+    const ranked = tokens.length ? scoped.map((i) => ({ i, s: score(i, tokens) })).filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s || a.i.title.localeCompare(b.i.title)) : [];
+    suggestions = ranked.filter((x) => x.s >= (ranked[0]?.s ?? 0) / 2).slice(0, 7).map(({ i }) => ({
+      key: i.key, title: i.title, note: `${i.group} · ${i.summary}`, icon: i.pick.kind === "sow" ? Briefcase : FileText,
+      run: () => props.onPick(i.pick, query), item: i }));
+  } else if (step === "client" && query.trim()) {
+    const q = query.trim().toLowerCase();
+    suggestions = clients.filter((c) => `${c.short_name} ${c.name}`.toLowerCase().includes(q)).slice(0, 6).map((c) => ({
+      key: c.id, title: c.short_name, note: c.name, icon: Building2, run: () => props.onClient(c) }));
+    suggestions.push({ key: "__new", title: `Add “${query.trim()}” as a new client`, note: "It joins the client library",
+      icon: Plus, run: () => props.onAdding({ legal: query.trim(), short: "" }) });
   }
+
   function submit() {
-    if (open && results[active]) return choose(results[active]);
-    if (query.trim().length >= 2) onRoute(query.trim());
-  }
-  function chooseFamily(f: Family | null) {
-    onFamily(f);
+    const text = query.trim();
+    if (open && suggestions[active]) { setOpen(false); suggestions[active].run(); return; }
+    if (step === "legal" && text.length >= 2) props.onAdding({ legal: text, short: "" });
+    else if (step === "short" && text.length >= 2 && adding) props.onAddClient(adding.legal, text);
+    else if ((step === "kind" || step === "which") && text.length >= 2) props.onRoute(text);
+    else if (step === "client" && text.length >= 2) props.onAdding({ legal: text, short: "" });
     setQuery("");
-    setActive(0);
-    if (f === "sow" && templates.length === 1) onPick({ kind: "sow", template: templates[0] }, "");
-    requestAnimationFrame(() => input.current?.focus());
   }
 
-  const placeholder = family === "sop" ? `Search ${sopTypes.length} SOPs, e.g. deviation, CAPA, cleaning validation…`
-    : family === "sow" ? "Search statements of work…" : "Search every document, e.g. CAPA SOP for Kingsley, audit statement of work…";
-
-  const search = (
-    <form role="search" className="relative" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <label htmlFor="draft-search" className="sr-only">{family === "sop" ? "Which SOP?" : "Which document?"}</label>
-      <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-card px-3 shadow-card focus-within:border-brand">
-        <Search aria-hidden="true" className="size-5 shrink-0 text-faint" />
-        <input ref={input} id="draft-search" role="combobox" aria-expanded={open && results.length > 0} aria-controls={listId}
-          aria-autocomplete="list" aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
-          value={query} maxLength={200} autoComplete="off" placeholder={placeholder}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
-          onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, results.length - 1)); }
-            if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-            if (e.key === "Escape") setOpen(false);
-          }}
-          className="h-12 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none" />
-        {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} className="text-xs font-semibold text-muted hover:text-strong">Clear</button>}
-      </div>
-      {open && tokens.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-[calc(100%+6px)] z-30 max-h-[26rem] overflow-y-auto rounded-2xl border border-line bg-card py-1.5 shadow-lift">
-          {results.length === 0 && (
-            <li className="px-4 py-3 text-sm text-muted">No document matches “{query}”. Try another word, or browse below.</li>
-          )}
-          {results.map((r, i) => {
-            const Icon = r.pick.kind === "sow" ? Briefcase : FileText;
-            return (
-              <li key={r.key} id={`${listId}-${i}`} role="option" aria-selected={i === active}
-                onMouseDown={(e) => { e.preventDefault(); choose(r); }} onMouseEnter={() => setActive(i)}
-                className={`flex cursor-pointer items-start gap-3 px-4 py-2.5 ${i === active ? "bg-page" : ""}`}>
-                <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-2" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold text-strong"><Highlight text={r.title} tokens={tokens} /></span>
-                  <span className="block truncate text-xs text-muted">{r.group} · {r.summary}</span>
-                </span>
-                {i === active && <span className="shrink-0 self-center text-xs text-faint">Enter</span>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </form>
-  );
+  const picked = choice?.kind === "sop" ? `${choice.pack.title} SOP` : choice?.kind === "sow" ? choice.template.title : "";
+  const placeholder = {
+    kind: "Type what you need, e.g. CAPA SOP for Kingsley…", which: family === "sop" ? `Search ${sopTypes.length} SOPs…` : "Search statements of work…",
+    client: "Type a client's name, or a new one…", legal: "The client's legal name, e.g. Northwind Biologics Ltd",
+    short: "A short name, e.g. Northwind",
+  }[step as string] ?? "";
+  const chat = ["kind", "which", "client", "legal", "short"].includes(step);
 
   return (
-    <section aria-labelledby="start-draft" className="flex flex-col gap-4">
-      <h2 id="start-draft" className="sr-only">Start a draft</h2>
-      <Ask>What would you like to draft?</Ask>
+    <section aria-label="New draft" className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-3">
+        <Ask>What would you like to draft?</Ask>
+        {family && <button type="button" onClick={props.onRestart} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-strong">
+          <RotateCcw aria-hidden="true" className="size-3.5" /> Start again</button>}
+      </div>
       {!family ? (
-        <div className="ml-10 flex flex-col gap-4">
+        <Turn>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FamilyCard icon={Briefcase} title="Statement of work" onClick={() => chooseFamily("sow")}
+            <FamilyCard icon={Briefcase} title="Statement of work" onClick={() => props.onFamily("sow")}
               text="Scope and price an audit or a consulting project from the client's request." count={`${templates.length} templates`} />
-            <FamilyCard icon={FileText} title="SOP" onClick={() => chooseFamily("sop")}
+            <FamilyCard icon={FileText} title="SOP" onClick={() => props.onFamily("sop")}
               text="A standard operating procedure for a client, built from an approved knowledge pack." count={`${sopTypes.length} procedures`} />
           </div>
           {planned.length > 0 && (
@@ -175,37 +173,117 @@ export function DraftStart({ templates, sopTypes, areas, planned, clientWords, f
               ))}
             </div>
           )}
-          <p className="text-sm text-muted">Or search for the document directly:</p>
-          {search}
-        </div>
+        </Turn>
       ) : (
         <>
-          <Answer onChange={() => chooseFamily(null)}>{family === "sop" ? "An SOP" : "A statement of work"}</Answer>
-          <Ask>{family === "sop" ? "Which SOP? Start typing, or pick one below." : "Which statement of work?"}</Ask>
-          <div className="ml-10 flex flex-col gap-4">
-            {family === "sow" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {templates.map((t) => (
-                  <FamilyCard key={t.id} icon={Briefcase} title={t.title} text={t.summary} onClick={() => onPick({ kind: "sow", template: t }, "")} />
-                ))}
-              </div>
-            ) : (
-              <>
-                {search}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-faint">Often drafted</span>
-                  {POPULAR.map((title) => sopTypes.find((p) => p.title === title)).filter((p): p is SopPack => !!p).map((p) => (
-                    <button key={p.id} type="button" onClick={() => onPick({ kind: "sop", pack: p }, "")}
-                      className="rounded-full border border-line-control bg-card px-3 py-1 text-sm font-medium text-strong hover:border-brand hover:bg-brand-soft">
-                      {p.title}
-                    </button>
-                  ))}
+          <Answer onChange={() => props.onFamily(null)}>{family === "sop" ? "An SOP" : "A statement of work"}</Answer>
+          <Ask>{family === "sop" ? "Which SOP?" : "Which statement of work?"}</Ask>
+          {!choice ? (
+            <Turn>
+              {props.note && <p className="text-sm text-wait-text">{props.note}</p>}
+              {family === "sow" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {templates.map((t) => <FamilyCard key={t.id} icon={Briefcase} title={t.title} text={t.summary} onClick={() => props.onPick({ kind: "sow", template: t }, "")} />)}
                 </div>
-                <Browse sopTypes={sopTypes} areas={areas} onPick={(p) => onPick({ kind: "sop", pack: p }, "")} />
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-faint">Often drafted</span>
+                    {POPULAR.map((title) => sopTypes.find((p) => p.title === title)).filter((p): p is SopPack => !!p).map((p) => (
+                      <Chip key={p.id} onClick={() => props.onPick({ kind: "sop", pack: p }, "")}>{p.title}</Chip>
+                    ))}
+                  </div>
+                  <Browse sopTypes={sopTypes} areas={areas} onPick={(p) => props.onPick({ kind: "sop", pack: p }, "")} />
+                  <p className="text-xs text-muted">Or type below to search them.</p>
+                </>
+              )}
+            </Turn>
+          ) : (
+            <>
+              <Answer onChange={() => props.onPick(null, "")}>{picked}</Answer>
+              <Ask>Which client is it for?</Ask>
+              {!client && !adding && !existing && (
+                <Turn>
+                  <div className="flex flex-wrap gap-2">
+                    {clients.slice(0, 10).map((c) => <Chip key={c.id} onClick={() => props.onClient(c)}>{c.short_name}</Chip>)}
+                    <Chip onClick={() => props.onAdding({ legal: "", short: "" })}><Plus aria-hidden="true" className="size-3.5" /> A new client</Chip>
+                  </div>
+                  {clients.length > 10 && <p className="text-xs text-muted">{clients.length - 10} more: type a name below.</p>}
+                </Turn>
+              )}
+              {adding && (
+                <>
+                  <Answer onChange={() => props.onAdding(null)}>{adding.legal ? `A new client: ${adding.legal}` : "A new client"}</Answer>
+                  {!adding.legal ? <Ask>What is the client&apos;s legal name?</Ask> : (
+                    <>
+                      <Ask>And the short name you use for them?</Ask>
+                      <Turn><p className="text-xs text-muted">The client joins the library straight away; the company facts you give for its first SOP are kept for the next one.</p></Turn>
+                    </>
+                  )}
+                </>
+              )}
+              {existing && (
+                <>
+                  <Answer onChange={() => props.onPick(choice, "")}>{existing.who.short_name}</Answer>
+                  <Ask>A {picked} for {existing.who.short_name} is already in progress: {existing.session.answered} answered, started by {existing.session.created_by_name}. Continue it, or start a new one?</Ask>
+                  <Turn>
+                    <div className="flex flex-wrap gap-2">
+                      <Chip onClick={props.onContinue}>Continue it</Chip>
+                      <Chip onClick={props.onStartNew}>Start a new one</Chip>
+                    </div>
+                  </Turn>
+                </>
+              )}
+              {client && <Answer onChange={() => props.onPick(choice, "")}>{client.short_name}</Answer>}
+            </>
+          )}
         </>
+      )}
+      {busy && (
+        <Turn><p className="flex items-center gap-2 text-sm text-muted"><span className="size-2 animate-pulse rounded-full bg-ink-2" />
+          {adding && !client ? "Adding the client…" : choice?.kind === "sop" ? "Opening the SOP…" : "Getting the statement of work ready…"}</p></Turn>
+      )}
+      {props.error && <p role="alert" className="ml-10 rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{props.error}</p>}
+      {props.after}
+      <div ref={end} />
+
+      {chat && (
+        <form className="sticky bottom-3 z-20" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          {open && suggestions.length > 0 && (
+            <ul id={listId} role="listbox" className="absolute inset-x-0 bottom-[calc(100%+6px)] max-h-[22rem] overflow-y-auto rounded-2xl border border-line bg-card py-1.5 shadow-lift">
+              {suggestions.map((sg, i) => (
+                <li key={sg.key} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+                  onMouseDown={(e) => { e.preventDefault(); setOpen(false); sg.run(); setQuery(""); }} onMouseEnter={() => setActive(i)}
+                  className={`flex cursor-pointer items-start gap-3 px-4 py-2.5 ${i === active ? "bg-page" : ""}`}>
+                  <sg.icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-2" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold text-strong">{sg.item ? <Highlight text={sg.title} tokens={tokens} /> : sg.title}</span>
+                    <span className="block truncate text-xs text-muted">{sg.note}</span>
+                  </span>
+                  {i === active && <span className="shrink-0 self-center text-xs text-faint">Enter</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <label htmlFor="draft-chat-box" className="sr-only">Your answer</label>
+          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-card p-2 pl-4 shadow-lift focus-within:border-brand">
+            <input ref={input} id="draft-chat-box" role="combobox" aria-expanded={open && suggestions.length > 0} aria-controls={listId}
+              aria-autocomplete="list" aria-activedescendant={open && suggestions[active] ? `${listId}-${active}` : undefined}
+              value={query} maxLength={200} autoComplete="off" placeholder={placeholder} disabled={busy}
+              onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
+              onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, suggestions.length - 1)); }
+                if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+                if (e.key === "Escape") setOpen(false);
+              }}
+              className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none" />
+            <button type="submit" aria-label="Send" disabled={busy || !query.trim()}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl action-primary">
+              <ArrowUp aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+        </form>
       )}
     </section>
   );
@@ -213,19 +291,32 @@ export function DraftStart({ templates, sopTypes, areas, planned, clientWords, f
 
 function Ask({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
-      <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-nav text-nav-text"><Sparkles className="size-3.5" /></span>
-      <p className="text-lg font-semibold text-strong">{children}</p>
+    <div className="flex items-start gap-3 motion-safe:animate-fade-in">
+      <span aria-hidden="true" className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-nav text-nav-text"><Sparkles className="size-3.5" /></span>
+      <p className="pt-0.5 text-lg font-semibold text-strong">{children}</p>
     </div>
   );
 }
 
+function Turn({ children }: { children: React.ReactNode }) {
+  return <div className="ml-10 flex flex-col gap-3 motion-safe:animate-fade-in">{children}</div>;
+}
+
 function Answer({ children, onChange }: { children: React.ReactNode; onChange: () => void }) {
   return (
-    <div className="ml-auto flex items-center gap-3 rounded-2xl rounded-br-md border border-line bg-card px-4 py-2 shadow-card">
+    <div className="ml-auto flex max-w-[36rem] items-center gap-3 rounded-2xl rounded-br-md border border-line bg-card px-4 py-2 shadow-card motion-safe:animate-fade-in">
       <span className="font-medium text-strong">{children}</span>
       <button type="button" onClick={onChange} className="text-xs font-semibold text-brand-text hover:underline">Change</button>
     </div>
+  );
+}
+
+function Chip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-full border border-line-control bg-card px-3.5 py-1.5 text-sm font-medium text-strong hover:border-brand hover:bg-brand-soft">
+      {children}
+    </button>
   );
 }
 

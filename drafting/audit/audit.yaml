@@ -4,8 +4,9 @@
 # an area is evaluated with the site's profile (its own decision tables decide what applies), and the
 # requirements that apply are listed with their verified quotation. This file holds only what is PQP's own
 # method: which packs make up each audit area, the kinds of site and their usual areas, the grading scale, the
-# response times and the fixed sentences of the report. That wording is authored and stays `sme_review` until
-# an expert approves it; until then every document carries `notice`.
+# response times and the fixed sentences of the report. That wording is authored and is reviewed in the knowledge
+# pack library as the pack `aud.audit`; until an SME approves the current version there, every document carries
+# `notice`. `status` stays `sme_review` in this file: the approval is recorded in the library, not here.
 
 version: "0.1.0"
 status: sme_review
@@ -117,6 +118,29 @@ conclusions:
     adequate response to the observations.
   none: >-
     The audit found no critical, major or minor observations. The site is acceptable for the activities in scope.
+
+# The fixed sentences of the report, the observation letter and the CAPA response form. {{name}} is filled in from
+# the filled checklist.
+letter:
+  thanks: Thank you for hosting the audit.
+  thanks_for_client: Thank you for hosting the audit on behalf of {{client}}.
+  raised: The audit raised {{observations}}, listed below and set out in full in the audit report.
+  capa_request: >-
+    Please send a CAPA plan for each observation that needs a response, using the attached CAPA response form, by
+    the date shown for it, and no later than {{last_due}}. For each one, give the root cause, the correction, the
+    corrective and preventive actions, who is responsible, the target date and how you will check that the
+    actions worked.
+  questions: Please contact me with any questions about these observations.
+  closing: Yours sincerely,
+  capa_intro: >-
+    Audit of {{auditee}} {{dates}}. Complete one table for each observation and return the form to the lead
+    auditor by the date shown.
+  capa_none: No observation needs a response.
+  report_none: No observations were raised.
+
+# Added to the notice when some of the knowledge packs a document quotes are not yet SME-approved for its markets.
+pack_notice: >-
+  Topics marked “pack not SME-approved” quote knowledge packs that are not yet approved by an SME for these markets.
 
 # --- the audit programme -----------------------------------------------------------------------------
 # No regulation sets these intervals. The supplier intervals are the AU-02 pack's offered defaults (critical and

@@ -1,14 +1,12 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { evaluateDraft } from "@/app/actions";
 import { createSopClient, startSopSession } from "@/app/sop-actions";
-import { Chips, Typing } from "@/components/draft-chat-ui";
-import { btn, field, panel } from "@/components/library-ui";
-import { DraftStart } from "@/components/draft-start";
+import { panel } from "@/components/library-ui";
+import { DraftConversation } from "@/components/draft-start";
 import { SowAssistant } from "@/components/sow-assistant";
 import type { DraftEvaluation } from "@/lib/api";
 import type { SopClient, SopPack, SopSessionSummary } from "@/lib/sop";
@@ -28,7 +26,6 @@ export type DraftCatalogue = {
 type Family = "sow" | "sop" | "all";
 type Choice = { kind: "sow"; template: Template } | { kind: "sop"; pack: SopPack };
 type Started = { kind: "sow"; evaluation: DraftEvaluation };
-const NEW_CLIENT = "__new";
 
 const GENERIC = new Set(["quality", "management", "procedure", "standard", "operating", "the", "and", "for", "of"]);
 
@@ -82,6 +79,13 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
     setError(null);
   }
 
+  // the page is kept alive when you leave it: coming back (or clicking Drafts) starts again from the first question
+  useEffect(() => {
+    const restart = () => reset();
+    window.addEventListener("drafts:restart", restart);
+    return () => { window.removeEventListener("drafts:restart", restart); reset(); };
+  }, []);
+
   function start(c: Choice, who: Client, anew = false) {
     setChoice(c);
     const open = c.kind === "sop" && !anew
@@ -108,11 +112,11 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
     });
   }
 
-  function addClient(c: Choice) {
-    if (!adding) return;
+  function addClient(c: Choice, legal: string, short: string) {
+    setAdding({ legal, short });
     setError(null);
     startStarting(async () => {
-      const made = await createSopClient(adding.legal.trim(), adding.short.trim());
+      const made = await createSopClient(legal.trim(), short.trim());
       if (made.error !== undefined) { setError(made.error); return; }
       setAdding(null);
       start(c, made.client);
@@ -151,123 +155,37 @@ export function DraftChat({ catalogue }: { catalogue: DraftCatalogue }) {
     if (who) start(c, who);
   }
 
-  const picked = choice?.kind === "sop" ? `${choice.pack.title} SOP` : choice?.kind === "sow" ? choice.template.title : null;
   const pick = (c: Choice) => { setFamily(c.kind); setChoice(c); setTyped(null); setError(null); };
-  const startAgain = (
-    <button type="button" onClick={reset} className={btn.ghost}>
-      <RotateCcw aria-hidden className="size-3.5" /> Start again
-    </button>
-  );
-  const notes = (
-    <>
-      {starting && <Typing text={client ? `Loading ${client.short_name}'s details` : "Adding the client"} />}
-      {error && <p role="alert" className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
-    </>
-  );
-
-  if (started && choice && client) {
-    return started.kind === "sow" && choice.kind === "sow" ? (
-      <SowAssistant key={`${choice.template.id}:${client.id}`} template={choice.template} client={client}
-        templates={catalogue.sow?.templates ?? []}
-        opening={(
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card px-5 py-3">
-            <div className="flex flex-col gap-0.5">
-              <p className="text-base"><span className="font-semibold text-strong">{picked}</span> <span className="text-muted">for {client.name}</span></p>
-              {catalogue.sow?.rateNotice && <p className="text-xs text-muted">{catalogue.sow.rateNotice}</p>}
-            </div>
-            {startAgain}
-          </div>
-        )} />
-    ) : null;
-  }
-
-  // A template is chosen: the client is the one thing left before the questions start.
-  if (choice) {
-    const clients = clientsFor(choice);
-    return (
-      <section aria-labelledby="new-draft" className={`${panel} flex flex-col gap-5 p-5 sm:p-6`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <p className="text-xs font-semibold text-faint">New draft</p>
-            <h2 id="new-draft">{picked}</h2>
-          </div>
-          {startAgain}
-        </div>
-        {clients.length || catalogue.sop || catalogue.sow ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-strong">Which client is it for?</p>
-            <Chips label="Client" disabled={!!client || starting} chosen={client?.id ?? existing?.who.id ?? (adding ? NEW_CLIENT : null)}
-              onPick={(key) => { setExisting(null); if (key === NEW_CLIENT) setAdding({ legal: "", short: "" }); else { setAdding(null); start(choice, clients.find((x) => x.id === key)!); } }}
-              options={[
-                ...clients.map((x) => ({ key: x.id, label: x.short_name,
-                  note: x.name })),
-                { key: NEW_CLIENT, label: "A new client", note: "Add it to the client library" },
-              ]} />
-          </div>
-        ) : (
-          <p className="text-sm text-muted">{catalogue.person} reads documents but does not draft them.</p>
-        )}
-        {existing && choice.kind === "sop" && !client && (
-          <div role="status" className="flex flex-col gap-3 border-t border-line-soft pt-4">
-            <p className="text-sm text-body">
-              A {choice.pack.title} SOP for <span className="font-semibold text-strong">{existing.who.short_name}</span> is already in
-              progress: {existing.session.answered} answered so far, started by {existing.session.created_by_name}.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className={btn.primary} onClick={() => router.push(`/drafts/sop/s/${existing.session.id}`)}>Continue it</button>
-              <button type="button" className={btn.secondary} disabled={starting} onClick={() => start(choice, existing.who, true)}>Start a new one</button>
-            </div>
-          </div>
-        )}
-        {adding && !client && (
-          <form className="grid gap-3 border-t border-line-soft pt-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); addClient(choice); }}>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-strong">Legal name</span>
-              <input required minLength={2} maxLength={200} value={adding.legal} autoFocus placeholder="e.g. Northwind Biologics Ltd"
-                onChange={(e) => setAdding({ ...adding, legal: e.target.value })} className={`h-11 ${field}`} />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-strong">Short name</span>
-              <input required minLength={2} maxLength={60} value={adding.short} placeholder="e.g. Northwind"
-                onChange={(e) => setAdding({ ...adding, short: e.target.value })} className={`h-11 ${field}`} />
-            </label>
-            <div className="flex flex-col gap-2 sm:col-span-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="submit" className={btn.primary} disabled={starting || adding.legal.trim().length < 2 || adding.short.trim().length < 2}>
-                  Add the client and start
-                </button>
-                <button type="button" className={btn.secondary} onClick={() => setAdding(null)}>Cancel</button>
-              </div>
-              <p className="text-xs text-muted">The client joins the library straight away. The company facts you give for its first SOP are kept for the next one.</p>
-            </div>
-          </form>
-        )}
-        {notes}
-      </section>
-    );
-  }
-
-  // what to draft: a guided start with a search that suggests documents as you type
-  const pickFrom = (c: Choice, query: string) => {
+  // a document chosen from a typed request names its client too ("CAPA SOP for Kingsley"): go straight on
+  const pickFrom = (c: Choice | null, query: string) => {
+    setClient(null); setExisting(null); setAdding(null); setStarted(null); setError(null);
+    if (!c) { setChoice(null); return; }
     pick(c);
     const t = plain(query);
     const who = query ? clientsFor(c).find((x) => [x.short_name, x.name, x.id].some((n) => plain(n).trim() && t.includes(plain(n)))) : undefined;
     if (who) start(c, who);
   };
+  if (!canDraft) return <p className={`${panel} p-5 text-sm text-muted`}>{catalogue.person} reads drafts but does not write them.</p>;
+
+  const clients = choice ? clientsFor(choice) : (catalogue.sop?.clients ?? catalogue.sow?.clients ?? []);
   return (
-    <section className={`${panel} flex flex-col gap-4 p-5 sm:p-6`}>
-      {canDraft ? (
-        <>
-          <DraftStart templates={templates} sopTypes={sopTypes} areas={AREAS} planned={catalogue.planned}
-            clientWords={[...(catalogue.sop?.clients ?? []), ...(catalogue.sow?.clients ?? [])].flatMap((c) => [c.short_name, c.name])}
-            family={family === "sop" || family === "sow" ? family : null} onFamily={setFamily}
-            onPick={pickFrom} onRoute={(t) => route(t)} />
-          {typed?.reply && <p role="status" className="ml-10 text-sm text-wait-text">{typed.reply}</p>}
-          {notes}
-        </>
-      ) : (
-        <p className="text-sm text-muted">{catalogue.person} reads drafts but does not write them.</p>
-      )}
-    </section>
+    <div className={`${panel} p-5 sm:p-6`}>
+      <DraftConversation templates={templates} sopTypes={sopTypes} areas={AREAS} planned={catalogue.planned}
+        clients={clients} family={family === "sop" || family === "sow" ? family : null} choice={choice} client={client}
+        adding={adding} existing={existing} busy={starting} error={error} note={typed?.reply ?? null}
+        onFamily={(f) => { reset(); setFamily(f); if (f === "sow" && templates.length === 1) pick({ kind: "sow", template: templates[0] }); }}
+        onPick={pickFrom}
+        onClient={(c) => { if (choice) start(choice, c); }}
+        onAdding={(a) => { setAdding(a); setError(null); }}
+        onAddClient={(legal, short) => { if (choice) addClient(choice, legal, short); }}
+        onContinue={() => existing && router.push(`/drafts/sop/s/${existing.session.id}`)}
+        onStartNew={() => { if (choice && existing) start(choice, existing.who, true); }}
+        onRoute={(t) => route(t)} onRestart={reset}
+        after={started && choice?.kind === "sow" && client ? (
+          <SowAssistant key={`${choice.template.id}:${client.id}`} template={choice.template} client={client}
+            templates={templates}
+            opening={catalogue.sow?.rateNotice ? <p className="ml-10 text-xs text-muted">{catalogue.sow.rateNotice}</p> : null} />
+        ) : undefined} />
+    </div>
   );
 }

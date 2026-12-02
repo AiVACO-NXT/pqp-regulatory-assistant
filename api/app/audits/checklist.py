@@ -35,7 +35,7 @@ def build(content: dict, *, client: str = "", auditee: str = "", site: str = "",
     documents)}), for example from a previous audit."""
     out = io.BytesIO()
     wb = xlsxwriter.Workbook(out, {"in_memory": True})
-    wb.set_properties({"title": f"Audit checklist: {content['site_type_title']}", "comments": scope.config()["notice"]})
+    wb.set_properties({"title": f"Audit checklist: {content['site_type_title']}", "comments": content.get("notice", scope.notice())})
     f = {
         "title": wb.add_format({"bold": True, "font_size": 16, "font_color": NAVY, "font_name": "Arial"}),
         "note": wb.add_format({"italic": True, "font_size": 9, "font_color": GREY, "text_wrap": True, "font_name": "Arial", "valign": "top"}),
@@ -64,8 +64,8 @@ def build(content: dict, *, client: str = "", auditee: str = "", site: str = "",
     ws.set_column(0, 0, 28)
     ws.set_column(1, 1, 80)
     ws.write(0, 0, "Audit checklist", f["title"])
-    ws.merge_range(1, 0, 2, 1, scope.config()["notice"] + " Fill in the yellow cells, then grade every row on the "
-                   "Checklist sheet. Upload the workbook to the assistant to draft the report.", f["note"])
+    ws.merge_range(1, 0, 2, 1, (content.get("notice", scope.notice()) + " Fill in the yellow cells, then grade every row on "
+                   "the Checklist sheet. Upload the workbook to the assistant to draft the report.").strip(), f["note"])
     ws.write(HEADER_ROW - 1, 0, "Audit details", f["label"])
     prefill = {"client": client, "auditee": auditee, "site": site, "reference": reference} | (fields or {})
     answers = answers or {}
@@ -104,7 +104,8 @@ def build(content: dict, *, client: str = "", auditee: str = "", site: str = "",
             row += 1
             continue
         for t in a["topics"]:
-            ws.merge_range(row, 0, row, 7, f"{t['title']} ({t['type']})", f["topic"])
+            ws.merge_range(row, 0, row, 7, f"{t['title']} ({t['type']})"
+                           + ("  ·  pack not SME-approved" if t.get("approved") is False else ""), f["topic"])
             row += 1
             for q in t["requirements"]:
                 ws.write(row, 0, q["ref"], f["ref"])

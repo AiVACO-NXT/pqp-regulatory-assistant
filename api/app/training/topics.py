@@ -1,6 +1,6 @@
 """The catalogue of core GxP training topics (drafting/training/topics/*.yaml) as decks.
 
-A topic file holds the explanations (authored, `sme_review`) and points at requirements by id for every
+A topic file holds the explanations (authored, reviewed in the knowledge pack library as trn.<id>) and points at requirements by id for every
 quotation, so the words on a quotation slide are the ones pack_check verified against the corpus.
 The deck is the same for every client; the quiz order and the position of the right answer are fixed by a seed
 from the topic id and its content, so a re-run gives the same deck.
@@ -31,9 +31,12 @@ def load_all() -> dict[str, dict]:
     return out
 
 
-def catalogue() -> list[dict]:
+def catalogue(approved: set[str] | None = None) -> list[dict]:
+    """`approved`: the topics whose current version is SME-approved in the knowledge pack library."""
+    approved = approved or set()
     return [{"id": t["id"], "title": t["title"], "subtitle": t["subtitle"], "audience": t["audience"], "minutes": t["minutes"],
-             "status": t["status"], "slides": len(t["slides"]), "questions": len(t["quiz"])} for t in load_all().values()]
+             "status": "approved" if t["id"] in approved else t["status"], "slides": len(t["slides"]),
+             "questions": len(t["quiz"])} for t in load_all().values()]
 
 
 def _expand(slide: dict) -> dict:
@@ -44,7 +47,9 @@ def _expand(slide: dict) -> dict:
     return slide
 
 
-def deck_for(topic_id: str, *, presenter: str = "PQP", client: str | None = None) -> dict:
+def deck_for(topic_id: str, *, presenter: str = "PQP", client: str | None = None, approved: bool = False) -> dict:
+    """`approved`: the topic's current version is SME-approved in the knowledge pack library (trn.<id>); until
+    then the deck carries the draft stamp and notice."""
     t = load_all().get(topic_id)
     if t is None:
         raise KeyError(f"No training topic called {topic_id!r}.")
@@ -53,7 +58,7 @@ def deck_for(topic_id: str, *, presenter: str = "PQP", client: str | None = None
     slides: list[dict] = [
         {"kind": "title", "title": t["title"], "subtitle": t["subtitle"],
          "meta": [f"Audience: {t['audience']}", f"About {t['minutes']} minutes", f"Core GxP training, {t['id']}"],
-         "stamp": "DRAFT · PENDING REVIEW" if t["status"] != "approved" else None,
+         "stamp": None if approved else "DRAFT · PENDING REVIEW",
          "notes": f"Welcome the group. Say who the session is for ({t['audience']}), how long it takes, and that there is a short quiz at the end."},
         {"kind": "bullets", "title": "What you will be able to do", "bullets": [{"text": o} for o in t["objectives"]],
          "notes": "Read the objectives and check they match what the group needs. Return to them at the end."},
@@ -81,8 +86,8 @@ def deck_for(topic_id: str, *, presenter: str = "PQP", client: str | None = None
     used = sorted({src.requirements()[s["req"]]["source"] for s in t["slides"] if s["kind"] == "rule"}
                   | {src.requirements()[q["req"]]["source"] for q in t["quiz"] if q.get("req")})
     slides.append({"kind": "sources", "rows": [(src.sources()[sid]["title"], src.sources()[sid].get("version", "")) for sid in used],
-                   "note": "Quotations are copied word for word from these documents. " + (NOTICE if t["status"] != "approved" else ""),
+                   "note": "Quotations are copied word for word from these documents. " + ("" if approved else NOTICE),
                    "notes": "Point people to the sources for the full text."})
-    return {"title": t["title"], "subtitle": t["subtitle"], "presenter": presenter, "notice": NOTICE if t["status"] != "approved" else "",
-            "footer": f"{label}  ·  {t['title']}" + ("  ·  Draft, pending review" if t["status"] != "approved" else ""),
+    return {"title": t["title"], "subtitle": t["subtitle"], "presenter": presenter, "notice": "" if approved else NOTICE,
+            "footer": f"{label}  ·  {t['title']}" + ("" if approved else "  ·  Draft, pending review"),
             "slides": slides, "quiz": quiz}

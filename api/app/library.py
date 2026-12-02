@@ -1,7 +1,7 @@
 """The knowledge pack library (docs/knowledge-pack-library.md).
 
-Every document template PQP drafts from (SOP knowledge packs, statement-of-work templates) is listed
-here with its content, a worked example per region, the questions it asks and the requirements it
+Every document template PQP drafts from (SOP knowledge packs, statement-of-work templates, the audit
+pack and the core training topics, app/library_kinds.py) is listed here with its content, a worked example per region, the questions it asks and the requirements it
 cites. PQP staff review it as SMEs: feedback on a specific item, reference templates, and a signed
 decision per region.
 
@@ -22,6 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 import psycopg
 
 from app import drafting, rates
+from app import library_kinds as kinds
 from app.audit import append_event
 from app.review import (
     FAILED_ATTEMPTS_SQL,
@@ -71,7 +72,7 @@ def _staff(conn: psycopg.Connection, persona_id: str, act: bool = False) -> draf
 # --- the packs and their items ----------------------------------------------------------------------
 
 def pack_ids() -> list[str]:
-    return [f"sop.{t}" for t in packs.type_ids()] + [f"tpl.{t}" for t in drafting.template_ids()]
+    return [f"sop.{t}" for t in packs.type_ids()] + [f"tpl.{t}" for t in drafting.template_ids()] + kinds.ids()
 
 
 def _load(pack_id: str) -> tuple[str, dict]:
@@ -81,6 +82,8 @@ def _load(pack_id: str) -> tuple[str, dict]:
             return kind, packs.load_pack(key)
         if kind == "tpl" and key in drafting.template_ids():
             return kind, drafting.load_template(key)
+        if kind in kinds.KINDS and (pack := kinds.load(kind, key)) is not None:
+            return kind, pack
     except (packs.PackError, FileNotFoundError, ValueError) as e:
         raise LibraryRefused("unknown", f"No knowledge pack called {pack_id}.", 404) from e
     raise LibraryRefused("unknown", f"No knowledge pack called {pack_id}.", 404)
@@ -146,6 +149,8 @@ def items(kind: str, pack: dict) -> list[dict]:
         out.append({"kind": item_kind, "id": item_id, "label": label, "content": content, "regions": regions,
                     "section": section})
 
+    if kind in kinds.KINDS:
+        return kinds.items(kind, pack)
     if kind == "tpl":
         for f in pack["fields"]:
             add("question", f["name"], f.get("ask") or f["label"], f)
@@ -203,6 +208,8 @@ def region_prints(kind: str, pack: dict) -> dict[str, str]:
 
 
 def _describe(kind: str, pack: dict) -> dict:
+    if kind in kinds.KINDS:
+        return kinds.describe(kind, pack)
     if kind == "sop":
         sop = pack["sop"]
         return {"title": sop["title"], "doc_type": "Standard operating procedure", "summary": _text(sop["summary"]),
@@ -288,6 +295,28 @@ def approvals(conn: psycopg.Connection, pack_id: str, sha256: str) -> dict[str, 
     return {r: {"version": row[0], "signer_name": d["signer_name"], "signed_at": d["signed_at"],
                 "carried_from": d["carried_from"]}
             for r, d in _status(conn, pack_id, row[0], row[1]).items() if d["decision"] == "approved"}
+
+
+def current_approvals(conn: psycopg.Connection, ids: list[str]) -> dict[str, set[str]]:
+    """For each pack, the regions its current content is SME-approved for (empty when that content is not yet
+    registered or not approved). Two queries for any number of packs."""
+    shas = {pid: _load(pid)[1]["sha256"] for pid in ids}
+    rows = conn.execute("SELECT pack_id, version_no, regions, sha256 FROM pack_versions WHERE pack_id = ANY(%s)",
+                        (list(shas),)).fetchall()
+    current = {r[0]: (r[1], r[2]) for r in rows if shas.get(r[0]) == r[3]}
+    out: dict[str, set[str]] = {pid: set() for pid in ids}
+    if not current:
+        return out
+    held = list(current)
+    for r in conn.execute(LATEST_DECISIONS_SQL, (held, [current[p][0] for p in held])).fetchall():
+        if r[2] == "approved" and r[1] in current[r[0]][1]:
+            out[r[0]].add(r[1])
+    return out
+
+
+def approved_for(regions: set[str], markets: list[str]) -> bool:
+    """Approved for a client in these markets: for every region, or for each of the markets (as for SOP drafts)."""
+    return ALL in regions or (bool(markets) and set(markets) <= regions)
 
 
 def _state(decision: dict | None) -> str:
@@ -447,6 +476,10 @@ def pack_detail(conn: psycopg.Connection, persona_id: str, pack_id: str) -> dict
                                 else sorted(pack["sources"][r["source"]]["jurisdictions"]),
                                 "applies_when": _cond_text(r.get("applies_when"), questions)}
                                for rid, r in pack["requirements"].items()]
+    elif kind in kinds.KINDS:
+        out["template"] = kinds.template(kind, pack)
+        out["questions"] = []
+        out["requirements"] = kinds.requirements(kind, pack)
     else:
         out["template"] = {"body": [{"id": f"body.{i}", "kind": next(iter(b)), "text": _text(next(iter(b.values())))
                                      if isinstance(next(iter(b.values())), str) else json.dumps(next(iter(b.values())))}
@@ -505,6 +538,11 @@ def worked_example(conn: psycopg.Connection, persona_id: str, pack_id: str, regi
     kind, pack = _load(pack_id)
     if region not in pack_regions(kind, pack):
         raise LibraryRefused("invalid", "This pack does not cover that region.")
+    if kind in kinds.KINDS:
+        client = drafting.load_register()["clients"][EXAMPLE_CLIENT]["legal_name"]
+        built = kinds.audit_example(client) if kind == "aud" else kinds.topic_example(pack["id"], client)
+        return {"kind": kind, "region": region, "note": EXAMPLE_NOTE, "preview": built["preview"], "ready": True,
+                "_file": built["file"]}
     if kind == "sop":
         result = engine.evaluate(pack["id"], EXAMPLE_CLIENT, _sop_example_answers(pack["id"], region), layout,
                                  draft_ref="EXAMPLE")
@@ -520,6 +558,8 @@ def worked_example(conn: psycopg.Connection, persona_id: str, pack_id: str, regi
 def example_docx(conn: psycopg.Connection, persona_id: str, pack_id: str, region: str, layout: dict | None) -> tuple[str, bytes]:
     example = worked_example(conn, persona_id, pack_id, region, layout)
     stamp = "WORKED EXAMPLE · FICTIONAL CLIENT · NOT FOR USE"
+    if "_file" in example:   # the audit pack (a zip of every document) and training topics (a deck)
+        return example["_file"]
     if example["kind"] == "sop":
         if not example["layout_ok"]:
             raise LibraryRefused("not_ready", "The worked example's flowchart is not laid out.")
