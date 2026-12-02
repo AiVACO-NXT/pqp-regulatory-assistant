@@ -755,6 +755,60 @@ def audits_report(req: AuditReport) -> Response:
         "x-worst": summary["worst"]})
 
 
+class AuditPlan(AuditChecklist):
+    start: str = Field(max_length=10)
+    end: str = Field(default="", max_length=10)
+    mode: str = Field(default="Onsite", max_length=20)
+    lead: str = Field(default="", max_length=120)
+    auditors: str = Field(default="", max_length=300)
+    contact: str = Field(default="", max_length=200)
+
+
+@app.post("/audits/plan")
+def audits_plan(req: AuditPlan) -> Response:
+    """The audit plan (Word): scope, standards, team, a timed agenda and the records to request in advance."""
+    with read_pool.connection() as conn:
+        try:
+            name, data = audits.plan_file(conn, req.persona, site_type=req.site_type, markets=req.markets, areas=req.areas,
+                                          qp_certification=req.qp_certification, client=req.client, auditee=req.auditee,
+                                          site=req.site, reference=req.reference, start=req.start, end=req.end, mode=req.mode,
+                                          lead=req.lead, auditors=req.auditors, contact=req.contact)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(data, media_type=audits.DOCX, headers={"content-disposition": f'attachment; filename="{name}"'})
+
+
+class AuditProgrammeTemplate(BaseModel):
+    persona: str = Field(max_length=64)
+    client: str = Field(default="", max_length=40)
+    start: str = Field(default="", max_length=10)
+    site_type: str = Field(default="", max_length=40)
+
+
+@app.post("/audits/programme/template")
+def audits_programme_template(req: AuditProgrammeTemplate) -> Response:
+    """The programme inputs workbook: suppliers (pre-filled from the client register) and self-inspection areas."""
+    with read_pool.connection() as conn:
+        try:
+            name, data = audits.programme_template(conn, req.persona, client_id=req.client, start=req.start, site_type=req.site_type)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(data, media_type=audits.XLSX, headers={"content-disposition": f'attachment; filename="{name}"'})
+
+
+@app.post("/audits/programme")
+def audits_programme(req: AuditReport) -> Response:
+    """Filled programme inputs in; the dated programme (workbook and Word document) out, as one zip."""
+    with read_pool.connection() as conn:
+        try:
+            name, data, summary = audits.programme_file(conn, req.persona, req.content_base64)
+        except drafting.DraftRefused as e:
+            raise _drafting_error(e) from e
+    return Response(data, media_type="application/zip", headers={
+        "content-disposition": f'attachment; filename="{name}"', "x-audits": str(summary["audits"]),
+        "x-days": f"{summary['days']:g}", "x-overdue": str(summary["overdue"])})
+
+
 @app.get("/training/topics")
 def training_topics(persona: str) -> list[dict]:
     """The core GxP training topics."""

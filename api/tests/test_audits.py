@@ -102,3 +102,68 @@ def test_no_findings_gives_an_acceptable_conclusion(sterile):
     refs = _refs(sterile)
     a = report.assemble(checklist.read(checklist.build(sterile, fields=FIELDS, answers={refs[0]: ("Compliant", "", "")})))
     assert a["worst"] == "none" and a["observations"] == []
+
+
+# --- the programme and the plan ---------------------------------------------------------------------
+
+from app.audits import plan, programme  # noqa: E402
+
+T = {t["id"]: t["title"] for t in scope.config()["site_types"]}
+SUPPLIERS = [
+    ["Ashford Biomanufacturing, Inc.", "Durham", T["sterile_cmo"], "Fill and finish", "Critical", date(2024, 3, 12), "Major observations", "No", "No"],
+    ["Riverside Cold Chain Ltd", "Northampton", T["distributor"], "Storage", "Major", date(2023, 6, 1), "Minor observations only", "No", "Yes"],
+    ["Nordic Vials AB", "Malmö", T["cmo"], "Primary packaging", "Critical", "", "Never audited", "No", "No"],
+    ["Calibra Services", "Leeds", T["qc_lab"], "Calibration", "Minor", date(2022, 1, 10), "No observations", "No", "No"],
+    ["Helix Analytics", "Basel", T["qc_lab"], "Release testing", "Major", date(2025, 9, 1), "Critical observations", "Yes", "No"],
+    ["Quiet Supplies", "York", T["cmo"], "Excipients", "Major", date(2026, 6, 1), "No observations", "No", "No"],
+]
+
+
+def _programme(**kw):
+    data = programme.template(client="Bluefield Therapeutics, Inc.", start=date(2027, 1, 1), suppliers=SUPPLIERS,
+                              site_type="cmo", **kw)
+    return programme.schedule(programme.read(data))
+
+
+def test_the_programme_dates_each_supplier_by_its_rule():
+    p = _programme()
+    by = {a["name"]: a for a in p["audits"]}
+    assert by["Helix Analytics"]["method"] == "Follow-up audit" and by["Helix Analytics"]["urgent"]
+    assert by["Nordic Vials AB"]["planned"] == date(2027, 1, 1) and "Not yet audited" in by["Nordic Vials AB"]["reason"]
+    assert by["Ashford Biomanufacturing, Inc."]["due"] == date(2025, 3, 12) and by["Ashford Biomanufacturing, Inc."]["overdue"]
+    assert by["Riverside Cold Chain Ltd"]["due"] == date(2024, 12, 1)                 # quality signals halve 36 months
+    assert by["Calibra Services"]["method"].startswith("Questionnaire") and by["Calibra Services"]["days"] == 0.5
+    assert by["Quiet Supplies"]["due"] == date(2029, 6, 1) and not by["Quiet Supplies"]["in_year"]
+
+
+def test_the_programme_spreads_the_load_and_keeps_urgent_audits_first():
+    p = _programme()
+    assert max(p["load"].values()) <= 4                     # not every first-time area in the first month
+    first = p["months"][0].isoformat()[:7]
+    assert all(a["planned"].isoformat()[:7] == first for a in p["audits"] if a["urgent"])
+    assert all(a["planned"] <= a["window"][1] or not a["in_year"] for a in p["audits"])
+
+
+def test_programme_inputs_that_are_not_complete_are_refused():
+    bad = [["No Category Ltd", "", T["cmo"], "", "", date(2025, 1, 1), "No observations", "No", "No"]]
+    inputs = programme.read(programme.template(start=date(2027, 1, 1), suppliers=bad, areas=[]))
+    with pytest.raises(programme.ProgrammeRefused) as e:
+        programme.schedule(inputs)
+    assert any("category" in x for x in e.value.problems)
+
+
+def test_the_programme_bundle_has_a_workbook_and_a_document():
+    name, z = programme.bundle(_programme())
+    files = sorted(zipfile.ZipFile(io.BytesIO(z)).namelist())
+    assert [f.rsplit(".", 1)[1] for f in files] == ["docx", "xlsx"] and name.endswith(".zip")
+
+
+def test_the_plan_fits_the_days_and_ends_with_the_closing_meeting(sterile):
+    rows = plan.agenda(sterile, date(2027, 3, 2), date(2027, 3, 4), remote=False)
+    assert rows[0]["what"].startswith("Opening meeting") and rows[-1]["what"].startswith("Closing meeting")
+    assert {r["day"] for r in rows} == {date(2027, 3, 2), date(2027, 3, 3), date(2027, 3, 4)}
+    assert all("09:00" <= r["from"] < r["to"] <= "17:00" for r in rows)
+    covered = {r["what"].replace(" (continued)", "") for r in rows}
+    assert {a["title"] for a in sterile["areas"]} <= covered
+    one_day = plan.agenda(scope.build("distributor", ["GB"]), date(2027, 3, 2), date(2027, 3, 2), remote=True)
+    assert not any(r["what"] == "Tour of the site" for r in one_day) and one_day[-1]["to"] <= "17:00"

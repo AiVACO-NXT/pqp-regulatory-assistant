@@ -117,3 +117,58 @@ conclusions:
     adequate response to the observations.
   none: >-
     The audit found no critical, major or minor observations. The site is acceptable for the activities in scope.
+
+# --- the audit programme -----------------------------------------------------------------------------
+# No regulation sets these intervals. The supplier intervals are the AU-02 pack's offered defaults (critical and
+# major every 3 years, minor every 5 years by documentation review) and the self-inspection ones follow the AU-01
+# default (risk-based, every area at least once every two years). Rules are read in order; the first that
+# applies sets the date, and its reason is shown in the programme.
+programme:
+  basis: ["self-inspection:Q9-II.1-audits", "suppliers:EU-CH5-5.27-risk", "suppliers:EU-CH5-5.29-audit"]
+  categories:
+    critical: {label: Critical, interval_months: 36, method: Onsite audit}
+    major: {label: Major, interval_months: 36, method: Remote or onsite audit}
+    minor: {label: Minor, interval_months: 60, method: Questionnaire and documentation review}
+  supplier_rules:
+    - when: never_audited
+      categories: [critical, major]
+      months: 0
+      method: Onsite audit
+      reason: Not yet audited. Audit before approval, or as soon as possible if the supplier is already in use.
+    - when: last_critical
+      months: 6
+      method: Follow-up audit
+      reason: The last audit found a critical observation. Follow-up audit within 6 months.
+    - when: regulatory_action
+      months: 6
+      method: For-cause audit
+      reason: Open regulatory action (for example a warning letter, a statement of non-compliance or a critical inspection finding). For-cause audit within 6 months.
+    - when: last_major
+      months: 12
+      reason: The last audit found major observations. Next audit brought forward to within 12 months.
+    - when: quality_signal
+      halve: true
+      reason: Quality signals since the last audit (rejections, complaints, deviations or significant changes). Interval halved.
+    - when: always
+      reason: Routine interval for the supplier's category.
+  self_inspection:
+    high: {label: High, interval_months: 12}
+    medium: {label: Medium, interval_months: 24}
+    low: {label: Low, interval_months: 24}
+  self_inspection_reason: Risk-based, with every area at least once every two years.
+  # audit days by kind of site, for a routine full-scope audit; follow-up and remote audits take one day less (at least one)
+  days: {cmo: 2, sterile_cmo: 3, atmp: 3, api: 2, qc_lab: 2, distributor: 1, clinical_depot: 1}
+
+# --- the audit plan -----------------------------------------------------------------------------------
+plan:
+  day_start: "09:00"
+  day_end: "17:00"
+  lunch: ["12:30", "13:15"]
+  opening_minutes: 45
+  closing_minutes: 60
+  wrap_up_minutes: 30
+  min_area_minutes: 30
+  records_per_area: 6
+  confidentiality: >-
+    Documents and records seen during the audit are used only for this audit. Copies taken away are listed in the
+    report and kept under the audit agreement.

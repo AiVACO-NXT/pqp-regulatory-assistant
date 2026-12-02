@@ -6,7 +6,7 @@ import { ErrorNote, Skeleton } from "@/components/ui";
 import { getAuditOptions, settle } from "@/lib/api";
 import { getCurrentPersona } from "@/lib/persona";
 
-const INTRO = "Download the checklist for the site, grade every requirement during the audit, then upload it to draft the report, the observation letter and the CAPA response form.";
+const INTRO = "Plan the year's audits, then for each audit draft the plan and the checklist, and after the audit the report, the observation letter and the CAPA response form.";
 
 export default function AuditsPage() {
   return (

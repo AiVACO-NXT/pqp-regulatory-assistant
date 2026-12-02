@@ -1,10 +1,14 @@
 # Audit documents
 
-For an audit of a site (a contract manufacturer, laboratory, distributor and so on), the Assistant makes:
+The Assistant makes the year's audit programme, and for an audit of a site (a contract manufacturer, laboratory,
+distributor and so on):
 
-1. **The checklist** (Excel): every requirement that applies to that kind of site, word for word, grouped by
+0. **The audit programme** (Excel and Word): from a list of suppliers and self-inspection areas, when each audit is
+   due and why, spread across the year.
+1. **The audit plan** (Word): scope, standards, team, a timed agenda and the documents to request in advance.
+2. **The checklist** (Excel): every requirement that applies to that kind of site, word for word, grouped by
    audit area, with a grade list, space for the finding and the documents reviewed, and the records to ask for.
-2. **The report, observation letter and CAPA response form** (Word, one zip): from the checklist once the
+3. **The report, observation letter and CAPA response form** (Word, one zip): from the checklist once the
    auditor has filled it in.
 
 No model is called and nothing is recorded. The findings and grades are the auditor's own and are copied as
@@ -20,7 +24,8 @@ written. Every document is a draft for the lead auditor to review and sign.
 3. Upload the filled checklist. If it is not ready, the page lists every problem (a missing lead auditor or
    first audit day, a Major grade with no finding, a grade not on the list). Otherwise the zip downloads.
 
-API: `GET /audits/options`, `POST /audits/checklist`, `POST /audits/report`.
+API: `GET /audits/options`, `POST /audits/programme/template`, `POST /audits/programme`, `POST /audits/plan`,
+`POST /audits/checklist`, `POST /audits/report`.
 
 From the command line:
 
@@ -28,6 +33,56 @@ From the command line:
     uv run python -m app.audits types
     uv run python -m app.audits checklist sterile_cmo GB,EU --qp -o checklist.xlsx
     uv run python -m app.audits report filled.xlsx -o audit.zip
+
+## How the programme is made
+
+Download the inputs workbook. Suppliers are pre-filled from the client register. For each supplier, give:
+
+- the kind of site;
+- the category (Critical, Major or Minor);
+- the date and result of the last audit;
+- whether there is an open regulatory action;
+- whether there have been quality signals since the last audit.
+
+On the Self-inspection sheet, mark the areas to inspect, with their risk and the date each was last inspected.
+
+The rules in `drafting/audit/audit.yaml` set each date. No regulation prescribes these intervals: they are the
+defaults the AU-01 and AU-02 packs offer. The first rule that applies wins:
+
+| Situation | Due |
+|---|---|
+| Critical or major supplier never audited | At once (before approval) |
+| Last audit found a critical observation | Follow-up audit within 6 months of it |
+| Open regulatory action | For-cause audit within 6 months of the start |
+| Last audit found major observations | Within 12 months of it |
+| Quality signals since the last audit | Half the usual interval |
+| Otherwise | Critical and major suppliers every 3 years; minor suppliers every 5 years, by questionnaire |
+| Self-inspection | Every 12 months for high risk, otherwise every 24 months |
+
+The audits are then spread over the year:
+
+- **Urgent audits** (a new critical or major supplier, or a follow-up after a critical result) go in the first month.
+- **Other overdue audits** go in the first three months.
+- **Areas never inspected** may go anywhere in the year.
+- **Anything else** goes up to two months before it is due.
+
+Within its window, each audit goes in the least loaded month.
+
+Audit days come from the kind of site, for example 3 for a sterile manufacturer and 1 for a distributor. Follow-up,
+for-cause and remote audits take one day less, and a questionnaire half a day. The output is:
+
+- **A workbook:** the schedule with the reason for each date, a calendar of audit days by month, and the rules.
+- **A Word document for approval:** the basis (ICH Q9(R1) Annex II.1 and EU GMP 5.27 and 5.29, quoted), the rules,
+  the schedule, audit days by quarter and an approval block.
+
+## How the audit plan is made
+
+The plan uses the same choices as the checklist, plus the dates, mode and team.
+
+The agenda runs from 09:00 to 17:00 each day, with lunch at 12:30. It starts with an opening meeting and, for an
+onsite audit, a site tour. It ends with the auditors' wrap-up and the closing meeting on the last afternoon. Each
+area gets time in proportion to its number of requirements in the checklist, at least 30 minutes. The documents
+to request in advance are the records each area's SOPs create, up to six per area.
 
 ## How the checklist is made
 
@@ -80,5 +135,6 @@ These check that:
 - The packs quote the GDP guidelines only where the distribution SOPs needed them. A distributor's personnel,
   deviation and CAPA, and supplier areas are therefore empty, and the checklist says so. A US distributor has
   no DSCSA source yet.
+- Nothing is stored: not the programme inputs, the plan or the checklist.
 - The checklist is not stored. Download it, fill it in and upload it; the app keeps no audit record.
 - Word files were checked by reading their text back, not by opening them in Word.
