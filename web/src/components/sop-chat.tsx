@@ -90,7 +90,11 @@ function settledAtOpen(view: SopSessionView, kinds: Record<string, Kind>): strin
   const steps = buildSteps(view.questions, kinds);
   const lastAnswered = Math.max(-1, ...steps.map((st, i) => (st.ids.some((id) => answered.includes(id)) ? i : -1)));
   const confirmed = steps.filter((st, i) => st.kind === "confirm" && i < lastAnswered).flatMap((st) => st.ids);
-  return [...new Set([...answered, ...confirmed])];
+  // an optional question before the last answer was skipped (a skip saves nothing): not asked again
+  const byId = new Map(view.questions.map((q) => [q.id, q]));
+  const skipped = steps.filter((st, i) => i < lastAnswered && st.ids.every((id) => !byId.get(id)?.required))
+    .flatMap((st) => st.ids);
+  return [...new Set([...answered, ...confirmed, ...skipped])];
 }
 
 // UTC, like every other time in the workspace (and the same on the server and in the browser)
@@ -118,6 +122,8 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
   const [advancing, setAdvancing] = useState(false);
   const pending = useRef(false);
   const queued = useRef<Record<string, Given>>({});
+  // answers given but not yet saved: shown in the answered list until the saved view comes back
+  const [unsaved, setUnsaved] = useState<Record<string, SopValue>>({});
   // Continue pressed while the answer is still being saved: it goes on once the save is checked
   const after = useRef<((saved: SopSessionView) => void) | null>(null);
   const [waitingKey, setWaitingKey] = useState<string | null>(null);
@@ -133,6 +139,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
 
   function apply(next: SopSessionView, nextLayout: Layout | null) {
     setView(next);
+    setUnsaved({});
     setLayout(nextLayout);
     // an answer the client has just given (or changed) is reviewed again, even if it was settled before
     setDone((prev) => prev.filter((id) => {
@@ -165,6 +172,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
 
   function save(patch: Record<string, Given>) {
     queued.current = { ...queued.current, ...patch };
+    setUnsaved((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(patch).map(([id, g]) => [id, g.value])) }));
     pending.current = true;
     setChecking(true);
     setError(null);
@@ -175,7 +183,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
       queued.current = {};
       try {
         const res = await saveSopAnswers(sessionId, client.id, send);
-        if (res.error !== undefined) { setError(res.error); after.current = null; }
+        if (res.error !== undefined) { setError(res.error); setUnsaved({}); after.current = null; }
         else if (request === latest.current) {
           apply(res.view, res.layout);
           const then = after.current;
@@ -184,6 +192,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
         }
       } catch {
         setError("The answer could not be saved. Try again.");
+        setUnsaved({});
         after.current = null;
       } finally {
         if (request === latest.current) {
@@ -291,7 +300,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
   const eyebrow = (step: Step) => {
     const part = parts.find((sec) => sec.id === step.section);
     if (!part) return null;
-    const text = step.kind === "confirm" ? `${part.title} · check ${step.ids.length}`
+    const text = step.kind === "confirm" ? `${part.title} · ${step.ids.length} to confirm`
       : `${part.title} · question ${part.ids.indexOf(step.ids[0]) + 1} of ${part.ids.length}`;
     return <p className="text-xs font-semibold text-faint">{text}</p>;
   };
@@ -422,6 +431,13 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
 
   const issues = view.issues;
   const warnings = view.warnings;
+  // the same split the generated draft shows: PQP proposals to confirm with the client, then other points
+  const proposals = warnings.filter((w) => w.code === "Q-policy").length;
+  const others = warnings.length - proposals;
+  const toConfirm = [
+    proposals ? `${proposals} answer${proposals === 1 ? "" : "s"} to confirm with the client` : "",
+    others ? `${others} other point${others === 1 ? "" : "s"} to check` : "",
+  ].filter(Boolean).join(" and ");
   const selected = view.procedure.nodes.find((n) => n.id === active);
   const laneLabel = new Map(view.procedure.lanes.map((l) => [l.id, l.label]));
   const inv = view.invitation;
@@ -534,7 +550,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
               {view.ready ? (
                 <>
                   <h3 className="text-strong">Every question is answered.</h3>
-                  {warnings.length > 0 && <p className="text-sm text-muted">{warnings.length} point{warnings.length === 1 ? "" : "s"} to confirm with the client {warnings.length === 1 ? "is" : "are"} listed in the draft for the QP reviewer.</p>}
+                  {warnings.length > 0 && <p className="text-sm text-muted">The draft lists {toConfirm} for the QP reviewer.</p>}
                 </>
               ) : (
                 <>
@@ -571,7 +587,8 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
                     <ul className="divide-y divide-line-soft pb-2">
                       {answered.map((st) => {
                         if (editing === st.key) return <li key={st.key} className="py-2">{turn(st, false)}</li>;
-                        const qs = st.ids.map((id) => questions.get(id)).filter((q): q is SopQuestion => !!q);
+                        const qs = st.ids.map((id) => questions.get(id)).filter((q): q is SopQuestion => !!q)
+                          .map((q) => (q.id in unsaved ? { ...q, value: unsaved[q.id] } : q));
                         return qs.map((q, n) => (
                           <li key={q.id} id={n === 0 ? `turn-${st.key}` : undefined}
                             className="grid scroll-mt-6 items-baseline gap-x-3 gap-y-0.5 py-2.5 text-sm sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]">
@@ -634,7 +651,7 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-card px-5 py-3 shadow-lift">
         <p className="text-sm text-body" aria-live="polite">
           {generated ? "Generated and sent for QP review."
-            : view.ready ? (warnings.length ? `Ready to generate. ${warnings.length} point${warnings.length === 1 ? "" : "s"} to confirm with the client go with the draft.` : "Ready to generate.")
+            : view.ready ? (warnings.length ? `Ready to generate. ${toConfirm[0].toUpperCase()}${toConfirm.slice(1)} go with the draft.` : "Ready to generate.")
               : <><strong className="text-wait-text">{issues.length} item{issues.length === 1 ? "" : "s"}</strong> stop the draft. <button type="button" className={pickButton} onClick={() => setTab("checks")}>Show them</button></>}
         </p>
         {generated ? (
