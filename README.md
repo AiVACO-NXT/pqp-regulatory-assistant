@@ -1,5 +1,7 @@
 # PQP Knowledge Assistant (demo)
 
+What the app does, in plain language, and a suggested demonstration: [docs/overview.md](docs/overview.md).
+
 Governed retrieval for PQP Group, a pharma quality consultancy that also imports investigational
 medicinal products and certifies them through its Qualified Person: cited answers, a
 deterministic assurance layer, risk tiers, e-signature review and a tamper-evident audit trail.
