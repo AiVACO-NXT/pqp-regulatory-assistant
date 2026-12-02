@@ -49,7 +49,7 @@ export type Layout = {
 };
 
 export const ELK_VERSION = "0.11.1";
-const METHOD = "elk-layered+lanes-lr/1";
+const METHOD = "elk-layered+lanes-lr/2";   // 2: outcomes of a decision never share a corner or a label place
 const MARGIN = 6;
 const TITLE_W = 80;      // fallback; the API sends title_w
 const PHASE_H = [20, 31]; // phase titles: one or two lines of 9.5 px bold
@@ -285,18 +285,22 @@ function arrange(model: ProcModel, g: Grid): Layout {
     return own + GAP + (g.reserved.has(cellKey(s.li, s.col + 1)) || !next.length ? colW[s.col + 1] / 2 - 6 : colW[s.col + 1] - 4);
   };
   const fitsRight = (e: ProcEdge) => !e.label_w || e.label_w + 11 <= roomRight(e.from);
-  // decisions: four corners, one outgoing connector each; the forward ones choose first
+  // decisions: four corners, one outgoing connector each, so two outcomes never share a corner (and
+  // their labels never share a place); the forward ones choose first, the nearest step first, so the
+  // outcome that leads to the next step keeps the straight line and one that skips ahead goes round
   for (const n of model.nodes.filter((x) => x.kind === "decision")) {
     const mine = model.edges.filter((e) => e.from === n.id && !isLink(e));
     const options = (e: ProcEdge): Side[] => {
       const dir = vertical(e.from, e.to);
-      if (forwardRight(e)) return dir === "up" ? ["top", "right"] : dir === "down" ? ["bottom", "right"] : ["right"];
+      if (forwardRight(e)) return dir === "up" ? ["top", "right"] : dir === "down" ? ["bottom", "right"] : ["right", "top", "bottom"];
       const rest: Side[] = fitsRight(e) ? ["right"] : [];
       const order: Side[] = dir === "up" ? ["top", ...rest, "bottom"] : dir === "down" ? ["bottom", ...rest, "top"] : ["top", "bottom", ...rest];
       const all: Side[] = [...order, "right"];
       return all.filter((side, i) => all.indexOf(side) === i);
     };
-    mine.sort((a, b) => Number(!forwardRight(a)) - Number(!forwardRight(b)) || options(a).length - options(b).length);
+    const reach = (e: ProcEdge) => (forwardRight(e) ? spot(e.to).col - spot(e.from).col : 0);
+    mine.sort((a, b) => Number(!forwardRight(a)) - Number(!forwardRight(b)) || options(a).length - options(b).length
+      || reach(a) - reach(b));
     for (const e of mine) {
       const t = taken.get(n.id)!;
       const side = options(e).find((s) => !t.has(s)) ?? options(e)[0];
@@ -536,10 +540,14 @@ function arrange(model: ProcModel, g: Grid): Layout {
   };
 
   const edges: Record<string, Route> = {};
+  const taken_ = [...boxes.values()];   // steps, then each label as it is placed
   for (const plan of plans) {
     const points = dedupe(plan.build(geo)).map(([px, py]) => [round(px), round(py)] as Point);
     const route: Route = { points };
-    if (plan.edge.label) route.label = labelBox(points, plan.edge, byId.get(plan.edge.from)!.kind === "decision", width - MARGIN);
+    if (plan.edge.label) {
+      route.label = labelBox(points, plan.edge, byId.get(plan.edge.from)!.kind === "decision", MARGIN, width - MARGIN, taken_);
+      taken_.push(route.label);
+    }
     edges[plan.edge.id] = route;
   }
   const nodes: Record<string, Box> = {};
@@ -574,14 +582,18 @@ function arrange(model: ProcModel, g: Grid): Layout {
 }
 
 // Where a connector's label goes: an outcome beside the corner of its decision, other labels on their
-// longest straight run.
-function labelBox(points: Point[], edge: ProcEdge, fromDecision: boolean, maxX: number): Box {
+// longest straight run. An outcome tries each side of its line in turn and takes the first place that
+// covers no step and no label already placed (the API refuses a layout where one does).
+function labelBox(points: Point[], edge: ProcEdge, fromDecision: boolean, minX: number, maxX: number, taken: Box[]): Box {
   const w = (edge.label_w ?? 6 * (edge.label?.length ?? 0)) + 6;
   const [[x1, y1], [x2, y2]] = points;
   if (fromDecision) {
-    if (Math.abs(y1 - y2) < 0.5) return { x: round(x2 > x1 ? x1 + 3 : x1 - 3 - w), y: round(y1 - 3 - LABEL_H), w, h: LABEL_H };
-    const x = x1 + 4 + w <= maxX ? x1 + 4 : x1 - 4 - w;   // beside the line, on its left at the diagram's edge
-    return { x: round(x), y: round(y2 < y1 ? y1 - 3 - LABEL_H : y1 + 3), w, h: LABEL_H };
+    const box = (x: number, y: number): Box => ({ x: round(x), y: round(y), w, h: LABEL_H });
+    const candidates = Math.abs(y1 - y2) < 0.5
+      ? [y1 - 3 - LABEL_H, y1 + 3].map((y) => box(x2 > x1 ? x1 + 3 : x1 - 3 - w, y))   // above the line, then below
+      : [x1 + 4, x1 - 4 - w].map((x) => box(x, y2 < y1 ? y1 - 3 - LABEL_H : y1 + 3));   // right of the line, then left
+    const inside = candidates.filter((b) => b.x >= minX && b.x + b.w <= maxX);
+    return inside.find((b) => !taken.some((t) => overlaps(b, t))) ?? inside[0] ?? candidates[0];
   }
   const segs = points.slice(1).map((p, i) => [points[i], p] as [Point, Point]);
   const flat = segs.filter(([a, b]) => Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[0] - b[0]) >= w + 10);
@@ -591,6 +603,10 @@ function labelBox(points: Point[], edge: ProcEdge, fromDecision: boolean, maxX: 
   }
   const [a, b] = segs.reduce((m, s) => (Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]) > Math.hypot(m[0][0] - m[1][0], m[0][1] - m[1][1]) ? s : m));
   return { x: round(a[0] + 4), y: round((a[1] + b[1]) / 2 - LABEL_H / 2), w, h: LABEL_H };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
 }
 
 function dedupe(points: Point[]): Point[] {

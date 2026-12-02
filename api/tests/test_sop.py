@@ -231,6 +231,23 @@ def test_a_box_moved_into_another_lane_or_a_stale_layout_is_refused():
 
 
 @needs_node
+def test_a_connector_label_over_a_step_or_over_another_label_is_refused():
+    _, answers, layout = ready("halcyra")
+    labelled = [eid for eid, r in layout["edges"].items() if r.get("label")]
+    assert len(labelled) >= 2
+    over_step = copy.deepcopy(layout)
+    step = next(iter(over_step["nodes"].values()))
+    over_step["edges"][labelled[0]]["label"] |= {"x": step["x"] + 2, "y": step["y"] + 2}
+    check = engine.evaluate("QS-03", "halcyra", answers, over_step, today=TODAY)
+    assert any(f"The label of connector {labelled[0]} covers step" in i["message"] for i in check["issues"])
+    stacked = copy.deepcopy(layout)
+    first = stacked["edges"][labelled[0]]["label"]
+    stacked["edges"][labelled[1]]["label"] |= {"x": first["x"], "y": first["y"]}
+    check = engine.evaluate("QS-03", "halcyra", answers, stacked, today=TODAY)
+    assert any("The labels of connectors" in i["message"] and "overlap" in i["message"] for i in check["issues"])
+
+
+@needs_node
 def test_the_same_input_draws_the_same_svg_and_layout():
     first, answers, layout = ready("halcyra")
     again = layout_for(engine.evaluate("QS-03", "halcyra", answers, today=TODAY)["procedure"])

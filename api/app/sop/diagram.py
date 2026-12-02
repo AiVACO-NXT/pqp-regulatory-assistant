@@ -187,7 +187,23 @@ def check_layout(instance: dict, layout: dict | None, model_sha: str) -> list[di
             flag(f"Connector {e['id']} is not drawn with straight horizontal and vertical lines.")
         if e.get("label") and not (r or {}).get("label"):
             flag(f"Connector {e['id']} has no place for its label.")
+    labels = [(e, routes[e["id"]]["label"]) for e in instance["edges"]
+              if e.get("label") and isinstance(routes.get(e["id"]), dict) and routes[e["id"]].get("label")]
+    for e, lb in labels:
+        for n, b in placed:
+            if _overlap(lb, b):
+                flag(f"The label of connector {e['id']} covers step {n.get('step') or n['id']}.")
+    for i, (e, la) in enumerate(labels):
+        for f, lb in labels[i + 1:]:
+            if _overlap(la, lb):
+                flag(f"The labels of connectors {e['id']} and {f['id']} overlap.")
     return issues
+
+
+def _overlap(a: dict, b: dict) -> bool:
+    """Two boxes share more than a hairline."""
+    return (min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 1
+            and min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"]) > 1)
 
 
 # --- drawing: one shape list, two encoders ---------------------------------------------------

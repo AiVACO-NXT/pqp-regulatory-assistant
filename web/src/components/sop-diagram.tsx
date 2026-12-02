@@ -3,10 +3,12 @@
 import "@xyflow/react/dist/style.css";
 
 import {
-  BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow,
+  BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
-import { memo, useMemo } from "react";
+import { Maximize2, X } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { SopProcedure } from "@/lib/sop";
 import type { Box, Layout, Point } from "@/lib/sop-layout";
@@ -24,6 +26,10 @@ const EDGE = "#3a4654";
 const REWORK = "#8a4b20";
 const BORDER = "#8a99a8";
 const LANE_FILLS = ["#ffffff", "#f6f8fa"];
+// the font the API measures every box with (Arial has the same metrics), so the wording fits its box
+// on screen as it does in print, whatever the app's own font; the API also breaks the lines, so the
+// browser never wraps them again (small zooms render text slightly wider than it scales)
+const FONT = "'Liberation Sans', Arial, Helvetica, sans-serif";
 const FILLS: Record<string, [string, string]> = {
   task: ["#e9f1fb", "#3b6a96"],
   subprocess: ["#efeaf8", "#5e4b8b"],
@@ -42,8 +48,8 @@ const hidden = { opacity: 0, width: 1, height: 1, minWidth: 0, minHeight: 0, bor
 function Label({ step, lines }: { step: string | null; lines: string[] }) {
   return (
     <div className="flex flex-col items-center justify-center text-center leading-[13.5px]" style={{ color: INK, fontSize: 11 }}>
-      {step && <span style={{ color: MUTED, fontSize: 9.5, fontWeight: 700, lineHeight: "12px" }}>{step}</span>}
-      {lines.map((l, i) => <span key={i}>{l}</span>)}
+      {step && <span className="whitespace-nowrap" style={{ color: MUTED, fontSize: 9.5, fontWeight: 700, lineHeight: "12px" }}>{step}</span>}
+      {lines.map((l, i) => <span key={i} className="whitespace-nowrap">{l}</span>)}
     </div>
   );
 }
@@ -90,7 +96,7 @@ const LaneNode = memo(function LaneNode({ data, width, height }: NodeProps<Node<
     <div className="flex" style={{ width, height, background: data.fill, border: `0.8px solid ${BORDER}` }}>
       <div className="flex shrink-0 flex-col items-center justify-center px-1 text-center"
         style={{ width: data.titleW, background: "#e3e9ef", borderRight: `0.8px solid ${BORDER}`, color: INK, fontSize: 10, fontWeight: 700, lineHeight: "12px" }}>
-        {data.lines.map((l, i) => <span key={i}>{l}</span>)}
+        {data.lines.map((l, i) => <span key={i} className="whitespace-nowrap">{l}</span>)}
       </div>
     </div>
   );
@@ -141,13 +147,15 @@ const RouteEdge = memo(function RouteEdge({ id, data, markerEnd }: EdgeProps<Edg
     <>
       <BaseEdge id={id} path={roundedPath(data.points)} markerEnd={markerEnd}
         style={{ stroke: colour, strokeWidth: 1.2, strokeDasharray: rework ? "6 3.5" : undefined }} />
+      {/* labels sit in a layer above every connector, as in the printed flowchart, so no line crosses one */}
       {data.label && box && (
-        <g aria-hidden>
-          <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#fff" fillOpacity={0.94} />
-          <text x={box.x + box.w / 2} y={box.y + box.h / 2 + 3.4} textAnchor="middle" fontSize={9.5} fill={rework ? REWORK : INK}>
+        <EdgeLabelRenderer>
+          <div aria-hidden className="pointer-events-none absolute flex items-center justify-center whitespace-nowrap"
+            style={{ transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: box.h, background: "rgba(255,255,255,0.94)",
+              fontSize: 9.5, lineHeight: 1, color: rework ? REWORK : INK }}>
             {data.label}
-          </text>
-        </g>
+          </div>
+        </EdgeLabelRenderer>
       )}
     </>
   );
@@ -202,16 +210,54 @@ export function SopDiagram({ procedure, layout, active, onSelect, height = 560 }
     }];
   }), [procedure, layout]);
 
+  const [full, setFull] = useState(false);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!full) return;
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFull(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
+
+  const flow = (
+    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+      fitView fitViewOptions={{ padding: 0.03 }} minZoom={0.2} maxZoom={2.5}
+      nodesDraggable={false} nodesConnectable={false} elementsSelectable
+      zoomOnScroll={false} panOnScroll
+      onNodeClick={(_, node) => node.type === "step" && onSelect?.(node.id)}
+      aria-label={`Swimlane flowchart: ${procedure.title}`}>
+      <Controls showInteractive={false} position="top-right" />
+    </ReactFlow>
+  );
+
   return (
-    <div style={{ height }} className="overflow-hidden rounded-xl border border-line bg-white">
-      <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-        fitView fitViewOptions={{ padding: 0.03 }} minZoom={0.2} maxZoom={2.5}
-        nodesDraggable={false} nodesConnectable={false} elementsSelectable
-        zoomOnScroll={false} panOnScroll
-        onNodeClick={(_, node) => node.type === "step" && onSelect?.(node.id)}
-        aria-label={`Swimlane flowchart: ${procedure.title}`}>
-        <Controls showInteractive={false} position="top-right" />
-      </ReactFlow>
-    </div>
+    <>
+      <div style={{ height, fontFamily: FONT }} className="relative overflow-hidden rounded-xl border border-line bg-white">
+        {!full && flow}
+        <button type="button" onClick={() => setFull(true)}
+          className="absolute left-2 top-2 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-white/95 px-2.5 text-xs font-semibold text-strong shadow-sm hover:bg-page">
+          <Maximize2 aria-hidden="true" className="size-3.5" /> Full screen
+        </button>
+      </div>
+      {/* the same flowchart over the whole window: a wide procedure is readable without zooming (in
+          a portal: the draft panel is sticky, and an overlay inside it would stay under its neighbours) */}
+      {full && createPortal(
+        <div role="dialog" aria-modal="true" aria-label={`Flowchart: ${procedure.title}`}
+          className="fixed inset-0 z-[1000] flex flex-col bg-black/50 p-3 sm:p-6" onClick={() => setFull(false)}>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
+              <p className="text-sm font-semibold text-strong">{procedure.title} · flowchart</p>
+              <button ref={close} type="button" onClick={() => setFull(false)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-strong hover:bg-page">
+                <X aria-hidden="true" className="size-4" /> Close
+              </button>
+            </div>
+            <div className="min-h-0 flex-1" style={{ fontFamily: FONT }}>{flow}</div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
