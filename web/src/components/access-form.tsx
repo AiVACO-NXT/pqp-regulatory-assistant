@@ -16,7 +16,7 @@ export function AccessForm({ next }: { next: string }) {
         className="rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none" />
       {state.error && <p className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{state.error}</p>}
       <button disabled={pending}
-        className="w-fit rounded-lg action-primary px-4 py-2 text-sm font-semibold shadow-brand disabled:opacity-60">
+        className="w-fit rounded-full action-primary px-4 py-2 text-sm font-semibold shadow-brand disabled:opacity-60">
         {pending ? "Checking…" : "Enter"}
       </button>
     </form>

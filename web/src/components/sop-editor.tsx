@@ -190,7 +190,7 @@ export function SopEditor({ type, client, initial, initialLayout, initialAnswers
 
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
           <button type="button" onClick={generate} disabled={!evaluation.ready || checking || generating}
-            className="inline-flex h-11 items-center rounded-lg action-primary px-5 text-base font-semibold disabled:cursor-not-allowed">
+            className="inline-flex h-11 items-center rounded-full action-primary px-5 text-base font-semibold disabled:cursor-not-allowed">
             {generating ? "Generating…" : "Generate Word draft"}
           </button>
           <p className="text-sm text-muted">

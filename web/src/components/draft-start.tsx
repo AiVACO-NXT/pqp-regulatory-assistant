@@ -279,7 +279,7 @@ export function DraftConversation(props: {
               }}
               className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none" />
             <button type="submit" aria-label="Send" disabled={busy || !query.trim()}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl action-primary">
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full action-primary">
               <ArrowUp aria-hidden="true" className="size-5" />
             </button>
           </div>

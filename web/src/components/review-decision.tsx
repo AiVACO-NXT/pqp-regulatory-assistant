@@ -10,7 +10,7 @@ export function ReviewDecision({ children }: { children: ReactNode }) {
   return (
     <div className="sticky bottom-3 z-10 flex justify-end print:hidden">
       <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}
-        className="inline-flex items-center gap-2 rounded-lg action-primary px-5 py-3 text-sm font-semibold shadow-lift motion-safe:active:scale-[0.98]">
+        className="inline-flex items-center gap-2 rounded-full action-primary px-5 py-3 text-sm font-semibold shadow-lift motion-safe:active:scale-[0.98]">
         <ClipboardCheck aria-hidden="true" className="size-4" />
         Review decision
       </button>

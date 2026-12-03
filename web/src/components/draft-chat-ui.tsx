@@ -83,7 +83,7 @@ export function Actions({ children }: { children: React.ReactNode }) {
   return <div className="mt-1 flex flex-wrap items-center gap-2">{children}</div>;
 }
 
-export const primary = "inline-flex min-h-10 items-center justify-center rounded-lg action-primary px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed";
+export const primary = "inline-flex min-h-10 items-center justify-center rounded-full action-primary px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed";
 export const secondary = "inline-flex min-h-10 items-center justify-center rounded-lg border border-line-control bg-card px-4 py-2 text-sm font-semibold text-strong hover:bg-page disabled:opacity-50";
 
 // Bring the newest turn into view after the person acts (never on the first render).

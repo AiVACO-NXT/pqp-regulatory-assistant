@@ -35,7 +35,7 @@ const OUTCOME_SEGMENTS = [
   { key: "released", label: "Answered with sources", color: "#15803D" },
   { key: "not_found", label: "No evidence found", color: "#A8A29E" },
   { key: "held", label: "Waiting for QP review", color: "#F59E0B" },
-  { key: "reviewed", label: "Decided by QP", color: "#D6006F" },
+  { key: "reviewed", label: "Decided by QP", color: "#0175D4" },
   { key: "refused", label: "Refused", color: "#F87171" },
 ] as const;
 

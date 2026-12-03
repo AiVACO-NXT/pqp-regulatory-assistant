@@ -241,7 +241,7 @@ export function SowAssistant({ template, client, templates, opening }: {
                 placeholder={started ? "Tell me what to change…" : `Paste ${client.short_name}'s email or your call notes…`}
                 className="max-h-60 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] text-strong placeholder:text-faint focus:outline-none" />
               <button type="submit" aria-label={estimate ? "Send" : "Draft the statement of work"} disabled={thinking || uploading || (!text.trim() && !docs.length)}
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl action-primary">
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full action-primary">
                 <ArrowUp aria-hidden="true" className="size-5" />
               </button>
             </div>

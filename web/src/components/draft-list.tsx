@@ -52,7 +52,7 @@ export function DraftList({ drafts, titles = {}, status = true }: {
                 <span className="inline-flex flex-wrap items-center justify-end gap-2">
                   {d.update && <Pill tone="wait">Pack version {d.update.to_version} approved: update needed</Pill>}
                   {d.can_review && (
-                    <Link href={`/drafts/${d.seq}`} className="inline-flex h-9 items-center rounded-lg action-primary px-3 text-sm font-semibold">
+                    <Link href={`/drafts/${d.seq}`} className="inline-flex h-9 items-center rounded-full action-primary px-3 text-sm font-semibold">
                       Review
                     </Link>
                   )}

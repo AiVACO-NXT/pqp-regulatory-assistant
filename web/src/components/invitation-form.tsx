@@ -18,7 +18,7 @@ export function forClient(text: string): string {
     .replace(/\bthe client\b/g, "your company").replace(/\bThe client\b/g, "Your company");
 }
 
-const primary = "rounded-lg action-primary px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
+const primary = "rounded-full action-primary px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
 export function InvitationForm({ token, initial }: { token: string; initial: SopInvitationView }) {
   const [view, setView] = useState(initial);

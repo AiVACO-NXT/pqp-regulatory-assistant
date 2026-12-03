@@ -75,7 +75,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
           <div className={chatId ? "mb-0.5 shrink-0" : "flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3"}>
             {!chatId && <p className="text-xs text-muted">Enter to send · Shift+Enter for a new line</p>}
             <button type="submit" disabled={busy || text.trim().length < 3}
-              className="inline-flex items-center gap-1.5 rounded-lg action-primary px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
+              className="inline-flex items-center gap-1.5 rounded-full action-primary px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
               {busy ? <Spinner className="size-4" /> : <ArrowUp aria-hidden="true" className="size-4" />}
               {busy ? "Working" : "Ask"}
             </button>

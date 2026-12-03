@@ -33,7 +33,7 @@ export function PackButton({ deviation, chatId }: { deviation: string; chatId: s
       </p>
       {error && <p className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
       <button type="button" onClick={prepare} disabled={busy}
-        className="flex w-fit items-center gap-2 rounded-lg action-primary px-4 py-2 text-sm font-semibold shadow-brand motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-60">
+        className="flex w-fit items-center gap-2 rounded-full action-primary px-4 py-2 text-sm font-semibold shadow-brand motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-60">
         {busy && <Spinner className="h-3.5 w-3.5" />}
         {busy ? "Preparing the pack…" : `Prepare an investigation pack for ${deviation}`}
       </button>
