@@ -23,6 +23,7 @@ from app import drafting
 from app.audit import append_event
 from app.review import SignatureRefused
 from app.sop import diagram as dg
+from app.sop import edits as ed
 from app.sop import document as doc
 from app.sop import pack as packs
 from app.sop import procedure as pr
@@ -94,6 +95,10 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
                       sections=sections, tables=tables, sop_index=values.get("sop_refs") or {},
                       sop_titles=sop_question.get("sop_types", {}))
     instance = pr.instantiate(pack["procedure"], scope, ctx, sections.get("procedure", "?"))
+    for n in instance["nodes"]:
+        n["pack_lane"] = n["lane"]
+    edits_item = _edits_item(type_id, answers, profile)
+    edit_warnings = ed.apply(instance, edits_item["value"] if edits_item else None)
     dg.measure(instance)
     model_sha = pr.model_sha(instance)
 
@@ -104,10 +109,15 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
             issues.append({"code": "Q", "where": item["id"], "label": item["text"], "message": item["issue"]})
         if item.get("warning"):
             warnings.append({"code": "Q-policy", "where": item["id"], "label": item["text"], "message": item["warning"]})
+    if edits_item is not None:
+        if edits_item.get("issue"):
+            issues.append({"code": "E-00", "where": ed.KEY, "label": ed.LABEL, "message": edits_item["issue"]})
+        warnings += edit_warnings
+        items.append(edits_item)
     roles_item = next((i for i in items if i["type"] == "roles"), None)
     if roles_item is not None:   # R-01: the roles this client's procedure actually uses
         roles_item["roles"] = [{"role": l["role"], "name": l["role_name"], "title": (values.get("roles") or {}).get(l["role"])}
-                               for l in instance["lanes"]]
+                               for l in instance["lanes"] if not l.get("client")]   # an added role carries its own title
         missing = [r["name"] for r in roles_item["roles"] if not r["title"]]
         if missing and not roles_item.get("issue"):
             roles_item["issue"] = "Give the client's title for: " + ", ".join(missing) + "."
@@ -187,11 +197,16 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
         "questions": items, "rules": {"flags": rules["flags"], "cite": rules["cite"], "fired": rules["fired"]},
         "procedure": {"model_sha": model_sha, "title": sop["title"],
                       "lanes": [{"id": l["id"], "role": l["role"], "label": l["label"], "lines": l["lines"],
-                                 "min_h": l["min_h"]} for l in instance["lanes"]],
+                                 "min_h": l["min_h"], "client": bool(l.get("client")),
+                                 "locked": l["role"] in ed.LOCKED_ROLES} for l in instance["lanes"]],
+                      "edits": edits_item["value"] if edits_item else None,
+                      "client_roles": [{"id": k, "title": v.get("title", k)} for k, v in
+                                       sorted(((profile or {}).get("client_roles") or {}).items()) if isinstance(v, dict)],
                       "title_w": instance["title_w"],
                       "page": {"w": word.FIG_W_MM, "h": word.FIG_H_MM},
                       "phases": instance["phases"],
                       "nodes": [{k: n[k] for k in ("id", "kind", "lane", "phase", "step", "text", "label", "lines", "w", "h")}
+                                | {"client": bool(n.get("client")), "pack_lane": n.get("pack_lane")}
                                 for n in instance["nodes"]],
                       "edges": [{k: e.get(k) for k in ("id", "from", "to", "kind", "label", "label_w")}
                                 for e in instance["edges"]]},
@@ -201,9 +216,32 @@ def evaluate(type_id: str, client_id: str, answers: dict, layout: dict | None = 
     }
 
 
+def _edits_item(type_id: str, answers: dict, profile: dict | None) -> dict | None:
+    """The changes to roles and steps as one recorded value: given in this draft, or kept in the client's
+    profile from its last SOP of this type. None when there are neither."""
+    given = answers.get(ed.KEY) if isinstance(answers, dict) else None
+    item = {"id": ed.KEY, "layer": "L3", "group": "Roles and steps", "text": ed.LABEL, "help": None,
+            "type": ed.KEY, "options": None, "columns": None, "policy": False, "required": False, "visible": True,
+            "value": None, "source": None, "by": None, "note": None}
+    if isinstance(given, dict) and "value" in given:
+        value = ed.normalise(given["value"])
+        by = given.get("by") if given.get("by") in qs.BY else "consultant"
+        item.update(value=value, source="answer", by=by, note=(str(given.get("note") or "").strip() or None))
+        if value is None:
+            item["issue"] = "The recorded changes to roles and steps cannot be read. Undo them and make them again."
+        return item
+    stored = ((profile or {}).get(ed.KEY) or {}).get(type_id)
+    value = ed.normalise(stored) if stored is not None else None
+    if value is None:
+        return None
+    return item | {"value": value, "source": "register", "by": "client", "note": "client profile"}
+
+
 def public(result: dict) -> dict:
-    """What the API returns (the instance is internal)."""
-    return {k: v for k, v in result.items() if not k.startswith("_")}
+    """What the API returns (the instance is internal). The changes to roles and steps are recorded like an
+    answer but edited on the flowchart: the screen reads them from `procedure.edits`, not as a question."""
+    out = {k: v for k, v in result.items() if not k.startswith("_")}
+    return out | {"questions": [q for q in out["questions"] if q["id"] != ed.KEY]}
 
 
 # --- recording a draft -------------------------------------------------------------------------
@@ -320,6 +358,14 @@ def detail_view(payload: dict) -> tuple[dict, list[dict], list[dict] | None, dic
     role_names = {k: v["name"] for k, v in pack["roles"].items()}
     fields = []
     for qid, a in payload["answers"].items():
+        if qid == ed.KEY:
+            titles = {l["id"]: (payload["answers"].get("roles", {}).get("value") or {}).get(l["role"]) or role_names.get(l["role"], l["id"])
+                      for l in pack["procedure"]["lanes"]}
+            labels = {n["id"]: n["label"] if isinstance(n.get("label"), str) else n["id"] for n in pack["procedure"]["nodes"]}
+            fields.append({"name": qid, "label": ed.LABEL, "group": "Roles and steps", "type": ed.KEY, "value": a["value"],
+                           "display": ed.summary(ed.normalise(a["value"]), titles, labels), "source": a["source"],
+                           "by": a["by"], "note": a.get("note")})
+            continue
         q = questions.get(qid, {"text": qid, "group": None, "type": "text"})
         fields.append({"name": qid, "label": q["text"], "group": q.get("group"), "type": q.get("type"),
                        "value": a["value"], "display": _answer_text(q, a["value"], role_names), "source": a["source"],

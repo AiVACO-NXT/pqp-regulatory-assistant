@@ -67,13 +67,21 @@ export type SopCoverage = {
   applies: boolean; met_by: string[]; checked_in_corpus: boolean;
 };
 
-export type SopNode = ProcNode & { text: string; label: string; lines: string[] };
+export type SopNode = ProcNode & { text: string; label: string; lines: string[]; client?: boolean; pack_lane?: string | null };
+// changes to roles and steps made on the flowchart (api/app/sop/edits.py)
+export type SopEdits = {
+  roles: { id: string; title: string; duties?: string }[];
+  assign: Record<string, string>;
+  steps: { id: string; after: string; role: string; label: string; text: string }[];
+};
 export type SopProcedure = {
   model_sha: string;
   title: string;
   title_w: number;
   page: { w: number; h: number };
-  lanes: { id: string; role: string; label: string; lines: string[]; min_h: number }[];
+  lanes: { id: string; role: string; label: string; lines: string[]; min_h: number; client?: boolean; locked?: boolean }[];
+  edits?: SopEdits | null;
+  client_roles?: { id: string; title: string }[];
   phases: { id: string; title: string; number: string; label_w: number }[];
   nodes: SopNode[];
   edges: ProcEdge[];

@@ -156,3 +156,37 @@ def test_the_person_who_added_a_client_generates_its_sop_and_its_profile_is_kept
     owner = next(q for q in later["questions"] if q["id"] == "owner_department")
     assert owner["value"] == "Quality Assurance" and owner["source"] == "register"
 
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node is needed for the ELK layout")
+def test_changes_to_roles_and_steps_are_recorded_and_kept_in_the_clients_profile(conn):
+    from app.sop import edits
+    from tests.test_sop import accepted_defaults, layout_for
+    client = _new(conn)
+    sid = workspace.start_session(conn, CREATOR, "QS-03", client["id"])
+    changes = {"roles": [{"id": "c-risk-analyst", "title": "Risk analyst"}], "assign": {"qrm.background": "c-risk-analyst"},
+               "steps": [{"id": "x-log", "after": "qrm.request", "role": "init", "label": "Log the request",
+                          "text": "Log the request in the risk register."}]}
+    workspace.save_answers(conn, CREATOR, sid, client["id"], accepted_defaults("halcyra") | _profile_answers()
+                           | {edits.KEY: {"value": changes, "by": "consultant"}})
+    view = workspace.session_view(conn, CREATOR, sid)
+    assert view["procedure"]["edits"] == edits.normalise(changes)
+    assert edits.KEY not in {q["id"] for q in view["questions"]}       # edited on the flowchart, not asked
+    out = workspace.generate(conn, CREATOR, sid, client["id"], layout_for(view["procedure"]))
+    draft = conn.execute("SELECT payload FROM audit_log WHERE seq = %s", (out["seq"],)).fetchone()[0]
+    assert draft["answers"][edits.KEY]["value"] == edits.normalise(changes)
+    assert {w["code"] for w in draft["warnings"]} >= {"E-01", "E-02"}
+    profile = workspace.client_record(conn, client["id"])["profile"]
+    assert profile[edits.KEY]["QS-03"] == edits.normalise(changes)
+    assert profile["client_roles"] == {"c-risk-analyst": {"title": "Risk analyst"}}
+    later = workspace.session_view(conn, COLLEAGUE, workspace.start_session(conn, COLLEAGUE, "QS-03", client["id"]))
+    assert later["procedure"]["edits"] == edits.normalise(changes)   # back from the profile, applied once its steps exist
+    assert later["procedure"]["client_roles"] == [{"id": "c-risk-analyst", "title": "Risk analyst"}]
+
+
+def test_a_client_link_cannot_change_roles_and_steps(conn):
+    from app.sop import edits
+    sid = workspace.start_session(conn, CREATOR, "QS-03", "halcyra")
+    link = workspace.invite(conn, CREATOR, sid, "halcyra", ["sites"])
+    with pytest.raises(drafting.DraftRefused):
+        workspace.answer_invitation(conn, link["token"], {edits.KEY: {"value": {"roles": [], "assign": {}, "steps": []}}})

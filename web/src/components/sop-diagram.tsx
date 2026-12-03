@@ -221,7 +221,8 @@ export function SopDiagram({ procedure, layout, active, onSelect, height = 560 }
   }, [full]);
 
   const flow = (
-    <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    // keyed by the model: a changed procedure (an answer, a role or step change) is fitted to the box again
+    <ReactFlow key={layout.model_sha} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       fitView fitViewOptions={{ padding: 0.03 }} minZoom={0.2} maxZoom={2.5}
       nodesDraggable={false} nodesConnectable={false} elementsSelectable
       zoomOnScroll={false} panOnScroll
@@ -233,12 +234,16 @@ export function SopDiagram({ procedure, layout, active, onSelect, height = 560 }
 
   return (
     <>
-      <div style={{ height, fontFamily: FONT }} className="relative overflow-hidden rounded-xl border border-line bg-white">
-        {!full && flow}
-        <button type="button" onClick={() => setFull(true)}
-          className="absolute left-2 top-2 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-white/95 px-2.5 text-xs font-semibold text-strong shadow-sm hover:bg-page">
-          <Maximize2 aria-hidden="true" className="size-3.5" /> Full screen
-        </button>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setFull(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-strong hover:bg-page">
+            <Maximize2 aria-hidden="true" className="size-3.5" /> Full screen
+          </button>
+        </div>
+        <div style={{ height, fontFamily: FONT }} className="overflow-hidden rounded-xl border border-line bg-white">
+          {!full && flow}
+        </div>
       </div>
       {/* the same flowchart over the whole window: a wide procedure is readable without zooming (in
           a portal: the draft panel is sticky, and an overlay inside it would stay under its neighbours) */}

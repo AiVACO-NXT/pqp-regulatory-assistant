@@ -27,7 +27,7 @@ from psycopg.types.json import Jsonb
 
 from app import drafting
 from app.audit import append_event
-from app.sop import engine
+from app.sop import edits, engine
 from app.sop import pack as packs
 from app.sop.pack import PackError
 
@@ -210,7 +210,7 @@ def save_answers(conn: psycopg.Connection, persona_id: str, session_id: str, cli
 def _merge(conn: psycopg.Connection, s: dict, patch: dict, *, by_client: bool, allowed: set[str] | None = None,
            checker: str | None = None) -> None:
     pack = packs.load_pack(s["type_id"])
-    ids = {q["id"] for q in pack["questions"]}
+    ids = {q["id"] for q in pack["questions"]} | ({edits.KEY} if not by_client else set())   # never through a client link
     if not isinstance(patch, dict) or not patch or len(patch) > len(ids):
         raise _refused("invalid", "Nothing to save.")
     answers = dict(s["answers"])
@@ -222,6 +222,8 @@ def _merge(conn: psycopg.Connection, s: dict, patch: dict, *, by_client: bool, a
             continue
         if not isinstance(given, dict) or "value" not in given:
             raise _refused("invalid", "An answer needs a value.")
+        if qid == edits.KEY and edits.problem(given["value"]):
+            raise _refused("invalid", edits.problem(given["value"]))
         by = "client" if by_client else (given.get("by") if given.get("by") in ("client", "consultant") else "consultant")
         note = CLIENT_NOTE if by_client else (str(given.get("note") or "").strip()[:300] or None)
         if not by_client and note and note.startswith(CLIENT_NOTE):   # only the client's link writes that note
@@ -324,11 +326,18 @@ def _save_profile(conn: psycopg.Connection, p: drafting.Persona, s: dict, seq: i
         return
     client = client_record(conn, s["client_id"])
     pack = packs.load_pack(s["type_id"])
-    values = {q["id"]: q["value"] for q in _evaluate(s, client)["questions"] if q["visible"]}
+    items = [q for q in _evaluate(s, client)["questions"] if q["visible"]]
+    values = {q["id"]: q["value"] for q in items}
     facts = profile_from(pack, values)
-    if not facts:
+    changes = next((q["value"] for q in items if q["id"] == edits.KEY), None)
+    if changes is not None:   # this SOP type's changes replace the last ones; added roles are offered in every SOP
+        facts["client_roles"] = {r["id"]: {"title": r["title"]} for r in changes["roles"]}
+    if not facts and changes is None:
         return
     profile = _merged(row[0] or {}, facts)
+    if changes is not None:
+        profile.setdefault(edits.KEY, {})[s["type_id"]] = changes
+        facts[edits.KEY] = {s["type_id"]: changes}
     conn.execute("UPDATE sop_clients SET profile = %s WHERE id = %s", (Jsonb(profile), s["client_id"]))
     append_event(conn, f"user:{p.id}", "sop_client_profile_saved",
                  {"client": s["client_id"], "session": str(s["id"]), "draft": seq, "type": s["type_id"], "facts": facts})

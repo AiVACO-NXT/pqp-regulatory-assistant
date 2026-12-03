@@ -61,6 +61,21 @@ are the client's own titles, so if a client calls its self-inspector "QA auditor
 prints on one A4 landscape page whenever its labels stay legible; on screen it can be opened full screen, zoomed and
 clicked to read any step in full.
 
+### Changing roles and steps
+
+A client's organisation rarely matches the pack exactly. On the Flowchart tab the consultant selects a step and can:
+
+- **give it to another role**, including a new one (for example when Quality Assurance is split between "QA1" and
+  "QA2"); the step keeps its approved wording;
+- **rename a role** to the client's own title;
+- **add a step after it** in the client's own words, for a role of the client's choosing.
+
+The numbered steps, the responsibilities table and the flowchart change together. A step added by the client is
+marked as not from the approved pack and listed for the QP reviewer, as is every step that changed role. A Qualified
+Person's steps cannot move to another role, and no step of the pack can be removed. Every change can be undone, is
+recorded with the draft, and, for a client added in the app, is kept in its profile for its next SOP of the same
+type. No AI is involved: the consultant makes each change by clicking.
+
 ## What is automated, and what stays with people
 
 | Done by fixed rules (no AI) | Done by an AI model, then checked | Always a person |
@@ -69,6 +84,7 @@ clicked to read any step in full.
 | Which requirements apply to a client, and which text and steps follow from them | Answering questions from the document library, with every quotation checked word for word against the source | Approving a knowledge pack (an SME, per region) |
 | The flowchart layout, numbering, tables and Word files | Turning a consultant's chat instructions into changes to a statement of work | Signing a draft or a held answer (QP or reviewer, with password re-entry) |
 | Every price, total and margin (from PQP's rate card) | | Confirming any hours the AI suggested before a SOW can be generated |
+| Applying changes to an SOP's roles and steps, and checking them | | Deciding those changes (who does a step, a client's own step) |
 | The audit trail and its tamper check | | Findings and grades in an audit |
 
 The SOP engine calls no AI at all: the same answers always produce the same document. This is deliberate, so
@@ -101,7 +117,8 @@ that PQP's approved wording never drifts from one client to the next.
 1. **Drafts > New draft > SOP > Deviation management > Kingsley.** Show the company facts filled in from the client
    library and confirmed in one click.
 2. Answer two questions with the suggestion and one with a client-specific value; show the document and the
-   flowchart change. Open the flowchart full screen.
+   flowchart change. Open the flowchart full screen, then select a step and give it to a new role (for
+   example "Investigator 2"): a new lane appears, and Undo puts it back.
 3. Show **Ask the client**: the link that lets the client answer the remaining questions.
 4. Open **Checks**: nothing blocks the draft, every requirement is covered, the client confirmations are listed.
 5. **Generate Word draft**, download it, then make the **training deck** from it.
@@ -114,8 +131,6 @@ For the time-saving comparison, PQP should supply its usual time to write each o
 
 From the review on 2 December 2026, not yet built:
 
-- **Editing the flowchart by conversation**: add a role, split one role between two people, or rename it, and have
-  the procedure and diagram update together.
 - **One client workspace**: the client details gathered when a project is scoped (who the client is, what it does,
   which regulations apply, which modules PQP will deliver) held in this app, so each document starts from them.
   The app's look and feel to follow PQP's own platform.

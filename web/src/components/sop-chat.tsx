@@ -8,9 +8,10 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { generateSopSession, inviteSopClient, saveSopAnswers, viewSopSession } from "@/app/sop-actions";
 import { Actions, Assistant, ByToggle, primary, reveal, secondary, Typing, type By } from "@/components/draft-chat-ui";
 import { SopDiagram } from "@/components/sop-diagram";
+import { RoleEdits } from "@/components/sop-role-edits";
 import { Checks, Input, Suggestion } from "@/components/sop-editor";
 import { SopPreview } from "@/components/sop-preview";
-import { CLASS_TEXT, SOURCE_TEXT, type SopQuestion, type SopRow, type SopSessionView, type SopValue } from "@/lib/sop";
+import { CLASS_TEXT, SOURCE_TEXT, type SopEdits, type SopQuestion, type SopRow, type SopSessionView, type SopValue } from "@/lib/sop";
 import type { Layout } from "@/lib/sop-layout";
 
 // An SOP being built for one client, one question at a time. The SOP is saved on the server and tied to
@@ -225,6 +226,15 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
     setEditing(null);
     setNote(null);
     reveal("sop-current");
+  }
+  // changes to roles and steps, made on the flowchart: one recorded value; a role of the pack is renamed
+  // through the roles answer (the client's titles)
+  function saveEdits(next: SopEdits) {
+    save({ procedure_edits: { value: next as unknown as SopValue, by: "consultant", note: null } });
+  }
+  function renameRole(role: string, title: string) {
+    const current = (questions.get("roles")?.value ?? {}) as Record<string, string>;
+    save({ roles: { value: { ...current, [role]: title } as unknown as SopValue, by: "consultant", note: null } });
   }
   function answer(q: SopQuestion, value: SopValue, step?: Step) {
     // a note belongs to whoever gave the answer (and the API drops the client link's note from any change here)
@@ -636,6 +646,10 @@ export function SopChat({ initial, initialLayout }: { initial: SopSessionView; i
                 ) : (
                   <p className="text-muted">Select a step to read it in full. Lanes are the client&apos;s roles; dashed lines loop back.</p>
                 )}
+                <div className="mt-3">
+                  <RoleEdits procedure={view.procedure} selected={selected} editable={editable && !generated} busy={checking} savesToProfile={client.source === "library"}
+                    onEdits={(next) => saveEdits(next)} onRename={(role, title) => renameRole(role, title)} />
+                </div>
               </div>
             </>
           ) : (
