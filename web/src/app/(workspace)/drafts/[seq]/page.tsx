@@ -9,6 +9,7 @@ import { PackChanges } from "@/components/pack-changes";
 import { SopPreview } from "@/components/sop-preview";
 import { ReviewAuditDetails, ReviewBackLink, ReviewWorkspace } from "@/components/review-workspace";
 import { SignForm } from "@/components/sign-form";
+import { StartEngagement } from "@/components/engagement-controls";
 import { Card, citationHref, ErrorNote, formatTime, Code, PageHeader, Pill, Skeleton } from "@/components/ui";
 import { getDraft, settle, type DraftDetail } from "@/lib/api";
 import { DRAFT_STATUS, SOURCE_LABEL } from "@/lib/drafts";
@@ -139,6 +140,14 @@ async function Draft({ params }: { params: PageProps<"/drafts/[seq]">["params"] 
         {d.client_name} · <Code>{d.number}</Code> · Version {d.version} · {d.author_name}, {formatTime(d.recorded_at)}
       </PageHeader>
       <p role="status" className={`rounded-lg px-4 py-3 text-sm font-medium ${next.tone}`}>{next.text}</p>
+      {d.engagement && (
+        <Link href={`/engagements/${d.engagement.id}`}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-card px-4 py-3 text-sm shadow-card hover:border-line-strong">
+          <span><span className="font-semibold text-strong">Engagement started</span> <span className="text-muted">· {d.engagement.title}</span></span>
+          <span className="font-semibold text-brand-text">Open the engagement <LinkArrow /></span>
+        </Link>
+      )}
+      {!d.engagement && d.can_start_engagement && <StartEngagement sowSeq={d.seq} />}
       {d.update && (
         <Card title="Knowledge pack updated: this document needs an update">
           <div className="flex flex-col gap-3 text-sm">

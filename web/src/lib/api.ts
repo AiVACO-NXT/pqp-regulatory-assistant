@@ -30,6 +30,20 @@ export async function postJson<T>(
   return res.ok ? { ok: true, data: json as T } : { ok: false, status: res.status, detail: json?.detail ?? null };
 }
 
+// For actions that change a record in place; the caller decides what an error status means.
+export async function putJson<T>(
+  path: string,
+  body: unknown,
+): Promise<{ ok: true; data: T } | { ok: false; status: number; detail: unknown }> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", ...KEY },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  return res.ok ? { ok: true, data: json as T } : { ok: false, status: res.status, detail: json?.detail ?? null };
+}
+
 export function getRaw(path: string): Promise<Response> {
   return fetch(`${API_URL}${path}`, { headers: KEY });
 }
@@ -646,6 +660,8 @@ export type DraftDetail = {
   revises: number | null;
   revised_by: number | null;
   estimate?: EstimateSummary;   // internal: cost and margin, for PQP's reviewer only
+  engagement?: EngagementSummary | null;   // the engagement an approved statement of work started
+  can_start_engagement?: boolean;
   review?: {
     outcome: "approved" | "rejected";
     reason: string | null;
@@ -654,6 +670,56 @@ export type DraftDetail = {
     approved_file_sha256: string | null;
     receipt: { audit_seq: number; audit_hash: string };
   };
+};
+
+// --- engagements: the work an approved statement of work commits PQP to ---
+
+export type EngagementStatus = "active" | "on_hold" | "completed";
+
+export type EngagementSummary = {
+  id: number;
+  client: string;
+  client_name: string;
+  sow_seq: number | null;   // null only for a sample
+  sow_number: string;
+  sow_version: number;
+  title: string;
+  start_date: string | null;
+  status: EngagementStatus;
+  sample: boolean;   // made for demonstrations: no signed statement of work behind it
+  created_by: string;
+  created_at: string;
+  allocated_hours: number;
+  roles: number;
+  roles_assigned: number;
+  // progress until time is logged: the hours of finished tasks, and how many tasks are where
+  done_hours: number;
+  tasks: number;
+  tasks_done: number;
+  tasks_in_progress: number;
+  end_date: string | null;
+};
+
+export type EngagementTask = {
+  id: number;
+  line_id: string | null;   // null: the phase's project management
+  name: string;
+  deliverable: string | null;
+  allocated_hours: number;
+  status: "not_started" | "in_progress" | "done";
+  status_changed_at: string | null;
+  status_changed_by_name: string | null;
+};
+
+export type EngagementDetail = EngagementSummary & {
+  created_by_name: string;
+  can_edit: boolean;
+  status_reason: string | null;   // why it was put on hold, completed or reopened
+  status_changed_at: string | null;
+  status_changed_by_name: string | null;
+  phases: { id: string; name: string; start: string | null; end: string | null; allocated_hours: number; tasks: EngagementTask[] }[];
+  team: { role_code: string; role_name: string; allocated_hours: number; user_id: string | null; user_name: string | null }[];
+  people: { id: string; name: string; title: string }[];
 };
 
 export type BriefReading = {
@@ -665,6 +731,8 @@ export type BriefReading = {
 export const getDraftTemplates = (persona: string) => getJson<DraftTemplates>(`/drafting/templates?persona=${q(persona)}`);
 export const getDrafts = (persona: string) => getJson<DraftSummary[]>(`/drafts?persona=${q(persona)}`);
 export const getDraft = (persona: string, seq: number) => getJson<DraftDetail>(`/drafts/${seq}?persona=${q(persona)}`);
+export const getEngagements = (persona: string) => getJson<EngagementSummary[]>(`/engagements?persona=${q(persona)}`);
+export const getEngagement = (persona: string, id: number) => getJson<EngagementDetail>(`/engagements/${id}?persona=${q(persona)}`);
 export const getDraftCount = (persona: string) => getJson<{ waiting: number }>(`/drafts/count?persona=${q(persona)}`);
 export const getSopTypes = (persona: string) => getJson<SopTypes>(`/sop/types?persona=${q(persona)}`);
 export const getSopSessions = (persona: string) => getJson<SopSessionSummary[]>(`/sop/sessions?persona=${q(persona)}`);

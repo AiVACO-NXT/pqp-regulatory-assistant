@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import drafting, library, rates, sow_assistant, sow_workbook
+from app import drafting, engagements, library, rates, sow_assistant, sow_workbook
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -506,8 +506,15 @@ def draft_get(seq: int, persona: str) -> dict:
     with read_pool.connection() as conn:
         try:
             detail = drafting.draft_detail(conn, persona, seq)
+            if detail is not None:   # the engagement an approved statement of work started, if any
+                detail["engagement"] = engagements.for_sow(conn, persona, seq) if detail["status"] == "approved" else None
+                detail["can_start_engagement"] = (
+                    detail["status"] == "approved" and bool(detail.get("estimate")) and detail["engagement"] is None
+                    and drafting.may_draft(drafting.persona(conn, persona)))
         except drafting.DraftRefused as e:
             raise _drafting_error(e) from e
+        except engagements.EngagementRefused:
+            detail |= {"engagement": None, "can_start_engagement": False}
     if detail is None:
         raise HTTPException(status_code=404, detail="No draft with this number is visible to you.")
     return detail
@@ -1239,6 +1246,103 @@ def team_request_answer(request_seq: int, req: TeamAnswer) -> dict:
             if e.recorded:
                 conn.commit()
             raise HTTPException(status_code=e.status, detail=str(e)) from e
+        conn.commit()
+    return result
+
+
+# --- engagements: the work an approved statement of work commits PQP to -------------------------------------
+
+def _engagement_error(e: engagements.EngagementRefused) -> HTTPException:
+    return HTTPException(status_code=e.status, detail=e.message)
+
+
+@app.get("/engagements")
+def engagements_list(persona: str) -> list[dict]:
+    with read_pool.connection() as conn:
+        try:
+            return engagements.list_engagements(conn, persona)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+
+
+class EngagementStart(BaseModel):
+    persona: str = Field(max_length=64)
+    sow_seq: int
+    start_date: date | None = None
+
+
+@app.post("/engagements")
+def engagement_start(req: EngagementStart) -> dict:
+    """Start the engagement an approved statement of work commits PQP to. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = engagements.start(conn, req.persona, req.sow_seq, req.start_date)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+@app.get("/engagements/{engagement_id}")
+def engagement_get(engagement_id: int, persona: str) -> dict:
+    with read_pool.connection() as conn:
+        try:
+            detail = engagements.detail(conn, persona, engagement_id)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+    if detail is None:
+        raise HTTPException(status_code=404, detail="No engagement with this number is visible to you.")
+    return detail
+
+
+class TeamAssign(BaseModel):
+    persona: str = Field(max_length=64)
+    user_id: str | None = Field(default=None, max_length=64)
+
+
+@app.put("/engagements/{engagement_id}/team/{role_code}")
+def engagement_assign(engagement_id: int, role_code: str, req: TeamAssign) -> dict:
+    """Name the PQP person who does a role, or clear it. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = engagements.assign(conn, req.persona, engagement_id, role_code[:12], req.user_id or None)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+class EngagementStatusChange(BaseModel):
+    persona: str = Field(max_length=64)
+    status: str = Field(max_length=16)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+@app.put("/engagements/{engagement_id}/status")
+def engagement_status(engagement_id: int, req: EngagementStatusChange) -> dict:
+    """Put an engagement on hold, resume, complete or reopen it. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = engagements.set_status(conn, req.persona, engagement_id, req.status, req.reason)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+class TaskStatusChange(BaseModel):
+    persona: str = Field(max_length=64)
+    status: str = Field(max_length=16)
+
+
+@app.put("/engagements/{engagement_id}/tasks/{task_id}/status")
+def engagement_task_status(engagement_id: int, task_id: int, req: TaskStatusChange) -> dict:
+    """Move a task between not started, in progress and done. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = engagements.set_task_status(conn, req.persona, engagement_id, task_id, req.status)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
         conn.commit()
     return result
 
