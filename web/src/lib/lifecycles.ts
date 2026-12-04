@@ -1,6 +1,7 @@
-// Who does each step of a document's life, from request to signed document, for the How it works page.
+// Who does each step, from a question to its answer and from a request to a signed document, for the How it
+// works page.
 // Each step sits in the lane of whoever does it. Kept by hand: update it when a step is built or changes.
-// Status on 2 December 2026, from the code and the design documents.
+// Status on 4 December 2026, from the code and the design documents.
 
 export type LaneId = "p" | "c" | "a" | "e" | "s";
 
@@ -30,7 +31,7 @@ export type Step = {
 };
 
 export type Lifecycle = {
-  id: "sop" | "sow" | "audit" | "pack";
+  id: "question" | "sop" | "sow" | "audit" | "pack";
   tab: string;
   title: string;
   summary: string;
@@ -40,6 +41,28 @@ export type Lifecycle = {
 };
 
 export const LIFECYCLES: Lifecycle[] = [
+  {
+    id: "question", tab: "Answering a question", title: "How a question is answered",
+    summary: "A PQP person asks; the AI drafts in two steps only. Fixed rules decide whether the answer is shown, held for a QP's signature or refused, and every run is recorded before anything is shown.",
+    empty: { c: "Clients never ask the assistant" },
+    steps: [
+      { lane: "p", title: "Ask a question", detail: "In the Ask chat, about a regulation or a PQP procedure. Follow-ups keep the conversation's context." },
+      { lane: "e", title: "Screen by rules", detail: "Refuses what the assistant may not decide: batch release, deviation classification, root cause, CAPA choice, or an attempt to override its instructions.", decision: true, next: [[3, "Allowed"], [8, "Prohibited"]] },
+      { lane: "a", title: "Second screen", detail: "An AI classifier looks again. It can add a refusal, never remove one.", decision: true, next: [[4, "Allowed"], [8, "Prohibited"]] },
+      { lane: "e", title: "Find the passages", detail: "Search by meaning and keywords over approved, in-force documents. What this person may not see is removed before ranking, so the AI never reads it.", decision: true, next: [[5, "Found"], [8, "Not found"]] },
+      { lane: "a", title: "Draft cited claims", detail: "Each claim cites one passage and quotes it word for word. Nothing it writes is shown yet." },
+      { lane: "e", title: "Run the 12 checks", detail: "Citations exist and are in force, quotes are word for word, numbers match the source, no decision language, no injected instruction repeated, nobody who must act left out.", decision: true, next: [[7, "Pass"], [8, "Blocking failure"]] },
+      { lane: "e", title: "Set the tier", detail: "From the kind of question, never the AI's confidence. Tier 1 knowledge, tier 2 needs a person, tier 3 prohibited." },
+      { lane: "s", title: "Audit entry, first", detail: "Every route passes here: question, passages, draft, check results, rule-set and model versions, hash-chained. If the write fails, nothing is released." },
+      { lane: "e", title: "Release by the rules", decision: true, next: [[10, "Tier 1"], [11, "Tier 2"], [13, "Not answered"]] },
+      { lane: "p", title: "Answer shown with its quotes", detail: "Each claim links to the exact passage it quotes.", end: true },
+      { lane: "s", title: "QP review and e-signature", detail: "Held: the person who asked sees only that it is waiting. The QP reviewer re-enters their password and approves or rejects with a reason; no editing.", decision: true, next: [[12, "Approved"], [13, "Rejected"]] },
+      { lane: "p", title: "Answer reaches the asker", detail: "With the QP's name, the time and the meaning of the signature.", end: true },
+      { lane: "e", title: "Not answered, with the reason", detail: "A prohibited question, a blocking check, a rejected answer, or nothing in the documents. Never a guess.", next: [[14, "Not in the documents"]] },
+      { lane: "p", title: "Send it to a team?", detail: "When the documents don't hold the answer, such as pricing.", decision: true, next: [[15, "Send"], [1, "Ask again", true]] },
+      { lane: "p", title: "The team answers", detail: "Commercial, Clinical Operations, Quality Assurance or QP Release reply in Team input. A reply that reads as a GMP decision is refused. It appears under the question as a person's statement, not an approved document.", end: true },
+    ],
+  },
   {
     id: "sop", tab: "SOP", title: "How an SOP is made",
     summary: "A consultant drafts a client's SOP from an approved knowledge pack. No AI is involved: the same answers always give the same document.",

@@ -53,6 +53,7 @@ export function LifecycleFlow({ flow }: { flow: Lifecycle }) {
     };
     const right = grid.offsetWidth;
     let track = 0;
+    const sideExits = new Map<number, number>(); // a step with several branches to the side: each leaves lower, label and all
     setWires(edges.map((e) => {
       const a = card(e.from), b = card(e.to);
       if (!e.back && e.to === e.from + 1) {
@@ -61,7 +62,9 @@ export function LifecycleFlow({ flow }: { flow: Lifecycle }) {
         return { d, lx: a.cx + 6, ly: a.b + 13, down: true };
       }
       const x = right + 14 + (track++ % 5) * 11;
-      const ya = a.cy + (e.back ? 8 : -8), yb = b.cy + (e.back ? -8 : 8);
+      const k = sideExits.get(e.from) ?? 0;
+      sideExits.set(e.from, k + 1);
+      const ya = a.cy + (e.back ? 8 : -8) + k * 18, yb = b.cy + (e.back ? -8 : 8);
       return { d: `M${a.r},${ya}H${x}V${yb}H${b.r}`, lx: a.r + 6, ly: ya - 6, down: false };
     }));
   }, [edges]);
