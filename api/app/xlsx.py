@@ -1,12 +1,14 @@
-"""A small .xlsx writer: text, numbers and live formulas (with their values cached, so a viewer that
+"""A small .xlsx writer and reader. Writer: text, numbers and live formulas (with their values cached, so a viewer that
 does not recalculate still shows the numbers), a fixed set of styles, column widths and frozen panes.
 
-Enough for the statement of work workbook; no third-party dependency."""
+Reader: the cell values of one sheet, as Excel saved them. Enough for the statement of work workbook and
+timesheets; no third-party dependency."""
 
 import io
 import re
 import zipfile
 from dataclasses import dataclass, field
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 # style names -> index into cellXfs below
@@ -225,3 +227,59 @@ def workbook(sheets: list[Sheet], *, title: str, author: str, currency: str = "U
         for i, s in enumerate(sheets, 1):
             z.writestr(f"xl/worksheets/sheet{i}.xml", s.xml())
     return buf.getvalue()
+
+
+# --- reading --------------------------------------------------------------------------------------------
+
+_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
+
+
+class XlsxUnreadable(Exception):
+    def __init__(self, message: str, missing_sheet: bool = False):
+        super().__init__(message)
+        self.missing_sheet = missing_sheet
+
+
+def read_cells(content: bytes, sheet_name: str | None = None) -> dict[tuple[int, int], object]:
+    """Cell values of one sheet (the first, unless named) as {(row, column): value}: shared or inline strings,
+    numbers (dates stay Excel serial numbers), booleans and the cached results of formulas."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(content))
+        book = ElementTree.fromstring(z.read("xl/workbook.xml"))
+        rels = {r.get("Id"): r.get("Target")
+                for r in ElementTree.fromstring(z.read("xl/_rels/workbook.xml.rels")).iter(_REL)}
+        sheets = list(book.find("m:sheets", _NS))
+        sheet = sheets[0] if sheet_name is None and sheets else next((s for s in sheets if s.get("name") == sheet_name), None)
+        if sheet is None:
+            raise XlsxUnreadable(f"The workbook has no “{sheet_name}” sheet.", missing_sheet=True)
+        target = rels[sheet.get(f"{{{_NS['r']}}}id")].lstrip("/")
+        path = target if target.startswith("xl/") else f"xl/{target}"
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ElementTree.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", _NS):
+                shared.append("".join(t.text or "" for t in si.iter(f"{{{_NS['m']}}}t")))
+        cells: dict[tuple[int, int], object] = {}
+        for c in ElementTree.fromstring(z.read(path)).iter(f"{{{_NS['m']}}}c"):
+            letters, number = re.match(r"([A-Z]+)(\d+)", c.get("r")).groups()
+            column = sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(letters)))
+            kind, v = c.get("t"), c.find("m:v", _NS)
+            if kind == "inlineStr":
+                value: object = "".join(t.text or "" for t in c.iter(f"{{{_NS['m']}}}t"))
+            elif v is None:
+                continue
+            elif kind == "s":
+                value = shared[int(v.text)]
+            elif kind in ("str", "e"):
+                value = v.text or ""
+            elif kind == "b":
+                value = v.text == "1"
+            else:
+                value = float(v.text)
+            cells[(int(number), column)] = value
+        return cells
+    except XlsxUnreadable:
+        raise
+    except Exception as e:
+        raise XlsxUnreadable(f"The file could not be read as an Excel workbook ({type(e).__name__}).") from e

@@ -6,7 +6,7 @@ import { Gauge, HealthPill, HERO_BACKGROUND } from "@/components/engagement-ui";
 import { LinkPending } from "@/components/pending";
 import { EmptyState, ErrorNote, Skeleton } from "@/components/ui";
 import { getEngagements, settle, type EngagementSummary } from "@/lib/api";
-import { day, HEALTH, healthOf, progress, round } from "@/lib/engagements";
+import { byTime, day, HEALTH, healthOf, progress, round } from "@/lib/engagements";
 import { getCurrentPersona } from "@/lib/persona";
 
 const INTRO = "The work each approved statement of work commits PQP to: its tasks and hours, and who does each role.";
@@ -23,12 +23,14 @@ export default function EngagementsPage() {
 function Hero({ list }: { list?: EngagementSummary[] }) {
   const live = list?.filter((e) => e.status !== "completed") ?? [];
   const allocated = live.reduce((n, e) => n + e.allocated_hours, 0);
-  const finished = live.reduce((n, e) => n + e.done_hours, 0);
+  const used = live.reduce((n, e) => n + e.used_hours, 0);
+  const attention = live.filter((e) => ["warning", "critical"].includes(healthOf(e).health)).length;
   const toName = live.reduce((n, e) => n + e.roles - e.roles_assigned, 0);
   const stats = list ? [
     { k: "Active", v: String(list.filter((e) => e.status === "active").length) },
     { k: "Hours allocated", v: `${round(allocated)} h` },
-    { k: "In finished tasks", v: `${round(finished)} h` },
+    { k: "Hours used", v: `${round(used)} h` },
+    { k: "Need attention", v: String(attention), warn: attention > 0 },
     { k: "Roles to name", v: String(toName), warn: toName > 0 },
   ] : [];
   return (
@@ -93,14 +95,16 @@ function EngagementCard({ e }: { e: EngagementSummary }) {
           {toName > 0 && <span className="text-xs font-medium text-wait-text">{toName} role{toName === 1 ? "" : "s"} to name</span>}
         </div>
         <p className="text-xs text-muted">{day(e.start_date)} to {day(e.end_date)}</p>
-        <p className="text-xs text-muted">{e.tasks_done} of {e.tasks} tasks done · {round(e.done_hours)} of {round(e.allocated_hours)} h finished</p>
+        <p className="text-xs text-muted">
+          {e.tasks_done} of {e.tasks} tasks done · {round(byTime(e) ? e.used_hours : e.done_hours)} of {round(e.allocated_hours)} h {byTime(e) ? "used" : "finished"}
+        </p>
         <span className="flex items-center gap-1 text-xs font-semibold text-brand-text opacity-0 transition-opacity group-hover:opacity-100">
           Open <ArrowRight aria-hidden="true" className="size-3.5" />
         </span>
       </div>
       <Gauge value={pct} health={health} size={92} stroke={9}>
         <span className="text-lg font-semibold leading-none text-strong tabular-nums">{pct}%</span>
-        <span className="mt-0.5 text-xs text-faint">done</span>
+        <span className="mt-0.5 text-xs text-faint">{byTime(e) ? "used" : "done"}</span>
       </Gauge>
     </Link>
   );

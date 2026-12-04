@@ -14,9 +14,9 @@ export const TASK_STATUS: Record<EngagementTask["status"], { label: string; tone
   done: { label: "Done", tone: "ok" },
 };
 
-// An engagement's health, as PQP's client portal shows it: on track, nearing its hours, needing action,
-// complete, or not under way. Until time is logged nothing can be over its hours, so an engagement under
-// way is on track; the 75% and 90% marks apply once hours used are recorded.
+// An engagement's health, as PQP's client portal shows it: on track, nearing its hours (75% used), needing
+// action (90% used), complete, or not under way. Before any time is booked, nothing can be over its hours, so
+// an engagement under way is on track.
 export type Health = "healthy" | "warning" | "critical" | "complete" | "idle";
 
 export const HEALTH: Record<Health, { label: string; color: string; soft: string }> = {
@@ -27,16 +27,31 @@ export const HEALTH: Record<Health, { label: string; color: string; soft: string
   idle: { label: "Not started", color: "var(--color-muted)", soft: "var(--color-sunken)" },
 };
 
-export function healthOf(e: Pick<EngagementSummary, "status" | "tasks_done" | "tasks_in_progress">): { health: Health; label: string } {
+export const NEARING = 75;
+export const ACTION = 90;
+
+type Measured = Pick<EngagementSummary, "status" | "tasks_done" | "tasks_in_progress" | "done_hours" | "used_hours" | "allocated_hours">;
+
+export function healthOf(e: Measured): { health: Health; label: string } {
   if (e.status === "completed") return { health: "complete", label: HEALTH.complete.label };
   if (e.status === "on_hold") return { health: "idle", label: "On hold" };
+  if (e.used_hours > 0) {
+    const pct = progress(e);
+    if (pct >= ACTION) return { health: "critical", label: pct > 100 ? "Over its hours" : HEALTH.critical.label };
+    if (pct >= NEARING) return { health: "warning", label: HEALTH.warning.label };
+    return { health: "healthy", label: HEALTH.healthy.label };
+  }
   if (!e.tasks_done && !e.tasks_in_progress) return { health: "idle", label: HEALTH.idle.label };
   return { health: "healthy", label: HEALTH.healthy.label };
 }
 
-// Share of the allocated hours in finished tasks, 0 to 100.
-export function progress(e: Pick<EngagementSummary, "done_hours" | "allocated_hours">): number {
-  return e.allocated_hours ? Math.round((e.done_hours / e.allocated_hours) * 100) : 0;
+// Whether progress counts hours booked (once any are) or, before that, the hours of finished tasks.
+export const byTime = (e: Pick<EngagementSummary, "used_hours">) => e.used_hours > 0;
+
+// Share of the allocated hours used (or, before any time is booked, in finished tasks), from 0; can pass 100.
+export function progress(e: Pick<EngagementSummary, "done_hours" | "used_hours" | "allocated_hours">): number {
+  const n = byTime(e) ? e.used_hours : e.done_hours;
+  return e.allocated_hours ? Math.round((n / e.allocated_hours) * 100) : 0;
 }
 
 // Hours to one decimal at most, as people write them: 87 h, 27.4 h.

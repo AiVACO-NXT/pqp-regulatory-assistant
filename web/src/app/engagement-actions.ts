@@ -50,3 +50,23 @@ export async function setTaskStatus(engagementId: number, taskId: number, status
   refresh();
   return { ok: true };
 }
+
+// Book one person's hours on one task on one day.
+export async function logTime(engagementId: number, entry: { taskId: number; userId: string; date: string; hours: number; note: string }): Promise<Done> {
+  const { current } = await getCurrentPersona();
+  const res = await postJson(`/engagements/${engagementId}/time`, {
+    persona: current.id, task_id: entry.taskId, user_id: entry.userId, work_date: entry.date, hours: entry.hours, note: entry.note || null,
+  });
+  if (!res.ok) return { error: message(res.detail, `The time was not booked (${res.status}).`) };
+  refresh();
+  return { ok: true };
+}
+
+// Void a time entry booked by mistake; it stays on record, marked void, with the reason.
+export async function voidTime(engagementId: number, entryId: number, reason: string): Promise<Done> {
+  const { current } = await getCurrentPersona();
+  const res = await putJson(`/engagements/${engagementId}/time/${entryId}/void`, { persona: current.id, reason });
+  if (!res.ok) return { error: message(res.detail, `The entry was not voided (${res.status}).`) };
+  refresh();
+  return { ok: true };
+}

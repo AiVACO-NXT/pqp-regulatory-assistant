@@ -698,6 +698,9 @@ export type EngagementSummary = {
   tasks_done: number;
   tasks_in_progress: number;
   end_date: string | null;
+  // time booked, logged or imported; once there is any, progress and health follow it
+  used_hours: number;
+  last_time_on: string | null;
 };
 
 export type EngagementTask = {
@@ -709,6 +712,34 @@ export type EngagementTask = {
   status: "not_started" | "in_progress" | "done";
   status_changed_at: string | null;
   status_changed_by_name: string | null;
+  used_hours: number;
+};
+
+export type TimeEntry = {
+  id: number;
+  task_id: number;
+  user_id: string;
+  user_name: string;
+  date: string;
+  hours: number;
+  note: string | null;
+  imported: boolean;
+  created_by_name: string;
+  created_at: string;
+  voided: boolean;
+  void_reason: string | null;
+  voided_by_name: string | null;
+};
+
+export type TimesheetCheck = {
+  filename: string;
+  rows: { line: number; date: string | null; person: string; task_number: number | null; task: string; hours: number | null; note: string | null; problems: string[]; duplicate: boolean }[];
+  entries: number;
+  hours: number;
+  problems: number;
+  duplicates: number;
+  already_imported: { at: string; by: string } | null;
+  engagement_status: EngagementStatus;
 };
 
 export type EngagementDetail = EngagementSummary & {
@@ -717,9 +748,13 @@ export type EngagementDetail = EngagementSummary & {
   status_reason: string | null;   // why it was put on hold, completed or reopened
   status_changed_at: string | null;
   status_changed_by_name: string | null;
-  phases: { id: string; name: string; start: string | null; end: string | null; allocated_hours: number; tasks: EngagementTask[] }[];
+  phases: { id: string; name: string; start: string | null; end: string | null; allocated_hours: number; used_hours: number; tasks: EngagementTask[] }[];
+  time: TimeEntry[];   // newest day first, void entries included
+  imports: { id: number; filename: string; entries: number; hours: number; created_by_name: string; created_at: string }[];
+  time_by_person: { user_id: string; user_name: string; hours: number }[];
   team: { role_code: string; role_name: string; allocated_hours: number; user_id: string | null; user_name: string | null }[];
   people: { id: string; name: string; title: string }[];
+  time_people: { id: string; name: string }[];   // who time can be booked to: each person once
 };
 
 export type BriefReading = {

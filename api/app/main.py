@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import drafting, engagements, library, rates, sow_assistant, sow_workbook
+from app import drafting, engagements, library, rates, sow_assistant, sow_workbook, timesheets
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -1345,6 +1345,93 @@ def engagement_task_status(engagement_id: int, task_id: int, req: TaskStatusChan
             raise _engagement_error(e) from e
         conn.commit()
     return result
+
+
+class TimeEntry(BaseModel):
+    persona: str = Field(max_length=64)
+    task_id: int
+    user_id: str = Field(max_length=64)
+    work_date: date
+    hours: float
+    note: str | None = Field(default=None, max_length=2000)
+
+
+@app.post("/engagements/{engagement_id}/time")
+def engagement_time_log(engagement_id: int, req: TimeEntry) -> dict:
+    """Book one person's hours on one task on one day. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = timesheets.log(conn, req.persona, engagement_id, req.task_id, req.user_id, req.work_date,
+                                    req.hours, req.note)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+class TimeVoid(BaseModel):
+    persona: str = Field(max_length=64)
+    reason: str = Field(max_length=2000)
+
+
+@app.put("/engagements/{engagement_id}/time/{entry_id}/void")
+def engagement_time_void(engagement_id: int, entry_id: int, req: TimeVoid) -> dict:
+    """Void a time entry booked by mistake; it stays on record with the reason. Recorded in the audit trail."""
+    with pool.connection() as conn:
+        try:
+            result = timesheets.void(conn, req.persona, engagement_id, entry_id, req.reason)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+class TimesheetFile(BaseModel):
+    persona: str = Field(max_length=64)
+    filename: str = Field(max_length=255)
+    content_base64: str = Field(max_length=12 * 1024 * 1024)
+
+
+def _timesheet_bytes(req: TimesheetFile) -> bytes:
+    try:
+        return base64.b64decode(req.content_base64, validate=True)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail="The file did not arrive intact. Try again.") from e
+
+
+@app.post("/engagements/{engagement_id}/timesheet/check")
+def engagement_timesheet_check(engagement_id: int, req: TimesheetFile) -> dict:
+    """What importing a timesheet would book, row by row, with any problems. Records nothing."""
+    content = _timesheet_bytes(req)
+    with read_pool.connection() as conn:
+        try:
+            return timesheets.check(conn, req.persona, engagement_id, content, req.filename)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+
+
+@app.post("/engagements/{engagement_id}/timesheet/import")
+def engagement_timesheet_import(engagement_id: int, req: TimesheetFile) -> dict:
+    """Book every row of a checked timesheet, or none. Recorded in the audit trail."""
+    content = _timesheet_bytes(req)
+    with pool.connection() as conn:
+        try:
+            result = timesheets.import_timesheet(conn, req.persona, engagement_id, content, req.filename)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        conn.commit()
+    return result
+
+
+@app.get("/engagements/{engagement_id}/timesheet/template")
+def engagement_timesheet_template(engagement_id: int, persona: str) -> Response:
+    """A timesheet workbook to fill in for this engagement: its tasks, and PQP's people for reference."""
+    with read_pool.connection() as conn:
+        try:
+            content, filename = timesheets.template(conn, persona, engagement_id)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+    return Response(content, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @app.get("/audit/verify")

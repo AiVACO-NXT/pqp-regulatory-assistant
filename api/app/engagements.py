@@ -154,7 +154,9 @@ SELECT e.id, e.client_id, e.client_name, e.sow_seq, e.sow_number, e.sow_version,
        (SELECT count(*) FROM engagement_team m WHERE m.engagement_id = e.id),
        (SELECT count(user_id) FROM engagement_team m WHERE m.engagement_id = e.id),
        t.done_hours, t.tasks, t.done, t.in_progress,
-       (e.start_date + t.weeks * 7 - 1)
+       (e.start_date + t.weeks * 7 - 1),
+       (SELECT coalesce(sum(hours), 0) FROM engagement_time w WHERE w.engagement_id = e.id AND w.voided_at IS NULL),
+       (SELECT max(work_date) FROM engagement_time w WHERE w.engagement_id = e.id AND w.voided_at IS NULL)
   FROM engagements e
   CROSS JOIN LATERAL (
       SELECT coalesce(sum(allocated_hours) FILTER (WHERE status = 'done'), 0) AS done_hours,
@@ -168,14 +170,16 @@ SELECT e.id, e.client_id, e.client_name, e.sow_seq, e.sow_number, e.sow_version,
 
 def _summary(row: tuple) -> dict:
     (eid, client_id, client_name, sow_seq, number, version, title, begins, status, created_by, created_at, sample,
-     allocated, roles, assigned, done_hours, tasks, done, in_progress, ends) = row
+     allocated, roles, assigned, done_hours, tasks, done, in_progress, ends, used, last_day) = row
     return {"id": eid, "client": client_id, "client_name": client_name, "sow_seq": sow_seq, "sow_number": number,
             "sow_version": version, "title": title, "start_date": begins.isoformat() if begins else None,
             "status": status, "created_by": created_by, "created_at": created_at.isoformat(), "sample": sample,
             "allocated_hours": float(allocated), "roles": roles, "roles_assigned": assigned,
             # progress until time is logged: the hours of finished tasks, and how many tasks are where
             "done_hours": float(done_hours), "tasks": tasks, "tasks_done": done, "tasks_in_progress": in_progress,
-            "end_date": ends.isoformat() if ends else None}
+            "end_date": ends.isoformat() if ends else None,
+            # time booked (logged or imported), once there is any: progress and health then follow it
+            "used_hours": float(used), "last_time_on": last_day.isoformat() if last_day else None}
 
 
 def list_engagements(conn: psycopg.Connection, persona_id: str) -> list[dict]:
@@ -233,7 +237,26 @@ def detail(conn: psycopg.Connection, persona_id: str, engagement_id: int) -> dic
             WHERE tenant_id = %s AND role <> 'auditor' AND (NOT is_test OR id = %s) ORDER BY name, id""",
         (viewer.tenant_id, viewer.id))]
     names = dict(conn.execute("SELECT id, name FROM users WHERE id = %s", (out["created_by"],)).fetchall())
+    from app import timesheets   # here, as timesheets builds on this module
+    time = timesheets.entries(conn, engagement_id)
+    used: dict[int, float] = {}
+    by_person: dict[str, dict] = {}
+    for t in time:
+        if t["voided"]:
+            continue
+        used[t["task_id"]] = used.get(t["task_id"], 0.0) + t["hours"]
+        person = by_person.setdefault(t["user_id"], {"user_id": t["user_id"], "user_name": t["user_name"], "hours": 0.0})
+        person["hours"] = round(person["hours"] + t["hours"], 2)
+    for ph in phases:
+        for task in ph["tasks"]:
+            task["used_hours"] = round(used.get(task["id"], 0.0), 2)
+        ph["used_hours"] = round(sum(task["used_hours"] for task in ph["tasks"]), 2)
+    # who time can be booked to: each person once, by the account on this team (or the viewer's own)
+    time_people = timesheets._one_per_person(timesheets._people(conn, viewer, engagement_id))
     return out | {"phases": phases, "team": team, "people": people, "can_edit": drafting.may_draft(viewer),
+                  "time_people": time_people,
+                  "time": time, "imports": timesheets.imports(conn, engagement_id),
+                  "time_by_person": sorted(by_person.values(), key=lambda x: -x["hours"]),
                   "status_reason": changed[0], "status_changed_at": changed[1].isoformat() if changed[1] else None,
                   "status_changed_by_name": changed[2],
                   "created_by_name": names.get(out["created_by"], out["created_by"])}

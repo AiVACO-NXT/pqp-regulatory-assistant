@@ -371,14 +371,9 @@ def _summary(result: dict, *, title: str, client: str, reference: str, summary: 
 
 # --- reading an edited workbook back --------------------------------------------------------------------
 
-import io as _io
 import re as _re
-import zipfile as _zipfile
-from xml.etree import ElementTree as _ET
 
-_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
-       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
-_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
+from app.xlsx import XlsxUnreadable, read_cells
 
 
 class WorkbookRefused(Exception):
@@ -386,44 +381,13 @@ class WorkbookRefused(Exception):
 
 
 def _sheet_cells(content: bytes, sheet_name: str) -> dict[tuple[int, int], object]:
-    """Cell values of one sheet as {(row, column): value}, as Excel saved them (shared or inline strings,
-    numbers, the cached results of formulas)."""
+    """Cell values of one sheet of the edited workbook, as {(row, column): value}."""
     try:
-        z = _zipfile.ZipFile(_io.BytesIO(content))
-        book = _ET.fromstring(z.read("xl/workbook.xml"))
-        rels = {r.get("Id"): r.get("Target") for r in _ET.fromstring(z.read("xl/_rels/workbook.xml.rels")).iter(_REL)}
-        sheet = next((s for s in book.find("m:sheets", _NS) if s.get("name") == sheet_name), None)
-        if sheet is None:
-            raise WorkbookRefused(f"The workbook has no “{sheet_name}” sheet: import the workbook downloaded from this draft.")
-        target = rels[sheet.get(f"{{{_NS['r']}}}id")].lstrip("/")
-        path = target if target.startswith("xl/") else f"xl/{target}"
-        shared = []
-        if "xl/sharedStrings.xml" in z.namelist():
-            for si in _ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", _NS):
-                shared.append("".join(t.text or "" for t in si.iter(f"{{{_NS['m']}}}t")))
-        cells = {}
-        for c in _ET.fromstring(z.read(path)).iter(f"{{{_NS['m']}}}c"):
-            letters, number = _re.match(r"([A-Z]+)(\d+)", c.get("r")).groups()
-            column = sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(letters)))
-            kind, v = c.get("t"), c.find("m:v", _NS)
-            if kind == "inlineStr":
-                value = "".join(t.text or "" for t in c.iter(f"{{{_NS['m']}}}t"))
-            elif v is None:
-                continue
-            elif kind == "s":
-                value = shared[int(v.text)]
-            elif kind in ("str", "e"):
-                value = v.text or ""
-            elif kind == "b":
-                value = v.text == "1"
-            else:
-                value = float(v.text)
-            cells[(int(number), column)] = value
-        return cells
-    except WorkbookRefused:
-        raise
-    except Exception as e:
-        raise WorkbookRefused(f"The file could not be read as an Excel workbook ({type(e).__name__}).") from e
+        return read_cells(content, sheet_name)
+    except XlsxUnreadable as e:
+        if e.missing_sheet:
+            raise WorkbookRefused(f"The workbook has no “{sheet_name}” sheet: import the workbook downloaded from this draft.") from e
+        raise WorkbookRefused(str(e)) from e
 
 
 def _num(value, default: float = 0.0) -> float:
