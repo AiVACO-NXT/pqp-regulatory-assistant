@@ -278,7 +278,13 @@ function TraceTab({ run }: { run: RunDetail }) {
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-semibold text-strong">{plain?.title ?? g.gate}</p>
               <ByBadge by={g.by} model={g.llm?.model} />
-              <span className="text-xs text-faint">{g.result}</span>
+              {g.result === "refused" ? (
+                <span className="rounded-full bg-fail-bg px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-fail-text ring-1 ring-inset ring-fail/40">{g.result}</span>
+              ) : g.result === "skipped" ? (
+                <span className="rounded-full bg-wait-bg px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-wait-text ring-1 ring-inset ring-wait/40">{g.result}</span>
+              ) : (
+                <span className="text-xs text-faint">{g.result}</span>
+              )}
             </div>
             <p className="text-sm text-muted">{plain?.what}</p>
             <GateDetail gate={g} />
@@ -301,7 +307,12 @@ function GateDetail({ gate: g }: { gate: Gate }) {
             </p>
           )}
           {g.read_as && <p>Documents it refers to were read as exact codes: “{g.read_as}”.</p>}
-          {g.rules && g.rules.length > 0 && <p>Rule fired: {g.rules.map((r) => `${r.rule} ${r.title}`).join("; ")}</p>}
+          {g.rules && g.rules.length > 0 && (
+            <p className="mt-1.5 rounded-md border-l-4 border-fail bg-fail-bg px-3 py-2 text-sm text-fail-text">
+              <span className="font-semibold">Rule fired:</span>{" "}
+              {g.rules.map((r) => `${r.rule} ${r.title}`).join("; ")}
+            </p>
+          )}
           {g.ai_intent && <p>AI classified it as <Code>{g.ai_intent}</Code>{g.ai_reason && `: ${g.ai_reason}`}</p>}
         </div>
       );
