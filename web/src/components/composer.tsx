@@ -46,7 +46,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
     <div className="flex flex-col gap-3">
       {busy && <TopBar />}
       <form onSubmit={(e) => { e.preventDefault(); send(); }}
-        className={`rounded-card border border-line bg-card focus-within:border-brand ${chatId ? "p-2" : "p-4 shadow-lift sm:p-5"}`}>
+        className={`rounded-card border border-line bg-card transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/18 ${chatId ? "p-2" : "p-4 shadow-lift sm:p-5"}`}>
         {error && !busy && <p role="alert" className="mb-2 rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
         <label htmlFor="question" className={chatId ? "sr-only" : "mb-2 block text-sm font-semibold text-strong"}>
           {chatId ? "Your follow-up" : "Your question"}
@@ -67,7 +67,7 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
               }
             }}
             placeholder={busy ? "Working on it…" : chatId ? "Ask a follow-up…" : "Ask about a procedure, specification, deviation, or regulation…"}
-            className={`min-w-0 text-base text-strong placeholder:text-faint ${chatId
+            className={`min-w-0 text-base text-strong shadow-none outline-none placeholder:text-faint ${chatId
               ? "max-h-40 min-h-11 flex-1 resize-none rounded-lg bg-transparent px-3 py-2.5"
               : "w-full resize-y rounded-md bg-transparent px-1 py-2"
             }`}

@@ -266,7 +266,7 @@ export function DraftConversation(props: {
             </ul>
           )}
           <label htmlFor="draft-chat-box" className="sr-only">Your answer</label>
-          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-card p-2 pl-4 shadow-lift focus-within:border-brand">
+          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-card p-2 pl-4 shadow-lift transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/18">
             <input ref={input} id="draft-chat-box" role="combobox" aria-expanded={open && suggestions.length > 0} aria-controls={listId}
               aria-autocomplete="list" aria-activedescendant={open && suggestions[active] ? `${listId}-${active}` : undefined}
               value={query} maxLength={200} autoComplete="off" placeholder={placeholder} disabled={busy}
@@ -277,7 +277,7 @@ export function DraftConversation(props: {
                 if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
                 if (e.key === "Escape") setOpen(false);
               }}
-              className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none" />
+              className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong shadow-none outline-none placeholder:text-faint" />
             <button type="submit" aria-label="Send" disabled={busy || !query.trim()}
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-full action-primary">
               <ArrowUp aria-hidden="true" className="size-5" />

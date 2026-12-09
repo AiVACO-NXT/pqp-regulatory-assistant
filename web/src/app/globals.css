@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
-  --font-display: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-nunito), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-exo), var(--font-nunito), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), "SFMono-Regular", ui-monospace, monospace;
 }
 
@@ -77,6 +77,7 @@
   --shadow-card: 0 1px 2px #000e3c14, 0 2px 6px #000e3c0a;
   --shadow-lift: 0 4px 16px #000e3c1f;
   --shadow-brand: 0 1px 2px #0175d433;
+  --shadow-focus: 0 0 0 3px #0175d42e;
 }
 
 @utility action-primary {
@@ -104,9 +105,10 @@
   }
 }
 
-/* Type: one family (Outfit, the nearest open match to the Gilroy on pqpgroup.com), six sizes, three weights (400 for text, 500 for labels, 600 for
-   headings and buttons) and no letter-spacing anywhere. Sizes are set here, not per component; headings
-   take theirs from their level, so a page's hierarchy reads the same on every screen. */
+/* Type: two families. Nunito Sans for everything people read and click (400 for text, 600 for labels and
+   buttons, 700 for emphasis) and Exo 2 for headings and big figures (700, drawn slightly tighter). Sizes are
+   set here, not per component; headings take theirs from their level, so a page's hierarchy reads the same
+   on every screen. */
 @theme {
   --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;  /* 12: tags and chips */
   --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;   /* 14: tables, meta, buttons */
@@ -130,12 +132,53 @@
     font-weight: 600;
     text-wrap: balance;
   }
-  h1 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); }
-  h2 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); }
+  h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+  h1 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); letter-spacing: -0.015em; }
+  h2 { font-size: var(--text-lg); line-height: var(--text-lg--line-height); letter-spacing: -0.005em; }
   h3 { font-size: var(--text-base); line-height: var(--text-base--line-height); }
   h4 { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
 
   table { font-variant-numeric: tabular-nums; }
+
+  /* What people type reads as text, not as the bold label it often sits inside. */
+  input, select, textarea {
+    font-weight: 400;
+  }
+
+  /* One chevron for every dropdown. The browser's own arrow sits flush against the right edge whatever the
+     padding, so it is hidden and drawn here instead, with the same gap at every size (it scales with the
+     text, from a status pill to a form field). The text always stops short of it, so the end padding is
+     enforced here rather than left to each component. */
+  select:not([multiple], [size]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6e91' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65em center;
+    background-size: 1.1em;
+    padding-inline-end: 2.1em !important;
+    text-overflow: ellipsis;
+  }
+
+  ::selection {
+    background: var(--color-brand-tint);
+  }
+
+  /* Focus lives in the base layer so a component's own focus style (a utility) always wins over it. Buttons
+     and links get an outline that follows their rounded corners; text fields get a soft ring around their own
+     border instead, never a second square box. Fields inside a composer opt out with shadow-none and let the
+     composer show the ring. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select):focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
 }
 
 /* The home page's "Draft a document" card wears the navigation colours, heading included. */
@@ -265,15 +308,6 @@ details[open] > .disclosure-summary .disclosure-chevron {
 @keyframes progress {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
-}
-
-::selection {
-  background: var(--color-brand-tint);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
 }
 
 /* PQP's gradient as a thin stripe along the top of the navigation */

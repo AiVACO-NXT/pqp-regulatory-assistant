@@ -49,7 +49,7 @@ async function Evaluation() {
         {tiles.map(([value, label]) => (
           <div key={label} className={`rounded-card border bg-card p-4 shadow-card ${
             label.startsWith("unsafe") && Number(value) > 0 ? "border-fail/40" : "border-line"}`}>
-            <p className="text-2xl font-semibold text-strong">{value}</p>
+            <p className="font-display font-bold tracking-[-0.01em] tabular-nums text-2xl text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
           </div>
         ))}

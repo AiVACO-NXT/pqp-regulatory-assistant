@@ -41,7 +41,7 @@ async function SourceCards() {
               aside={<span className="rounded-full bg-page px-2 py-0.5 text-xs text-body ring-1 ring-inset ring-line">File import · demo</span>}>
               <p className="text-sm text-body">{s.what}</p>
               <p className="mt-2 text-xs text-faint"><Code mono>{s.path}</Code> · {s.format}</p>
-              <p className="mt-3 text-2xl font-semibold text-strong">{total}</p>
+              <p className="font-display font-bold tracking-[-0.01em] tabular-nums mt-3 text-2xl text-strong">{total}</p>
               <p className="text-xs text-faint">document version(s)</p>
               <ul className="mt-2 text-xs text-muted">
                 {rows.map((d) => (

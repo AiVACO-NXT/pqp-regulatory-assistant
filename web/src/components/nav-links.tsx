@@ -106,7 +106,7 @@ export function NavLinks({ role, waiting = 0, teamWaiting = 0, draftsWaiting = 0
     <nav aria-label="Workspace" className="flex flex-col gap-5">
       {groups.map((group) => (
         <div key={group.heading} className="flex flex-col gap-0.5">
-          <p className="px-3 pb-1.5 text-xs font-semibold text-nav-muted">{group.heading}</p>
+          <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-nav-muted">{group.heading}</p>
           {group.links.map((link) => (
             <Link
               key={link.href}
@@ -114,8 +114,8 @@ export function NavLinks({ role, waiting = 0, teamWaiting = 0, draftsWaiting = 0
               // clicking Drafts always starts from the first question, even when already on the page
               onClick={() => { if (link.href === "/drafts") window.dispatchEvent(new Event("drafts:restart")); }}
               aria-current={active(link.href) ? "page" : undefined}
-              className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-sm motion-safe:transition-colors ${
-                active(link.href) ? "bg-nav-2 font-semibold text-nav-text" : "text-nav-muted hover:bg-nav-hover hover:text-nav-text"
+              className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold motion-safe:transition-colors ${
+                active(link.href) ? "bg-nav-2 text-nav-text" : "text-nav-muted hover:bg-nav-hover hover:text-nav-text"
               }`}
             >
               <LinkPending />

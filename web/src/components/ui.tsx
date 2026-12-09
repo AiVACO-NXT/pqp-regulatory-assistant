@@ -7,7 +7,7 @@ import { CHECK_PLAIN, SHORT, STATUS, type Tone } from "@/lib/plain";
 import { LinkPending } from "@/components/pending";
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold text-faint">{children}</p>;
+  return <p className="text-xs font-bold uppercase tracking-wider text-brand-text">{children}</p>;
 }
 
 export function PageHeader({ eyebrow, title, actions, children }: {
@@ -242,7 +242,7 @@ export function Stat({ value, label, caption, tone }: { value: React.ReactNode; 
   return (
     <div className={`flex flex-col gap-0.5 rounded-card border p-4 shadow-card ${highlight}`}>
       <p className="text-sm text-muted">{label}</p>
-      <p className={`text-2xl font-semibold ${tone === "ok" ? "text-ok-text" : "text-strong"}`}>{value}</p>
+      <p className={`font-display font-bold tracking-[-0.01em] tabular-nums text-2xl ${tone === "ok" ? "text-ok-text" : "text-strong"}`}>{value}</p>
       {caption && <p className="text-xs text-faint">{caption}</p>}
     </div>
   );

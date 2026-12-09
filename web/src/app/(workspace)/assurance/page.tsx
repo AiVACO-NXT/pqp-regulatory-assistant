@@ -72,7 +72,7 @@ async function Rules() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {tiles.map(([value, label]) => (
           <div key={label} className="rounded-card border border-line bg-card p-4 shadow-card">
-            <p className="text-2xl font-semibold text-strong">{value}</p>
+            <p className="font-display font-bold tracking-[-0.01em] tabular-nums text-2xl text-strong">{value}</p>
             <p className="text-xs text-faint">{label}</p>
           </div>
         ))}

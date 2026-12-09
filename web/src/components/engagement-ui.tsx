@@ -53,11 +53,11 @@ const initialsSize = (size: number) => Math.min(12, Math.round(size * 0.38));
 
 export function Avatar({ name, size = 36 }: { name: string | null; size?: number }) {
   return name ? (
-    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white"
-      style={{ width: size, height: size }}>{initials(name)}</span>
+    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full bg-ink font-bold text-white"
+      style={{ width: size, height: size, fontSize: initialsSize(size) }}>{initials(name)}</span>
   ) : (
-    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full border border-dashed border-line-strong text-xs font-semibold text-faint"
-      style={{ width: size, height: size }}>?</span>
+    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full border border-dashed border-line-strong font-bold text-faint"
+      style={{ width: size, height: size, fontSize: initialsSize(size) }}>?</span>
   );
 }
 
