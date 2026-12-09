@@ -1,15 +1,19 @@
+import { FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { EngagementStatusControl, TaskStatusSelect, TeamPicker } from "@/components/engagement-controls";
+import { EngagementBoard } from "@/components/engagement-board";
+import { EngagementStatusControl, TeamPicker } from "@/components/engagement-controls";
 import { ImportTimesheet, LogTime, VoidEntry } from "@/components/engagement-time";
-import { Avatar, Gauge, HealthPill, MilestoneTrack } from "@/components/engagement-ui";
+import { Avatar, Gauge, HealthPill } from "@/components/engagement-ui";
+import { ClientUpdates } from "@/components/engagement-updates";
 import { DisclosureSummary } from "@/components/icons";
 import { when } from "@/components/library-ui";
+import { ReportRows, StartReport } from "@/components/report-list";
 import { Code, ErrorNote, Pill, Skeleton } from "@/components/ui";
 import { getEngagement, settle, type EngagementDetail } from "@/lib/api";
-import { ACTION, byTime, day, ENGAGEMENT_STATUS, healthOf, hours, NEARING, progress, round, TASK_STATUS } from "@/lib/engagements";
+import { ACTION, byTime, day, ENGAGEMENT_STATUS, healthOf, hours, NEARING, progress, round } from "@/lib/engagements";
 import { getCurrentPersona } from "@/lib/persona";
 
 export default function EngagementPage(props: PageProps<"/engagements/[id]">) {
@@ -37,15 +41,44 @@ async function Engagement({ params }: { params: PageProps<"/engagements/[id]">["
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-medium text-faint">
         <Link href="/engagements" className="text-brand-text hover:underline">Engagements</Link>
         <span aria-hidden="true">/</span>
-        <span>{e.client_name}</span>
+        <Link href={`/engagements/clients/${encodeURIComponent(e.client)}`} className="text-brand-text hover:underline">{e.client_name}</Link>
+        <span aria-hidden="true">/</span>
+        <span className="truncate">{e.title}</span>
       </nav>
       <Overview e={e} />
-      <Time e={e} me={persona.data.current.id} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Tasks e={e} />
+        <div className="flex min-w-0 flex-col gap-5">
+          <Reports e={e} />
+          <ClientUpdates e={e} />
+        </div>
         <Team e={e} />
       </div>
+      <EngagementBoard e={e} me={persona.data.current.id} today={new Date().toISOString().slice(0, 10)} />
+      <Time e={e} me={persona.data.current.id} />
     </>
+  );
+}
+
+// Status reports to the client: write one from the records, and see where each one sent has got to.
+function Reports({ e }: { e: EngagementDetail }) {
+  const draft = e.reports.some((r) => r.status === "draft");
+  return (
+    <section id="reports" className="flex scroll-mt-6 flex-col overflow-hidden rounded-card border border-line bg-card shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-6 pt-6 pb-4">
+        <div className="flex max-w-prose flex-col gap-0.5">
+          <h2 className="flex items-center gap-2"><FileText aria-hidden="true" className="size-5 text-brand-text" />Status reports</h2>
+          <p className="text-sm text-muted">
+            Filled in from the tasks and hours for the period you choose. You add the summary, risks and what you need from the client, then send it to their contacts.
+          </p>
+        </div>
+        {e.can_edit && <StartReport engagementId={e.id} hasDraft={draft} />}
+      </div>
+      {e.reports.length === 0 ? (
+        <p className="border-t border-line-soft px-6 py-5 text-sm text-faint">No status reports yet.</p>
+      ) : (
+        <div className="border-t border-line-soft"><ReportRows reports={e.reports} /></div>
+      )}
+    </section>
   );
 }
 
@@ -118,69 +151,11 @@ function StatusNote({ e }: { e: EngagementDetail }) {
   );
 }
 
-// Every task, phase by phase, each phase with its track of tasks done, under way and to come.
-function Tasks({ e }: { e: EngagementDetail }) {
-  const editable = e.can_edit && e.status === "active";
-  // tasks are numbered through the whole plan: each phase starts after the tasks of the phases before it
-  const firsts = e.phases.map((_, i) => e.phases.slice(0, i).reduce((sum, p) => sum + p.tasks.length, 1));
-  return (
-    <section className="rounded-card border border-line bg-card shadow-card">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-6 pb-4 pt-6">
-        <h2>Tasks</h2>
-        <span className="border-l border-line pl-3 text-xs font-medium text-faint">{e.tasks_done} of {e.tasks} done</span>
-        {e.can_edit && e.status !== "active" && (
-          <span className="text-xs text-faint">{e.status === "on_hold" ? "Resume the engagement to change its tasks." : "Reopen the engagement to change its tasks."}</span>
-        )}
-      </div>
-      {e.phases.map((p, pi) => (
-        <div key={p.id} className="border-t border-line-soft">
-          <div className="flex flex-col gap-2 bg-page px-6 py-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-semibold text-strong">{p.name}</span>
-              {p.start && <span className="text-xs text-faint">{day(p.start)} to {day(p.end)}</span>}
-              <span className="ml-auto text-xs font-semibold text-muted tabular-nums">
-                {p.used_hours > 0 && <span className={p.used_hours > p.allocated_hours ? "text-fail-text" : "text-strong"}>{round(p.used_hours)} of </span>}
-                {hours(p.allocated_hours)}
-              </span>
-            </div>
-            <MilestoneTrack tasks={p.tasks} />
-          </div>
-          <ul className="divide-y divide-line-soft">
-            {p.tasks.map((t, ti) => {
-              const status = TASK_STATUS[t.status];
-              return (
-                <li key={t.id} className="flex items-start justify-between gap-4 px-6 py-4">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-xs font-semibold text-ink-line">Task {firsts[pi] + ti}</span>
-                    <span className="font-semibold text-strong">{t.name}</span>
-                    <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                      {editable ? <TaskStatusSelect engagementId={e.id} task={t} /> : <Pill tone={status.tone}>{status.label}</Pill>}
-                      {t.deliverable ? <span>Deliverable: {t.deliverable}</span> : <span className="text-faint">No separate deliverable</span>}
-                    </span>
-                    {t.status_changed_at && (
-                      <span className="text-xs text-faint">{TASK_STATUS[t.status].label} · {t.status_changed_by_name}, {when(t.status_changed_at)}</span>
-                    )}
-                  </div>
-                  <div className="flex w-24 shrink-0 flex-col items-end gap-1 text-right">
-                    <span className="block text-lg font-semibold leading-none text-strong tabular-nums">{round(t.allocated_hours)}</span>
-                    <span className="text-xs text-faint">hours</span>
-                    {t.used_hours > 0 && <UsedBar used={t.used_hours} allocated={t.allocated_hours} />}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
-}
-
 // Who does the work: one row per role, with the person's initials, and a way to change them.
 function Team({ e }: { e: EngagementDetail }) {
   const toName = e.roles - e.roles_assigned;
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-line bg-card p-6 shadow-card lg:sticky lg:top-6">
+    <section className="flex flex-col gap-4 rounded-card border border-line bg-card p-6 shadow-card">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2>Team</h2>
         <span className={`border-l border-line pl-3 text-xs font-medium ${toName ? "text-wait-text" : "text-faint"}`}>
@@ -216,24 +191,11 @@ function Team({ e }: { e: EngagementDetail }) {
   );
 }
 
-// Hours booked to a task against its allocation: a thin bar, red once over.
-function UsedBar({ used, allocated }: { used: number; allocated: number }) {
-  const over = used > allocated;
-  const pct = allocated ? Math.min(100, (used / allocated) * 100) : 100;
-  return (
-    <span className="flex w-full flex-col items-end gap-0.5" title={`${round(used)} of ${round(allocated)} hours used`}>
-      <span className={`text-xs font-semibold tabular-nums ${over ? "text-fail-text" : "text-muted"}`}>{round(used)} used</span>
-      <span className="h-1 w-full overflow-hidden rounded-full bg-sunken">
-        <span className={`block h-full rounded-full ${over ? "bg-fail-text" : pct >= NEARING ? "bg-wait-text" : "bg-brand"}`} style={{ width: `${pct}%` }} />
-      </span>
-    </span>
-  );
-}
-
 // Time booked to the engagement: log it, import a timesheet, and every entry with who booked it.
 function Time({ e, me }: { e: EngagementDetail; me: string }) {
   const open = e.can_edit && e.status === "active";
   const numbers = new Map(e.phases.flatMap((p) => p.tasks).map((t, i) => [t.id, { n: i + 1, name: t.name }]));
+  const subtaskTitles = new Map(e.phases.flatMap((p) => p.tasks.flatMap((t) => t.subtasks)).map((s) => [s.id, s.title]));
   const live = e.time.filter((t) => !t.voided);
   const most = Math.max(1, ...e.time_by_person.map((p) => p.hours));
   const recent = e.time.slice(0, 8);
@@ -293,7 +255,7 @@ function Time({ e, me }: { e: EngagementDetail; me: string }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
-              {recent.map((t) => <EntryRow key={t.id} t={t} task={numbers.get(t.task_id)} engagementId={e.id} open={open} />)}
+              {recent.map((t) => <EntryRow key={t.id} t={t} task={numbers.get(t.task_id)} subtask={t.subtask_id ? subtaskTitles.get(t.subtask_id) : undefined} engagementId={e.id} open={open} />)}
             </tbody>
             {older.length > 0 && (
               <tbody className="divide-y divide-line-soft border-t border-line-soft">
@@ -301,7 +263,7 @@ function Time({ e, me }: { e: EngagementDetail; me: string }) {
                   <details className="group">
                     <DisclosureSummary className="px-4 py-2.5 text-xs font-semibold text-brand-text">Show {older.length} earlier entr{older.length === 1 ? "y" : "ies"}</DisclosureSummary>
                     <table className="w-full text-left text-sm"><tbody className="divide-y divide-line-soft">
-                      {older.map((t) => <EntryRow key={t.id} t={t} task={numbers.get(t.task_id)} engagementId={e.id} open={open} />)}
+                      {older.map((t) => <EntryRow key={t.id} t={t} task={numbers.get(t.task_id)} subtask={t.subtask_id ? subtaskTitles.get(t.subtask_id) : undefined} engagementId={e.id} open={open} />)}
                     </tbody></table>
                   </details>
                 </td></tr>
@@ -314,8 +276,8 @@ function Time({ e, me }: { e: EngagementDetail; me: string }) {
   );
 }
 
-function EntryRow({ t, task, engagementId, open }: {
-  t: EngagementDetail["time"][number]; task?: { n: number; name: string }; engagementId: number; open: boolean;
+function EntryRow({ t, task, subtask, engagementId, open }: {
+  t: EngagementDetail["time"][number]; task?: { n: number; name: string }; subtask?: string; engagementId: number; open: boolean;
 }) {
   const strike = t.voided ? "text-faint line-through" : "";
   return (
@@ -324,6 +286,7 @@ function EntryRow({ t, task, engagementId, open }: {
       <td className={`px-4 py-2.5 align-top ${strike || "text-strong"}`}>{t.user_name}</td>
       <td className="px-4 py-2.5 align-top">
         <span className={strike}>{task && <span className="text-xs font-semibold text-ink-line">Task {task.n} </span>}{task?.name}</span>
+        {subtask && <span className={`block text-xs text-muted ${strike}`}>Subtask: {subtask}</span>}
         {t.note && <span className="block text-xs text-muted">{t.note}</span>}
         {t.voided && <span className="block text-xs font-medium text-fail-text">Void, by {t.voided_by_name}: {t.void_reason}</span>}
       </td>

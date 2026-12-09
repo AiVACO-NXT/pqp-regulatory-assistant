@@ -8,16 +8,19 @@ import {
   getChat, getDraft, getPersonas, getQueue, getRun, postJson, settle, type AskResult, type BriefReading, type AssistantDoc, type AssistantTurn, type DraftEvaluation, type DraftInputs, type EstimateInput, type RateCard, type SignResult,
 } from "@/lib/api";
 import { ACCESS_COOKIE, accessToken } from "@/lib/access";
+import { CLIENT_SESSION } from "@/lib/client-identity";
 import { getCurrentPersona, PERSONA_COOKIE } from "@/lib/persona";
 
-// Where each role starts: the QP reviewer's work is the review inbox.
-const HOME = { qa_analyst: "/", qa_manager: "/reviews", auditor: "/", team_member: "/team-input" } as const;
+// Where each role starts: the QP reviewer's work is the review inbox; a client contact's, the client area.
+const HOME = { qa_analyst: "/", qa_manager: "/reviews", auditor: "/", team_member: "/team-input", client: "/client" } as const;
 
 export async function switchPersona(id: string, location?: string) {
   const persona = (await getPersonas()).find((p) => p.id === id);
   if (!persona) throw new Error("Unknown persona");
 
   let target: string = HOME[persona.role];
+  // a client contact sees only the client area, and PQP's people never see it as a contact would
+  if (persona.role === "client" || location?.startsWith("/client")) location = undefined;
   const draft = location?.match(/^\/drafts\/(\d+)$/);
   const chat = location?.match(/^\/c\/([a-f0-9]+)(?:#run-(\d+))?$/);
   const answer = location?.match(/^(?:\/runs\/|\/reviews\/|\/reviews\?item=)(\d+)$/);
@@ -38,7 +41,11 @@ export async function switchPersona(id: string, location?: string) {
     }
   }
 
-  (await cookies()).set(PERSONA_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
+  const jar = await cookies();
+  jar.set(PERSONA_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
+  jar.delete(CLIENT_SESSION);   // choosing someone in the demo's switcher replaces a client's sign-in link session
+  // the engagements overview and My work read the same for everyone at PQP: stay there
+  if (persona.role !== "client" && (location === "/engagements" || location === "/engagements/my-work")) target = location;
   redirect(target);
 }
 

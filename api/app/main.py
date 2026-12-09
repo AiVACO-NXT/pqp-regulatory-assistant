@@ -16,7 +16,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import drafting, engagements, library, rates, sow_assistant, sow_workbook, timesheets
+from app import (client_area, client_portal, drafting, engagement_work, engagements, library, rates, reports,
+                 sow_assistant, sow_workbook, timesheets)
 from app.alignment import controls, platform_risk, q9
 from app.assurance_info import catalogue, gate_stats, run_lab
 from app.audit import verify_chain
@@ -133,7 +134,7 @@ def health_db() -> dict:
 
 
 _personas: tuple[float, list[dict]] | None = None
-PERSONAS_TTL_S = 60  # users change only through migrations; every page needs the list
+PERSONAS_TTL_S = 60  # users change only through migrations, client contacts in the app (which clears it)
 
 
 @app.get("/personas")
@@ -155,13 +156,19 @@ def personas() -> list[dict]:
              ORDER BY u.role, u.id
             """
         ).fetchall()
-    result = [
-        {"id": id_, "name": name, "title": title, "role": role, "can_sign": can_sign,
-         "teams": [{"id": x, "name": TEAMS[x]} for x in teams], "organisation": org, "clients": clients}
-        for id_, name, title, role, can_sign, teams, org, clients in rows
-    ]
+        result = [
+            {"id": id_, "name": name, "title": title, "role": role, "can_sign": can_sign,
+             "teams": [{"id": x, "name": TEAMS[x]} for x in teams], "organisation": org, "clients": clients}
+            for id_, name, title, role, can_sign, teams, org, clients in rows
+        ] + client_area.personas(conn)   # the client contacts, for trying the client area
     _personas = (time.monotonic(), result)
     return result
+
+
+def _forget_personas() -> None:
+    """A client contact was added or deactivated: the person switcher lists them from the next request."""
+    global _personas
+    _personas = None
 
 
 def _require_auditor(conn, persona: str) -> None:
@@ -1354,6 +1361,7 @@ class TimeEntry(BaseModel):
     work_date: date
     hours: float
     note: str | None = Field(default=None, max_length=2000)
+    subtask_id: int | None = None
 
 
 @app.post("/engagements/{engagement_id}/time")
@@ -1362,7 +1370,7 @@ def engagement_time_log(engagement_id: int, req: TimeEntry) -> dict:
     with pool.connection() as conn:
         try:
             result = timesheets.log(conn, req.persona, engagement_id, req.task_id, req.user_id, req.work_date,
-                                    req.hours, req.note)
+                                    req.hours, req.note, subtask_id=req.subtask_id)
         except engagements.EngagementRefused as e:
             raise _engagement_error(e) from e
         conn.commit()
@@ -1432,6 +1440,307 @@ def engagement_timesheet_template(engagement_id: int, persona: str) -> Response:
         except engagements.EngagementRefused as e:
             raise _engagement_error(e) from e
     return Response(content, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+# --- client workspaces, subtasks, notes, my work, client updates and the client's view ----------------------
+
+def _engagement_call(write: bool, fn, *args):
+    """Run one engagement function on the read or the write pool, turning a refusal into its HTTP status."""
+    with (pool if write else read_pool).connection() as conn:
+        try:
+            result = fn(conn, *args)
+        except engagements.EngagementRefused as e:
+            raise _engagement_error(e) from e
+        if write:
+            conn.commit()
+    return result
+
+
+def _found(result, message: str):
+    if result is None:
+        raise HTTPException(status_code=404, detail=message)
+    return result
+
+
+@app.get("/workspaces")
+def workspaces_list(persona: str) -> list[dict]:
+    """One workspace per client the person sees, with its engagements and members."""
+    return _engagement_call(False, engagement_work.workspaces, persona)
+
+
+@app.get("/workspaces/{client_id}")
+def workspace_get(client_id: str, persona: str) -> dict:
+    return _found(_engagement_call(False, engagement_work.workspace, persona, client_id[:64]),
+                  "No workspace for this client is visible to you.")
+
+
+class WorkspaceMember(BaseModel):
+    persona: str = Field(max_length=64)
+    user_id: str = Field(max_length=64)
+
+
+@app.post("/workspaces/{client_id}/members")
+def workspace_member_add(client_id: str, req: WorkspaceMember) -> dict:
+    """Add a PQP person to a client's workspace. Recorded in the audit trail."""
+    return _engagement_call(True, engagement_work.add_member, req.persona, client_id[:64], req.user_id)
+
+
+@app.post("/workspaces/{client_id}/members/remove")
+def workspace_member_remove(client_id: str, req: WorkspaceMember) -> dict:
+    """Take someone added by hand off a client's workspace. Recorded in the audit trail."""
+    return _engagement_call(True, engagement_work.remove_member, req.persona, client_id[:64], req.user_id)
+
+
+class ContactNew(BaseModel):
+    persona: str = Field(max_length=64)
+    name: str = Field(max_length=200)
+    email: str | None = Field(default=None, max_length=200)
+    job_title: str | None = Field(default=None, max_length=200)
+
+
+@app.post("/workspaces/{client_id}/contacts")
+def workspace_contact_add(client_id: str, req: ContactNew) -> dict:
+    """Let someone at the client into the client area. Recorded in the audit trail."""
+    result = _engagement_call(True, client_area.add_contact, req.persona, client_id[:64], req.name, req.email,
+                              req.job_title)
+    _forget_personas()
+    return result
+
+
+class PersonaOnly(BaseModel):
+    persona: str = Field(max_length=64)
+
+
+@app.put("/workspaces/{client_id}/contacts/{contact_id}/deactivate")
+def workspace_contact_deactivate(client_id: str, contact_id: int, req: PersonaOnly) -> dict:
+    """Take a contact out of the client area: their sign-in link stops working. Recorded in the audit trail."""
+    result = _engagement_call(True, client_area.deactivate_contact, req.persona, client_id[:64], contact_id)
+    _forget_personas()
+    return result
+
+
+@app.post("/workspaces/{client_id}/contacts/{contact_id}/link")
+def workspace_contact_link(client_id: str, contact_id: int, req: PersonaOnly) -> dict:
+    """A 30-day sign-in link for one contact, replacing their earlier one. The token is returned only here."""
+    return _engagement_call(True, client_area.create_link, req.persona, client_id[:64], contact_id)
+
+
+@app.put("/workspaces/{client_id}/links/{link_id}/revoke")
+def workspace_link_revoke(client_id: str, link_id: int, req: PersonaOnly) -> dict:
+    return _engagement_call(True, client_area.revoke_link, req.persona, client_id[:64], link_id)
+
+
+@app.get("/workspaces/{client_id}/client-view")
+def workspace_client_preview(client_id: str, persona: str) -> dict:
+    """The client's view of its workspace, as PQP's people see it before sharing a link."""
+    return _found(_engagement_call(False, client_portal.preview, persona, client_id[:64]),
+                  "No workspace for this client is visible to you.")
+
+
+# --- the client area: what a client's contacts see, signed in from their link (or, in the demo, the switcher) ----
+
+def _client_call(write: bool, fn, persona: str | None, token: str | None, *args):
+    """Run one client-area function for the contact signed in, refusing anyone who is not."""
+    def run(conn, *rest):
+        return fn(conn, client_area.viewer(conn, (persona or "")[:64] or None, (token or "")[:128] or None), *rest)
+    return _engagement_call(write, run, *args)
+
+
+@app.get("/client/link/{token}")
+def client_link(token: str) -> dict:
+    """Whether a contact's sign-in link opens the client area. Records the opening."""
+    return _engagement_call(True, client_area.link_state, token[:128])
+
+
+@app.get("/client/me")
+def client_me(persona: str | None = None, token: str | None = None) -> dict:
+    return _client_call(False, client_area.me, persona, token)
+
+
+@app.get("/client/home")
+def client_home(persona: str | None = None, token: str | None = None) -> dict:
+    """The client's overview: every engagement as the client sees it and the reports sent lately."""
+    return _client_call(True, client_area.home, persona, token)
+
+
+@app.get("/client/engagements/{engagement_id}")
+def client_engagement(engagement_id: int, persona: str | None = None, token: str | None = None) -> dict:
+    return _found(_client_call(False, client_area.engagement, persona, token, engagement_id),
+                  "There is no such engagement.")
+
+
+@app.get("/client/reports")
+def client_reports(persona: str | None = None, token: str | None = None) -> list[dict]:
+    return _client_call(False, reports.for_contact, persona, token)
+
+
+@app.get("/client/reports/{report_id}")
+def client_report(report_id: int, persona: str | None = None, token: str | None = None) -> dict:
+    """One status report as the contact received it. The first opening by a recipient is recorded."""
+    return _found(_client_call(True, reports.for_client, persona, token, report_id), "There is no such report.")
+
+
+class ClientAcknowledge(BaseModel):
+    persona: str | None = Field(default=None, max_length=64)
+    token: str | None = Field(default=None, max_length=128)
+    comment: str | None = Field(default=None, max_length=4000)
+
+
+@app.post("/client/reports/{report_id}/acknowledge")
+def client_report_acknowledge(report_id: int, req: ClientAcknowledge) -> dict:
+    """A recipient confirms they have read the report. Recorded in the audit trail."""
+    return _client_call(True, reports.acknowledge, req.persona, req.token, report_id, req.comment)
+
+
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _word_response(content: dict) -> Response:
+    return Response(reports.word(content), media_type=DOCX_TYPE,
+                    headers={"Content-Disposition": f'attachment; filename="{reports.filename(content)}"'})
+
+
+@app.get("/client/reports/{report_id}/word")
+def client_report_word(report_id: int, persona: str | None = None, token: str | None = None) -> Response:
+    found = _found(_client_call(True, reports.for_client, persona, token, report_id), "There is no such report.")
+    return _word_response(found["content"])
+
+
+# --- status reports, as PQP writes and sends them -----------------------------------------------------------------
+
+@app.post("/engagements/{engagement_id}/reports")
+def engagement_report_start(engagement_id: int, req: PersonaOnly) -> dict:
+    """Start a status report for the next period, or open the draft already started."""
+    return _engagement_call(True, reports.create, req.persona, engagement_id)
+
+
+@app.get("/engagements/{engagement_id}/reports/{report_id}")
+def engagement_report_get(engagement_id: int, report_id: int, persona: str) -> dict:
+    return _found(_engagement_call(False, reports.get, persona, engagement_id, report_id),
+                  "This engagement has no such report.")
+
+
+class ReportChange(BaseModel):
+    persona: str = Field(max_length=64)
+    period_start: date | None = None
+    period_end: date | None = None
+    overall: str | None = Field(default=None, max_length=20)
+    summary: str | None = Field(default=None, max_length=12000)
+    next_steps: str | None = Field(default=None, max_length=8000)
+    risks: str | None = Field(default=None, max_length=8000)
+    client_actions: str | None = Field(default=None, max_length=8000)
+
+
+@app.patch("/engagements/{engagement_id}/reports/{report_id}")
+def engagement_report_change(engagement_id: int, report_id: int, req: ReportChange) -> dict:
+    """Change a draft: only the fields sent."""
+    changes = {k: getattr(req, k) for k in req.model_fields_set if k != "persona"}
+    return _engagement_call(True, reports.update, req.persona, engagement_id, report_id, changes)
+
+
+class ReportSend(BaseModel):
+    persona: str = Field(max_length=64)
+    contact_ids: list[int] = Field(max_length=50)
+
+
+@app.post("/engagements/{engagement_id}/reports/{report_id}/send")
+def engagement_report_send(engagement_id: int, report_id: int, req: ReportSend) -> dict:
+    """Freeze the draft as the client receives it and deliver it to the contacts chosen. Recorded in the audit trail."""
+    return _engagement_call(True, reports.send, req.persona, engagement_id, report_id, req.contact_ids)
+
+
+class ReportWithdraw(BaseModel):
+    persona: str = Field(max_length=64)
+    reason: str = Field(max_length=1000)
+
+
+@app.put("/engagements/{engagement_id}/reports/{report_id}/withdraw")
+def engagement_report_withdraw(engagement_id: int, report_id: int, req: ReportWithdraw) -> dict:
+    return _engagement_call(True, reports.withdraw, req.persona, engagement_id, report_id, req.reason)
+
+
+@app.post("/engagements/{engagement_id}/reports/{report_id}/discard")
+def engagement_report_discard(engagement_id: int, report_id: int, req: PersonaOnly) -> dict:
+    return _engagement_call(True, reports.discard, req.persona, engagement_id, report_id)
+
+
+@app.get("/engagements/{engagement_id}/reports/{report_id}/word")
+def engagement_report_word(engagement_id: int, report_id: int, persona: str) -> Response:
+    found = _found(_engagement_call(False, reports.get, persona, engagement_id, report_id),
+                   "This engagement has no such report.")
+    return _word_response(found["content"])
+
+
+@app.get("/my-work")
+def my_work(persona: str) -> dict:
+    """The person's own tasks and subtasks across every client workspace they see."""
+    return _engagement_call(False, engagement_work.my_work, persona)
+
+
+class SubtaskNew(BaseModel):
+    persona: str = Field(max_length=64)
+    title: str = Field(max_length=400)
+    assignee: str | None = Field(default=None, max_length=64)
+    due_date: date | None = None
+
+
+@app.post("/engagements/{engagement_id}/tasks/{task_id}/subtasks")
+def engagement_subtask_add(engagement_id: int, task_id: int, req: SubtaskNew) -> dict:
+    """Add work under one task. Recorded in the audit trail."""
+    return _engagement_call(True, engagement_work.add_subtask, req.persona, engagement_id, task_id, req.title,
+                            req.assignee or None, req.due_date)
+
+
+class SubtaskChange(BaseModel):
+    persona: str = Field(max_length=64)
+    title: str | None = Field(default=None, max_length=400)
+    assignee: str | None = Field(default=None, max_length=64)
+    due_date: date | None = None
+    status: str | None = Field(default=None, max_length=20)
+
+
+@app.patch("/engagements/{engagement_id}/subtasks/{subtask_id}")
+def engagement_subtask_change(engagement_id: int, subtask_id: int, req: SubtaskChange) -> dict:
+    """Change a subtask's title, person, due date or status: only the fields sent. Recorded in the audit trail."""
+    changes = {k: getattr(req, k) for k in req.model_fields_set if k != "persona"}
+    if "assignee" in changes:
+        changes["assignee"] = changes["assignee"] or None
+    return _engagement_call(True, engagement_work.change_subtask, req.persona, engagement_id, subtask_id, changes)
+
+
+@app.post("/engagements/{engagement_id}/subtasks/{subtask_id}/remove")
+def engagement_subtask_remove(engagement_id: int, subtask_id: int, req: PersonaOnly) -> dict:
+    return _engagement_call(True, engagement_work.remove_subtask, req.persona, engagement_id, subtask_id)
+
+
+class NoteNew(BaseModel):
+    persona: str = Field(max_length=64)
+    task_id: int
+    subtask_id: int | None = None
+    body: str = Field(max_length=4000)
+
+
+@app.post("/engagements/{engagement_id}/notes")
+def engagement_note_add(engagement_id: int, req: NoteNew) -> dict:
+    """The team's note on a task or subtask. Internal: never shown to the client."""
+    return _engagement_call(True, engagement_work.add_note, req.persona, engagement_id, req.task_id, req.body,
+                            req.subtask_id)
+
+
+class ClientUpdate(BaseModel):
+    persona: str = Field(max_length=64)
+    body: str = Field(max_length=8000)
+
+
+@app.post("/engagements/{engagement_id}/updates")
+def engagement_update_publish(engagement_id: int, req: ClientUpdate) -> dict:
+    """Publish an update to the client: it shows on the client's view at once. Recorded in the audit trail."""
+    return _engagement_call(True, client_portal.publish, req.persona, engagement_id, req.body)
+
+
+@app.put("/engagements/{engagement_id}/updates/{update_id}/withdraw")
+def engagement_update_withdraw(engagement_id: int, update_id: int, req: PersonaOnly) -> dict:
+    return _engagement_call(True, client_portal.withdraw, req.persona, engagement_id, update_id)
 
 
 @app.get("/audit/verify")

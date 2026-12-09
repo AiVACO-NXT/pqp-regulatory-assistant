@@ -29,7 +29,7 @@ export function DesktopSidebar({ initialCollapsed, brand, children, footer }: {
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
           title={collapsed ? "Expand navigation" : "Collapse navigation"}
           onClick={toggle}
-          className="workspace-sidebar-toggle absolute right-4 top-4 grid size-9 place-items-center rounded-lg border border-nav-line text-nav-text">
+          className="workspace-sidebar-toggle absolute right-3 top-4 grid size-9 place-items-center rounded-lg text-nav-muted hover:text-nav-text">
           <PanelIcon aria-hidden="true" className="size-4" />
         </button>
       </div>

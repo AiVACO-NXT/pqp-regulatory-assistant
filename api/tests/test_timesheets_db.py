@@ -10,7 +10,7 @@ import pytest
 
 from app import timesheets
 from app.engagements import EngagementRefused, detail, list_engagements, set_status, start
-from tests.test_engagements_db import AUTHOR, _sow, conn, pytestmark  # noqa: F401  (fixture and skip marker)
+from tests.test_engagements_db import AUTHOR, _member_of_sample_clients, _sow, conn, pytestmark  # noqa: F401  (fixture and skip marker)
 
 TODAY = date(2026, 12, 4)
 
@@ -138,6 +138,7 @@ def test_the_template_lists_every_task_and_reads_back(conn):
 def test_time_on_a_sample_is_not_recorded(conn):
     from app import demo_engagements
     eid = demo_engagements.add(conn)[0]
+    _member_of_sample_clients(conn)
     task = next(t for p in detail(conn, AUTHOR, eid)["phases"] for t in p["tasks"])
     before = conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
     entry = timesheets.log(conn, AUTHOR, eid, task["id"], "consultant-halcyra", date(2026, 12, 1), 1, None, today=TODAY)

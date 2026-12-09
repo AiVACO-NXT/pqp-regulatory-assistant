@@ -29,6 +29,7 @@ const TITLE = {
   qa_manager: ["Team questions", "Questions from the engagements you cover."],
   auditor: ["All questions", "Every question across both client engagements, including automated test runs."],
   team_member: ["Questions", "Team members answer team requests and do not ask questions."],
+  client: ["Questions", "Client contacts see their engagements in the client area."],
 } as const;
 
 export default function RunsPage(props: PageProps<"/runs">) {

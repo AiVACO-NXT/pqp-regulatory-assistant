@@ -6,7 +6,7 @@ import { signAnswer, signDraft, type SignState } from "@/app/actions";
 
 const INITIAL: SignState = { result: null, error: null };
 
-const field = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none";
+const field = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand";
 
 // Electronic signature: the password is re-entered for every signature, and the
 // meaning of the signature is shown before it is applied.

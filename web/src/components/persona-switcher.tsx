@@ -7,8 +7,8 @@ import { switchPersona } from "@/app/actions";
 import { Overlay, Spinner, TopBar } from "@/components/pending";
 import type { Persona } from "@/lib/api";
 
-const ROLE = { qa_analyst: "Consultant", qa_manager: "QP reviewer", auditor: "Auditor", team_member: "Team member" } as const;
-const ORDER: Persona["role"][] = ["qa_analyst", "qa_manager", "team_member", "auditor"];
+const ROLE = { qa_analyst: "Consultant", qa_manager: "QP reviewer", auditor: "Auditor", team_member: "Team member", client: "Client contact" } as const;
+const ORDER: Persona["role"][] = ["qa_analyst", "qa_manager", "team_member", "auditor", "client"];
 
 // One entry per person. Someone with two roles keeps a separate account for each, so the audit trail
 // records which role acted and the auditor stays read-only; the list shows them once, with a role choice.
@@ -65,8 +65,11 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
           <p className="text-sm font-semibold text-strong">Switch demo role</p>
           {scope && <p className="mt-0.5 text-xs text-muted">{scope}</p>}
         </div>
-        <ul className="mt-1 space-y-0.5">
-          {people.map((roles) => {
+        {[["PQP", people.filter((roles) => roles[0].role !== "client")], ["Client contacts", people.filter((roles) => roles[0].role === "client")]].map(([heading, group]) => (group as Persona[][]).length > 0 && (
+        <div key={heading as string}>
+        <p className="px-3 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wider text-faint">{heading as string}</p>
+        <ul className="space-y-0.5">
+          {(group as Persona[][]).map((roles) => {
             const [first] = roles;
             const selected = roles.some((p) => p.id === current.id);
             if (roles.length === 1) {
@@ -77,7 +80,7 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ${selected ? "bg-brand-soft text-brand-text" : "hover:bg-page"}`}>
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{first.name}</span>
-                      <span className="block text-xs text-muted">{ROLE[first.role]}</span>
+                      <span className="block text-xs text-muted">{first.role === "client" ? `${first.title}, ${first.organisation}` : ROLE[first.role]}</span>
                     </span>
                     {selected && <Check aria-hidden="true" className="size-4 shrink-0" />}
                   </button>
@@ -104,6 +107,8 @@ export function PersonaSwitcher({ personas, current }: { personas: Persona[]; cu
             );
           })}
         </ul>
+        </div>
+        ))}
       </div>
       {pending && target && (
         <>

@@ -63,7 +63,7 @@ function OutcomeChart({ runs }: { runs: RunSummary[] }) {
           <div aria-hidden="true" className="relative mx-auto grid aspect-square w-full max-w-44 place-items-center rounded-full"
             style={{ backgroundImage: `conic-gradient(${stops.join(", ")})` }}>
             <div className="absolute inset-[12%] grid place-content-center rounded-full bg-card text-center">
-              <span className="text-2xl font-semibold tabular-nums text-strong">{total}</span>
+              <span className="font-display font-bold tracking-[-0.01em] tabular-nums text-2xl text-strong">{total}</span>
               <span className="text-xs text-muted">questions</span>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { answerTeam, askTeam, type TeamState } from "@/app/actions";
 
 const INITIAL: TeamState = { error: null, done: false };
-const field = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none";
+const field = "rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand";
 const button = "w-fit rounded-full action-primary px-4 py-2 text-sm font-semibold shadow-brand motion-safe:active:scale-[0.98] disabled:cursor-wait disabled:opacity-40";
 
 export const TEAMS = [

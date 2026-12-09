@@ -42,3 +42,15 @@ def test_no_money_is_copied_into_the_plan():
     tasks, roles = plan_from_estimate(_estimate("project-sow"))
     for row in tasks + roles:
         assert not {"price", "cost", "rate", "margin", "day_rate"} & set(row)
+
+
+def test_each_task_carries_the_roles_whose_effort_it_has():
+    est = _estimate("project-sow")
+    tasks, roles = plan_from_estimate(est)
+    codes = {r["role_code"] for r in roles}
+    for t in tasks:
+        assert t["roles"] and set(t["roles"]) <= codes, t["name"]
+        if t["name"] == PM_TASK:
+            assert t["roles"] == [est["pm_role"]]
+    kick_off = next(t for t in tasks if t["line_id"] == "kick-off")
+    assert set(kick_off["roles"]) == {"C3", "C4"}

@@ -13,7 +13,7 @@ export function AccessForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <label htmlFor="code" className="text-sm font-medium text-strong">Access code</label>
       <input id="code" name="code" type="password" required autoComplete="off" autoFocus
-        className="rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand focus:outline-none" />
+        className="rounded-lg border border-line bg-card px-3 py-2 text-sm text-strong focus:border-brand" />
       {state.error && <p className="rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{state.error}</p>}
       <button disabled={pending}
         className="w-fit rounded-full action-primary px-4 py-2 text-sm font-semibold shadow-brand disabled:opacity-60">

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, MessageSquare, Search, SlidersHorizontal } from "lucide-react";
+import { MessageSquare, Search, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -19,7 +19,6 @@ function Select({ label, value, onChange, children }: { label: string; value: st
       {label}
       <span className="relative">
         <select value={value} onChange={(e) => onChange(e.target.value)} className={select}>{children}</select>
-        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
       </span>
     </label>
   );

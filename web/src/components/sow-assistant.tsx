@@ -215,7 +215,7 @@ export function SowAssistant({ template, client, templates, opening }: {
               ))}
             </div>
           )}
-          <form className="focus-shell rounded-2xl border border-line-strong bg-card p-2 shadow-lift focus-within:border-brand"
+          <form className="rounded-2xl border border-line-strong bg-card p-2 shadow-lift transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/18"
             onSubmit={(e) => { e.preventDefault(); send(); }}>
             {docs.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 px-1 pb-2">
@@ -239,7 +239,7 @@ export function SowAssistant({ template, client, templates, opening }: {
                 onChange={(e) => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 240)}px`; }}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
                 placeholder={started ? "Tell me what to change…" : `Paste ${client.short_name}'s email or your call notes…`}
-                className="max-h-60 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] text-strong placeholder:text-faint focus:outline-none" />
+                className="max-h-60 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] text-strong shadow-none outline-none placeholder:text-faint" />
               <button type="submit" aria-label={estimate ? "Send" : "Draft the statement of work"} disabled={thinking || uploading || (!text.trim() && !docs.length)}
                 className="inline-flex size-10 shrink-0 items-center justify-center rounded-full action-primary">
                 <ArrowUp aria-hidden="true" className="size-5" />

@@ -16,6 +16,7 @@ const ROLE = {
   qa_manager: "QP reviewer",
   auditor: "Auditor · read-only",
   team_member: "Team member",
+  client: "Client contact",
 };
 
 function Brand() {
@@ -25,7 +26,7 @@ function Brand() {
       <span className="inline-flex shrink-0 rounded-lg bg-card p-1">
         <Image src={pqpMark} alt="PQP Group" priority className="h-7 w-auto" />
       </span>
-      <div className="workspace-brand-name flex w-max items-center gap-2.5">
+      <div className="workspace-brand-name flex w-max items-center gap-2">
         {/* the wordmark drawn in the navigation's text colour, whatever the theme */}
         <span aria-hidden="true" className="h-8 bg-nav-text" style={{
           aspectRatio: `${pqpWordmark.width} / ${pqpWordmark.height}`,
