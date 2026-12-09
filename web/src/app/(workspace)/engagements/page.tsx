@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -9,7 +8,8 @@ import { getEngagements, settle, type EngagementSummary } from "@/lib/api";
 import { byTime, day, HEALTH, healthOf, progress, round } from "@/lib/engagements";
 import { getCurrentPersona } from "@/lib/persona";
 
-const INTRO = "The work each approved statement of work commits PQP to: its tasks and hours, and who does each role.";
+// Engagements that need someone first, finished ones last.
+const ORDER = { critical: 0, warning: 1, healthy: 2, idle: 3, complete: 4 } as const;
 
 export default function EngagementsPage() {
   return (
@@ -38,10 +38,7 @@ function Hero({ list }: { list?: EngagementSummary[] }) {
       <div aria-hidden="true" className="pointer-events-none absolute -right-[8%] -top-[40%] size-[340px] rounded-full"
         style={{ background: "radial-gradient(circle, rgb(69 193 238 / 0.16) 0%, transparent 70%)" }} />
       <div className="relative flex flex-wrap items-start justify-between gap-6">
-        <div className="flex max-w-xl flex-col gap-1.5">
-          <h1 className="text-white">Engagements</h1>
-          <p className="text-sm text-nav-muted">{INTRO}</p>
-        </div>
+        <h1 className="text-white">Engagements</h1>
         {stats.length > 0 && (
           <dl className="flex flex-wrap gap-x-7 gap-y-3">
             {stats.map((s) => (
@@ -71,7 +68,7 @@ async function Engagements() {
         </EmptyState>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
-          {list.data.map((e) => <EngagementCard key={e.id} e={e} />)}
+          {[...list.data].sort((a, b) => ORDER[healthOf(a).health] - ORDER[healthOf(b).health]).map((e) => <EngagementCard key={e.id} e={e} />)}
         </div>
       )}
     </>
@@ -94,13 +91,10 @@ function EngagementCard({ e }: { e: EngagementSummary }) {
           <HealthPill health={health} label={label} />
           {toName > 0 && <span className="text-xs font-medium text-wait-text">{toName} role{toName === 1 ? "" : "s"} to name</span>}
         </div>
-        <p className="text-xs text-muted">{day(e.start_date)} to {day(e.end_date)}</p>
-        <p className="text-xs text-muted">
-          {e.tasks_done} of {e.tasks} tasks done · {round(byTime(e) ? e.used_hours : e.done_hours)} of {round(e.allocated_hours)} h {byTime(e) ? "used" : "finished"}
+        <p className="text-sm text-body tabular-nums">
+          <span className="whitespace-nowrap">{e.tasks_done} of {e.tasks} tasks</span> · <span className="whitespace-nowrap">{round(byTime(e) ? e.used_hours : e.done_hours)} of {round(e.allocated_hours)} h</span>
         </p>
-        <span className="flex items-center gap-1 text-xs font-semibold text-brand-text opacity-0 transition-opacity group-hover:opacity-100">
-          Open <ArrowRight aria-hidden="true" className="size-3.5" />
-        </span>
+        <p className="text-xs text-muted">{day(e.start_date)} to {day(e.end_date)}</p>
       </div>
       <Gauge value={pct} health={health} size={92} stroke={9}>
         <span className="text-lg font-semibold leading-none text-strong tabular-nums">{pct}%</span>

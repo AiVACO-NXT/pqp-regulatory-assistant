@@ -276,6 +276,20 @@ details[open] > .disclosure-summary .disclosure-chevron {
   outline-offset: 2px;
 }
 
+/* Text fields show focus with a blue border and a soft glow, not a hard square outline. */
+:is(input, textarea, select):not([type="checkbox"], [type="radio"], [type="file"], [type="button"], [type="submit"], [type="range"]):focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-brand-soft);
+}
+
+/* A field inside a box that already shows focus (the box turns blue and lifts) needs no second outline or glow. */
+.focus-shell :focus-visible,
+.focus-shell :is(input, textarea, select):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* PQP's gradient as a thin stripe along the top of the navigation */
 aside.workspace-navigation,
 .workspace-sidebar {

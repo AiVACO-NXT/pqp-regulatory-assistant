@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Briefcase, Building2, ChevronDown, Clock, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, Briefcase, Building2, Check, ChevronDown, Clock, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { SopPack } from "@/lib/sop";
@@ -149,8 +149,10 @@ export function DraftConversation(props: {
   }[step as string] ?? "";
   const chat = ["kind", "which", "client", "legal", "short"].includes(step);
 
+  const stage = step === "kind" ? 0 : step === "which" ? 1 : ["client", "legal", "short", "existing"].includes(step) ? 2 : 3;
   return (
     <section aria-label="New draft" className="flex flex-col gap-4">
+      <Stepper stage={stage} />
       <div className="flex items-start justify-between gap-3">
         <Ask>What would you like to draft?</Ask>
         {family && <button type="button" onClick={props.onRestart} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-strong">
@@ -266,7 +268,7 @@ export function DraftConversation(props: {
             </ul>
           )}
           <label htmlFor="draft-chat-box" className="sr-only">Your answer</label>
-          <div className="flex items-center gap-2 rounded-2xl border border-line-strong bg-card p-2 pl-4 shadow-lift focus-within:border-brand">
+          <div className="focus-shell flex items-center gap-2 rounded-2xl border border-line-strong bg-card p-2 pl-4 shadow-lift focus-within:border-brand">
             <input ref={input} id="draft-chat-box" role="combobox" aria-expanded={open && suggestions.length > 0} aria-controls={listId}
               aria-autocomplete="list" aria-activedescendant={open && suggestions[active] ? `${listId}-${active}` : undefined}
               value={query} maxLength={200} autoComplete="off" placeholder={placeholder} disabled={busy}
@@ -277,7 +279,7 @@ export function DraftConversation(props: {
                 if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
                 if (e.key === "Escape") setOpen(false);
               }}
-              className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none" />
+              className="h-10 min-w-0 flex-1 bg-transparent text-base text-strong placeholder:text-faint focus:outline-none focus-visible:outline-none" />
             <button type="submit" aria-label="Send" disabled={busy || !query.trim()}
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-full action-primary">
               <ArrowUp aria-hidden="true" className="size-5" />
@@ -286,6 +288,26 @@ export function DraftConversation(props: {
         </form>
       )}
     </section>
+  );
+}
+
+const STAGES = ["Type", "Document", "Client", "Questions"];
+
+// Where you are in starting a draft: type of document, the document, the client, then its questions.
+function Stepper({ stage }: { stage: number }) {
+  return (
+    <ol aria-label="Progress" className="flex items-center gap-2 text-xs font-medium">
+      {STAGES.map((label, i) => (
+        <li key={label} aria-current={i === stage ? "step" : undefined} className="flex items-center gap-2">
+          <span className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+            i < stage ? "bg-ink text-white" : i === stage ? "bg-brand-soft text-brand-text ring-1 ring-brand" : "bg-sunken text-faint"}`}>
+            {i < stage ? <Check aria-hidden="true" className="size-3" /> : i + 1}
+          </span>
+          <span className={`${i === stage ? "text-strong" : "hidden text-muted sm:inline"}`}>{label}</span>
+          {i < STAGES.length - 1 && <span aria-hidden="true" className="h-px w-4 bg-line sm:w-8" />}
+        </li>
+      ))}
+    </ol>
   );
 }
 

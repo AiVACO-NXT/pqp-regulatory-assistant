@@ -89,67 +89,59 @@ export async function Chat({ me, chatId }: { me: Persona; chatId: string | null 
   if (!chatId) {
     const canDraft = me.role === "qa_analyst" || me.role === "qa_manager";
     return (
-      <div className="space-y-6 sm:space-y-8">
-        <header className="border-b border-line pb-5">
-          <h1 className="max-w-3xl text-strong">
-            Ask about your quality documents
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted sm:text-base">
-            Search SOPs, specifications, and client records. Open the cited passages to check the answer.
-          </p>
-        </header>
-
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-10">
+        <div className="mx-auto w-full max-w-3xl space-y-6 xl:mx-0 xl:pt-14">
+          <h1 className="text-strong">Ask about your quality documents</h1>
           {thread}
-          <aside aria-label="Workspace shortcuts" className={`grid items-start gap-5 ${canDraft ? "md:grid-cols-2 xl:grid-cols-1" : ""}`}>
+        </div>
+        <aside aria-label="Chats and shortcuts" className="flex flex-col gap-6 xl:pt-14">
+          <section className="min-w-0">
+            <h2 className="mb-3 flex items-center gap-2 text-sm">
+              <History aria-hidden="true" className="size-4 text-brand-text" /> Recent chats
+            </h2>
+            <div className="max-h-72 overflow-y-auto pr-1">{list}</div>
+          </section>
+          <div className="flex flex-col gap-1 border-t border-line pt-4 text-sm font-semibold">
             {canDraft && (
-              <Link href="/drafts" className="home-draft-shortcut group relative block rounded-card bg-nav p-5 text-nav-text hover:bg-nav-hover motion-safe:transition-colors">
+              <Link href="/drafts" className="relative flex items-center gap-2 rounded-lg px-2 py-2 text-brand-text hover:bg-brand-soft">
                 <LinkPending />
-                <div className="flex items-start justify-between gap-3">
-                  <span className="inline-flex rounded-lg bg-brand-tint p-2 text-ink">
-                    <FilePlus aria-hidden="true" className="size-5" />
-                  </span>
-                  <span className="inline-flex items-center rounded-full border border-nav-line p-2 group-hover:bg-nav-2 motion-safe:transition-colors">
-                    <LinkArrow />
-                  </span>
-                </div>
-                <h2 className="mt-4">Draft a document</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-nav-muted">
-                  Turn an audit brief into a Word statement of work for review.
-                </p>
+                <FilePlus aria-hidden="true" className="size-4" /> Draft a document <LinkArrow />
               </Link>
             )}
-            <section className="min-w-0">
-              <h2 className="mb-3 flex items-center gap-2 border-b border-line pb-3 text-sm">
-                <History aria-hidden="true" className="size-4 text-brand-text" /> Recent chats
-              </h2>
-              <div className="max-h-48 overflow-y-auto">{list}</div>
-              <Link href="/documents" className="relative mt-4 flex items-center gap-2 border-t border-line pt-3 text-sm font-semibold text-brand-text hover:underline">
-                <LinkPending />
-                <BookOpen aria-hidden="true" className="size-4" />
-                Document library <LinkArrow />
-              </Link>
-            </section>
-          </aside>
-        </div>
+            <Link href="/documents" className="relative flex items-center gap-2 rounded-lg px-2 py-2 text-brand-text hover:bg-brand-soft">
+              <LinkPending />
+              <BookOpen aria-hidden="true" className="size-4" /> Document library <LinkArrow />
+            </Link>
+          </div>
+        </aside>
       </div>
     );
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <Link href="/" className="relative inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-white hover:bg-ink-2">
+    <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <aside aria-label="Your chats" className="hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-5rem)] lg:flex-col lg:gap-4">
+        <Link href="/" className="relative inline-flex items-center justify-center gap-1.5 rounded-full action-primary px-4 py-2.5 text-sm font-semibold">
           <LinkPending />
           <Plus aria-hidden="true" className="size-4" />
           New chat
         </Link>
-        <details className="w-full max-w-md rounded-lg border border-line bg-card px-3 py-2 sm:w-auto">
-          <DisclosureSummary className="text-sm font-semibold text-strong">Chat history ({chats.length})</DisclosureSummary>
-          <div className="mt-3 max-h-80 overflow-y-auto pr-1">{list}</div>
-        </details>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">{list}</div>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-start gap-3 lg:hidden">
+          <Link href="/" className="relative inline-flex items-center gap-1.5 rounded-full action-primary px-4 py-2 text-sm font-semibold">
+            <LinkPending />
+            <Plus aria-hidden="true" className="size-4" />
+            New chat
+          </Link>
+          <details className="w-full max-w-md rounded-lg border border-line bg-card px-3 py-2 sm:w-auto">
+            <DisclosureSummary className="text-sm font-semibold text-strong">Chat history ({chats.length})</DisclosureSummary>
+            <div className="mt-3 max-h-80 overflow-y-auto pr-1">{list}</div>
+          </details>
+        </div>
+        <div className="mx-auto w-full max-w-3xl">{thread}</div>
       </div>
-      {thread}
     </div>
   );
 }

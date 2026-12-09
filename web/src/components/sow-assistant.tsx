@@ -215,7 +215,7 @@ export function SowAssistant({ template, client, templates, opening }: {
               ))}
             </div>
           )}
-          <form className="rounded-2xl border border-line-strong bg-card p-2 shadow-lift focus-within:border-brand"
+          <form className="focus-shell rounded-2xl border border-line-strong bg-card p-2 shadow-lift focus-within:border-brand"
             onSubmit={(e) => { e.preventDefault(); send(); }}>
             {docs.length > 0 && (
               <ul className="flex flex-wrap gap-1.5 px-1 pb-2">

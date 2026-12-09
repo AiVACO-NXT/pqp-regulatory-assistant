@@ -53,9 +53,7 @@ function PendingTurn({ question }: { question: string }) {
           <Spinner className="h-4 w-4 text-brand" />
           Working on your answer
         </p>
-        <p className="mt-1 text-sm text-muted">
-          Searching the documents and checking the draft. This usually takes 5 to 20 seconds.
-        </p>
+        <p className="mt-1 text-sm text-muted">Usually 5 to 20 seconds.</p>
       </div>
     </div>
   );
