@@ -58,10 +58,10 @@ def add(conn: psycopg.Connection) -> list[int]:
         with conn.cursor() as cur:
             cur.executemany(
                 """INSERT INTO engagement_tasks (engagement_id, position, phase_id, phase, phase_start_week, phase_weeks,
-                                                 line_id, name, deliverable, allocated_hours, status)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                                                 line_id, name, deliverable, allocated_hours, roles, status)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 [(eid, i, t["phase_id"], t["phase"], t["phase_start_week"], t["phase_weeks"], t["line_id"], t["name"],
-                  t["deliverable"], t["allocated_hours"],
+                  t["deliverable"], t["allocated_hours"], t["roles"],
                   "done" if i < spec["done"] else "in_progress" if i < spec["done"] + spec["in_progress"] else "not_started")
                  for i, t in enumerate(tasks)])
             people = spec["team"] + [None] * len(roles)
@@ -71,6 +71,8 @@ def add(conn: psycopg.Connection) -> list[int]:
                    VALUES (%s, %s, %s, %s, %s)""",
                 [(eid, r["role_code"], r["role_name"], r["allocated_hours"], people[i]) for i, r in enumerate(ordered)])
             _book_time(cur, eid, spec, people[0] or spec["by"])
+            _date_statuses(cur, eid, spec["by"])
+            _add_work(cur, eid, spec)
         ids.append(eid)
     return ids
 
@@ -101,6 +103,58 @@ def _book_time(cur, eid: int, spec: dict, lead: str) -> None:
             day += timedelta(days=1)
     cur.executemany("""INSERT INTO engagement_time (engagement_id, task_id, user_id, work_date, hours, note, created_by)
                        VALUES (%s, %s, %s, %s, %s, %s, %s)""", rows)
+
+
+def _date_statuses(cur, eid: int, by: str) -> None:
+    """Date each started task's status as if it was set in the app: a finished task on the last day time was
+    booked on it, one in progress on the first, so reports can say what was finished in their period."""
+    cur.execute("""UPDATE engagement_tasks t
+                      SET status_changed_by = %s,
+                          status_changed_at = (SELECT CASE WHEN t.status = 'done' THEN max(m.work_date)
+                                                           ELSE min(m.work_date) END
+                                                 FROM engagement_time m WHERE m.task_id = t.id) + time '17:00'
+                    WHERE t.engagement_id = %s AND t.status <> 'not_started'""", (by, eid))
+
+
+# Subtasks under the first tasks still open, for whoever does the task's first role (else the lead), with notes
+# and an update to the client, so the workspace shows work in flight. Only for samples under way.
+SUBTASKS = [("Draft the first version", "in_progress", 3), ("Review with the client's process owner", "not_started", 10),
+            ("Revise after review comments", "not_started", 17)]
+NOTES = ["Draft is about half done; waiting on the last two SOPs from the client.",
+         "Client asked to move the review to next Tuesday."]
+UPDATES = {
+    "Quality system remediation for BLF-201 clinical supply": [
+        (21, "The gap assessment report has been delivered and walked through with your QA lead. We have started the "
+             "SOP updates: the first four are drafted and with your process owners for review."),
+        (6, "Remediation is under way. We are waiting on the deviation and change control SOP templates from your "
+            "document control team; once they arrive we can finish the remaining six SOPs.")],
+    "Supplier audit of the sterile fill and finish site": [
+        (3, "The audit plan and agenda were agreed with the site. The onsite visit is scheduled; we will share the "
+            "first observations at the closing meeting.")],
+}
+
+
+def _add_work(cur, eid: int, spec: dict) -> None:
+    if spec["status"] != "active":
+        return
+    cur.execute("""SELECT t.id, t.roles FROM engagement_tasks t WHERE t.engagement_id = %s AND t.status <> 'done'
+                    ORDER BY t.position LIMIT 2""", (eid,))
+    open_tasks = cur.fetchall()
+    cur.execute("SELECT role_code, user_id FROM engagement_team WHERE engagement_id = %s", (eid,))
+    team = dict(cur.fetchall())
+    today = date.today()
+    for tid, roles in open_tasks:
+        person = next((team[c] for c in roles if team.get(c)), spec["by"])
+        for title, status, due_in in SUBTASKS:
+            cur.execute("""INSERT INTO engagement_subtasks (engagement_id, task_id, title, assignee, due_date, status,
+                                                            created_by) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                        (eid, tid, title, person, today + timedelta(days=due_in), status, spec["by"]))
+        for i, body in enumerate(NOTES):
+            cur.execute("""INSERT INTO engagement_notes (engagement_id, task_id, author, body, created_at)
+                           VALUES (%s, %s, %s, %s, now() - make_interval(days => %s))""", (eid, tid, person, body, 2 - i))
+    for days_ago, body in UPDATES.get(spec["title"], []):
+        cur.execute("""INSERT INTO engagement_client_updates (engagement_id, body, author, created_at)
+                       VALUES (%s, %s, %s, now() - make_interval(days => %s))""", (eid, body, spec["by"], days_ago))
 
 
 def main() -> None:

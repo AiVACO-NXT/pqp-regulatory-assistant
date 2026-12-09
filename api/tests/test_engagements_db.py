@@ -125,9 +125,17 @@ def test_naming_the_team_is_recorded_and_only_pqp_people_qualify(conn):
     assert assign(conn, AUTHOR, eid, role, None)["changed"]
 
 
+def _member_of_sample_clients(conn):
+    """The test author joins the sample clients' workspaces, as the samples are started by PQP's own people."""
+    for client in ("halcyra", "ferrowmoor"):
+        conn.execute("""INSERT INTO engagement_workspace_members (tenant_id, client_id, user_id, added_by)
+                        VALUES ('pqp', %s, %s, %s) ON CONFLICT DO NOTHING""", (client, AUTHOR, AUTHOR))
+
+
 def test_sample_engagements_are_marked_have_no_statement_of_work_and_come_out_again(conn):
     from app import demo_engagements
     ids = demo_engagements.add(conn)
+    _member_of_sample_clients(conn)
     listed = {e["id"]: e for e in list_engagements(conn, AUTHOR)}
     assert set(ids) <= set(listed)
     for eid in ids:
@@ -144,6 +152,7 @@ def test_sample_engagements_are_marked_have_no_statement_of_work_and_come_out_ag
 def test_changing_a_sample_teams_is_not_recorded(conn):
     from app import demo_engagements
     eid = demo_engagements.add(conn)[0]
+    _member_of_sample_clients(conn)
     role = detail(conn, AUTHOR, eid)["team"][-1]["role_code"]
     before = conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
     assert assign(conn, AUTHOR, eid, role, "consultant-halcyra")["changed"]
@@ -218,6 +227,7 @@ def test_holding_completing_and_reopening_need_a_reason_and_freeze_the_tasks(con
 def test_status_changes_on_a_sample_are_not_recorded(conn):
     from app import demo_engagements
     eid = demo_engagements.add(conn)[0]
+    _member_of_sample_clients(conn)
     before = conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
     task = next(t for p in detail(conn, AUTHOR, eid)["phases"] for t in p["tasks"] if t["status"] == "not_started")
     assert set_task_status(conn, AUTHOR, eid, task["id"], "in_progress")["changed"]

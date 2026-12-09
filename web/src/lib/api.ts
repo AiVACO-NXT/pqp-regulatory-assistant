@@ -34,9 +34,10 @@ export async function postJson<T>(
 export async function putJson<T>(
   path: string,
   body: unknown,
+  method: "PUT" | "PATCH" = "PUT",
 ): Promise<{ ok: true; data: T } | { ok: false; status: number; detail: unknown }> {
   const res = await fetch(`${API_URL}${path}`, {
-    method: "PUT",
+    method,
     headers: { "content-type": "application/json", ...KEY },
     body: JSON.stringify(body),
   });
@@ -69,11 +70,12 @@ export type Persona = {
   id: string;
   name: string;
   title: string;
-  role: "qa_analyst" | "qa_manager" | "auditor" | "team_member";
+  role: "qa_analyst" | "qa_manager" | "auditor" | "team_member" | "client";
   can_sign: boolean;
   teams: { id: string; name: string }[]; // the teams they answer questions for
   organisation: string;
   clients: string[];
+  client?: string;   // a client contact's client: they see only the client area
 };
 
 export type AuditVerification = {
@@ -713,11 +715,200 @@ export type EngagementTask = {
   status_changed_at: string | null;
   status_changed_by_name: string | null;
   used_hours: number;
+  roles: string[];   // the rate card roles whose effort the estimate line carries
+  // the people the statement of work puts on the task: whoever the team names for its roles
+  people: { user_id: string | null; user_name: string | null; role_code: string; role_name: string }[];
+  subtasks: Subtask[];
+  notes: TaskNote[];   // the team's own, newest first: never shown to the client
+};
+
+export type TaskStatus = EngagementTask["status"];
+
+export type Subtask = {
+  id: number;
+  task_id: number;
+  title: string;
+  assignee: string | null;
+  assignee_name: string | null;
+  due_date: string | null;
+  status: TaskStatus;
+  created_by_name: string;
+  created_at: string;
+  changed_by_name: string | null;
+  changed_at: string | null;
+  used_hours: number;   // counts towards its task's hours
+};
+
+export type TaskNote = {
+  id: number;
+  task_id: number;
+  subtask_id: number | null;
+  author: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
+
+export type ClientUpdate = {
+  id: number;
+  engagement_id: number;
+  body: string;
+  author: string;
+  author_name: string;
+  author_title: string;
+  created_at: string;
+  withdrawn_at: string | null;
+  withdrawn_by_name: string | null;
+};
+
+// Someone at a client who uses the client area, with their latest sign-in link (never its token).
+export type ClientContact = {
+  id: number;
+  name: string;
+  email: string | null;
+  job_title: string | null;
+  created_by_name: string;
+  created_at: string;
+  active: boolean;
+  deactivated_at: string | null;
+  deactivated_by_name: string | null;
+  last_seen_at: string | null;
+  link: { id: number; state: "open" | "expired" | "revoked"; created_at: string; created_by_name: string; expires_at: string; last_opened_at: string | null } | null;
+};
+
+export type ReportOverall = "on_track" | "at_risk" | "off_track";
+export type ReportStatus = "draft" | "sent" | "withdrawn";
+
+export type ReportRecipient = {
+  contact_id: number; name: string; email: string | null; job_title: string | null;
+  opened_at: string | null; acknowledged_at: string | null; comment: string | null;
+};
+
+export type ReportSummary = {
+  id: number; engagement_id: number; number: number | null; status: ReportStatus;
+  period_start: string; period_end: string; overall: ReportOverall;
+  created_by_name: string; created_at: string; changed_at: string | null;
+  sent_by_name: string | null; sent_at: string | null; withdrawn_at: string | null; withdraw_reason: string | null;
+  recipients: ReportRecipient[];
+};
+
+export type ReportTask = {
+  number: number; name: string; deliverable: string | null; status: TaskStatus;
+  allocated_hours: number; used_to_date: number; used_in_period: number; done_on: string | null;
+};
+
+// A status report as the client receives it: built from the records for its period, frozen when sent.
+export type ReportContent = {
+  client_name: string;
+  engagement: { id: number; title: string; sow_number: string | null; sample: boolean; status: EngagementStatus; start_date: string | null; end_date: string | null };
+  number: number | null;
+  period: { start: string; end: string };
+  overall: ReportOverall;
+  summary: string; next_steps: string; risks: string; client_actions: string;
+  hours: { allocated: number; used_to_date: number; used_in_period: number; remaining: number; over: number; pct: number; health: "ok" | "nearing" | "action" };
+  progress: { tasks: number; done: number; in_progress: number; done_in_period: number };
+  phases: { id: string; name: string; start: string | null; end: string | null; allocated_hours: number; used_to_date: number; used_in_period: number; tasks: ReportTask[] }[];
+  completed: { number: number; name: string; deliverable: string | null; done_on: string }[];
+  coming_next: { number: number; name: string; deliverable: string | null; phase: string; due: string | null; status: TaskStatus }[];
+  updates: { body: string; author_name: string; created_at: string }[];
+  team: { name: string; roles: string[] }[];
+  prepared_by: { name: string; title: string };
+  sent_at: string | null;
+  sent_by: { name: string; title: string } | null;
+  recipients: { name: string; job_title: string | null }[];
+};
+
+export type ReportDetail = Omit<ReportSummary, "recipients"> & {
+  summary: string; next_steps: string; risks: string; client_actions: string;
+  content_sha256: string | null;
+  content: ReportContent;
+  recipients: ReportRecipient[];
+  contacts: { id: number; name: string; email: string | null; job_title: string | null }[];   // who a draft can go to
+  can_edit: boolean;
+  suggested_overall: ReportOverall;
+  engagement: { id: number; title: string; client: string; client_name: string; status: EngagementStatus; sample: boolean };
+};
+
+export type WorkspaceSummary = {
+  client: string;
+  client_name: string;
+  engagements: EngagementSummary[];
+  members: { user_id: string; user_name: string }[];
+  is_member: boolean;
+};
+
+export type WorkspaceDetail = {
+  client: string;
+  client_name: string;
+  engagements: EngagementSummary[];
+  members: { user_id: string; user_name: string; title: string; added: boolean; on_team: boolean; started: boolean; roles: string[] }[];
+  can_edit: boolean;
+  sees_all: boolean;   // a manager or auditor: sees every client's workspace
+  addable: { id: string; name: string; title: string }[];
+  contacts: ClientContact[];
+  reports: ReportSummary[];   // the open drafts and the latest sent, across the client's engagements
+  client_updates: ClientUpdate[];
+};
+
+export type MyWork = {
+  can_edit: boolean;
+  engagements: {
+    id: number; client: string; client_name: string; title: string; sow_number: string; sample: boolean;
+    tasks: { id: number; number: number; name: string; phase: string; allocated_hours: number; used_hours: number; status: TaskStatus; deliverable: string | null; as_role: string }[];
+    subtasks: { id: number; task_id: number; task_number: number; task_name: string; title: string; due_date: string | null; status: TaskStatus; used_hours: number }[];
+  }[];
+};
+
+// One engagement as a client contact sees it: no money, no subtasks, notes or time entries.
+export type ClientEngagement = {
+  id: number; title: string; sow_number: string | null; sample: boolean; status: EngagementStatus;
+  start_date: string | null; end_date: string | null;
+  allocated_hours: number; used_hours: number; done_hours: number;
+  tasks: number; tasks_done: number; tasks_in_progress: number;
+  phases: { id: string; name: string; start: string | null; end: string | null; allocated_hours: number; used_hours: number;
+    tasks: { id: number; name: string; deliverable: string | null; status: TaskStatus; allocated_hours: number; used_hours: number }[] }[];
+  team: { role_name: string; user_name: string }[];
+  updates: { id: number; body: string; author_name: string; author_title: string; created_at: string }[];
+};
+
+// What a client contact sees of their client, or PQP's preview of it.
+export type ClientView = {
+  client: string;
+  client_name: string;
+  engagements: ClientEngagement[];
+};
+
+export type ClientContactSelf = { id: number; name: string; email: string | null; job_title: string | null };
+
+// A report in the client area's lists: new when it was sent to this contact and they have not opened it.
+export type ClientReportSummary = {
+  id: number; engagement_id: number; engagement_title: string; number: number; period_start: string; period_end: string;
+  overall: ReportOverall; sent_at: string; withdrawn_at: string | null; withdraw_reason: string | null;
+  to_me: boolean; opened_at: string | null; acknowledged_at: string | null; new: boolean;
+};
+
+export type ClientMe = {
+  contact: ClientContactSelf;
+  client: string;
+  client_name: string;
+  engagements: (Pick<EngagementSummary, "id" | "title" | "status" | "sample" | "allocated_hours" | "done_hours" | "used_hours" | "tasks" | "tasks_done" | "tasks_in_progress">)[];
+  unread_reports: number;
+};
+
+export type ClientHome = ClientView & { contact: ClientContactSelf; reports: ClientReportSummary[]; unread_reports: number };
+
+export type ClientEngagementPage = ClientEngagement & { client_name: string; reports: ClientReportSummary[] };
+
+export type ClientReport = ClientReportSummary & {
+  content: ReportContent;
+  comment: string | null;
+  recipients: { name: string; job_title: string | null; acknowledged_at: string | null; me: boolean }[];
 };
 
 export type TimeEntry = {
   id: number;
   task_id: number;
+  subtask_id: number | null;
   user_id: string;
   user_name: string;
   date: string;
@@ -755,6 +946,8 @@ export type EngagementDetail = EngagementSummary & {
   team: { role_code: string; role_name: string; allocated_hours: number; user_id: string | null; user_name: string | null }[];
   people: { id: string; name: string; title: string }[];
   time_people: { id: string; name: string }[];   // who time can be booked to: each person once
+  client_updates: ClientUpdate[];   // newest first, withdrawn ones included
+  reports: ReportSummary[];          // the open draft first, then the newest sent
 };
 
 export type BriefReading = {
@@ -768,6 +961,29 @@ export const getDrafts = (persona: string) => getJson<DraftSummary[]>(`/drafts?p
 export const getDraft = (persona: string, seq: number) => getJson<DraftDetail>(`/drafts/${seq}?persona=${q(persona)}`);
 export const getEngagements = (persona: string) => getJson<EngagementSummary[]>(`/engagements?persona=${q(persona)}`);
 export const getEngagement = (persona: string, id: number) => getJson<EngagementDetail>(`/engagements/${id}?persona=${q(persona)}`);
+export const getWorkspaces = (persona: string) => getJson<WorkspaceSummary[]>(`/workspaces?persona=${q(persona)}`);
+export const getWorkspace = (persona: string, client: string) => getJson<WorkspaceDetail>(`/workspaces/${q(client)}?persona=${q(persona)}`);
+export const getClientPreview = (persona: string, client: string) => getJson<ClientView>(`/workspaces/${q(client)}/client-view?persona=${q(persona)}`);
+export const getMyWork = (persona: string) => getJson<MyWork>(`/my-work?persona=${q(persona)}`);
+
+export const getReport = (persona: string, engagementId: number, reportId: number) =>
+  getJson<ReportDetail>(`/engagements/${engagementId}/reports/${reportId}?persona=${q(persona)}`);
+
+// Whether a contact's sign-in link opens the client area (and records the opening).
+export async function getClientLink(token: string): Promise<{ state: "open" | "expired" | "revoked" | "invalid"; contact_id?: number; contact_name?: string; expires_at?: string }> {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return { state: "invalid" };
+  const res = await fetch(`${API_URL}/client/link/${token}`, { headers: KEY, cache: "no-store" });
+  if (!res.ok) throw new Error(`API client link returned ${res.status}`);
+  return res.json();
+}
+
+// The client area, for the contact signed in: `who` is the query naming them (from lib/client-identity).
+export const getClientMe = (who: string) => getJson<ClientMe>(`/client/me?${who}`);
+export const getClientHome = (who: string) => getJson<ClientHome>(`/client/home?${who}`);
+export const getClientEngagement = (who: string, id: number) => getJson<ClientEngagementPage>(`/client/engagements/${id}?${who}`);
+export const getClientReports = (who: string) => getJson<ClientReportSummary[]>(`/client/reports?${who}`);
+export const getClientReport = (who: string, id: number) => getJson<ClientReport>(`/client/reports/${id}?${who}`);
+
 export const getDraftCount = (persona: string) => getJson<{ waiting: number }>(`/drafts/count?persona=${q(persona)}`);
 export const getSopTypes = (persona: string) => getJson<SopTypes>(`/sop/types?persona=${q(persona)}`);
 export const getSopSessions = (persona: string) => getJson<SopSessionSummary[]>(`/sop/sessions?persona=${q(persona)}`);

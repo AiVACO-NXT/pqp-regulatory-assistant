@@ -19,7 +19,8 @@ import psycopg
 
 from app import drafting
 from app.audit import append_event
-from app.engagements import EngagementRefused, _engagement_for_update, _receipt, _runner, _staff, _hidden_test
+from app.engagements import (EngagementRefused, _check_runs, _engagement_for_update, _hidden_test, _receipt, _runner,
+                             _staff, may_see)
 from app.xlsx import Sheet, XlsxUnreadable, read_cells, workbook
 
 MAX_ROWS = 2000
@@ -97,14 +98,22 @@ def _day_totals(conn: psycopg.Connection, user_days: set[tuple[str, date]]) -> d
 # --- logging and voiding one entry ----------------------------------------------------------------------
 
 def log(conn: psycopg.Connection, persona_id: str, engagement_id: int, task_id: int, user_id: str, work_date: date,
-        hours: float, note: str | None, today: date | None = None) -> dict:
-    """Book one person's hours on one task on one day. Caller commits."""
+        hours: float, note: str | None, today: date | None = None, subtask_id: int | None = None) -> dict:
+    """Book one person's hours on one task (or one of its subtasks) on one day. Hours on a subtask count towards
+    its task. Caller commits."""
     p = _runner(conn, persona_id)
     today = today or date.today()
     sample = _open_for_time(conn, p, engagement_id)
     task = next((t for t in _tasks(conn, engagement_id) if t["id"] == task_id), None)
     if task is None:
         raise EngagementRefused(404, "This engagement has no such task.")
+    subtask = None
+    if subtask_id is not None:
+        subtask = conn.execute("""SELECT title, status FROM engagement_subtasks
+                                   WHERE id = %s AND task_id = %s AND removed_at IS NULL FOR UPDATE""",
+                               (subtask_id, task_id)).fetchone()
+        if subtask is None:
+            raise EngagementRefused(404, "This task has no such subtask.")
     if user_id not in {x["id"] for x in _people(conn, p)}:
         raise EngagementRefused(422, "Choose someone on PQP's team.")
     hours = round(float(hours), 2)
@@ -117,15 +126,19 @@ def log(conn: psycopg.Connection, persona_id: str, engagement_id: int, task_id: 
         raise EngagementRefused(422, f"That would make {booked + hours:g} hours on {work_date:%d %b %Y} for one person.")
     note = (note or "").strip()[:NOTE_MAX] or None
     eid = conn.execute(
-        """INSERT INTO engagement_time (engagement_id, task_id, user_id, work_date, hours, note, created_by)
-           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-        (engagement_id, task_id, user_id, work_date, hours, note, p.id)).fetchone()[0]
+        """INSERT INTO engagement_time (engagement_id, task_id, subtask_id, user_id, work_date, hours, note, created_by)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+        (engagement_id, task_id, subtask_id, user_id, work_date, hours, note, p.id)).fetchone()[0]
     started = _start_tasks(conn, p, {task_id})
+    if subtask is not None and subtask[1] == "not_started":
+        conn.execute("""UPDATE engagement_subtasks SET status = 'in_progress', changed_by = %s, changed_at = now()
+                         WHERE id = %s""", (p.id, subtask_id))
     out = {"id": eid, "engagement_id": engagement_id, "task_started": bool(started)}
     if sample:   # a sample: nothing in it happened, so nothing is recorded
         return out
     recorded = append_event(conn, f"user:{p.id}", "engagement_time_logged", {
-        "engagement_id": engagement_id, "entry_id": eid, "task_id": task_id, "task": task["name"], "user": user_id,
+        "engagement_id": engagement_id, "entry_id": eid, "task_id": task_id, "task": task["name"],
+        **({"subtask_id": subtask_id, "subtask": subtask[0]} if subtask else {}), "user": user_id,
         "date": work_date.isoformat(), "hours": hours, "note": note, "task_started": bool(started)})
     return out | {"receipt": _receipt(recorded)}
 
@@ -274,6 +287,7 @@ def check(conn: psycopg.Connection, persona_id: str, engagement_id: int, content
                          (engagement_id, p.tenant_id)).fetchone()
     if found is None or _hidden_test(conn, p, found[1]):
         raise EngagementRefused(404, "No engagement with this number is visible to you.")
+    _check_runs(conn, p, engagement_id)
     rows = _rows(content, filename)
     head, cols = _columns(rows)
     tasks, people = _tasks(conn, engagement_id), _people(conn, p, engagement_id)
@@ -380,9 +394,9 @@ def import_timesheet(conn: psycopg.Connection, persona_id: str, engagement_id: i
 def template(conn: psycopg.Connection, persona_id: str, engagement_id: int) -> tuple[bytes, str]:
     """A timesheet workbook to fill in: one row per task to copy as needed, and the tasks and people for reference."""
     viewer = _staff(conn, persona_id)
-    found = conn.execute("SELECT title, created_by FROM engagements WHERE id = %s AND tenant_id = %s",
+    found = conn.execute("SELECT title, created_by, client_id FROM engagements WHERE id = %s AND tenant_id = %s",
                          (engagement_id, viewer.tenant_id)).fetchone()
-    if found is None or _hidden_test(conn, viewer, found[1]):
+    if found is None or _hidden_test(conn, viewer, found[1]) or not may_see(conn, viewer, found[2]):
         raise EngagementRefused(404, "No engagement with this number is visible to you.")
     tasks = _tasks(conn, engagement_id)
     sheet = Sheet("Timesheet", widths={1: 13, 2: 24, 3: 52, 4: 9, 5: 48}, freeze="A2")
@@ -412,12 +426,12 @@ def template(conn: psycopg.Connection, persona_id: str, engagement_id: int) -> t
 
 def entries(conn: psycopg.Connection, engagement_id: int) -> list[dict]:
     """Every time entry of an engagement, newest day first, void ones included and marked."""
-    return [{"id": i, "task_id": t, "user_id": u, "user_name": un, "date": d.isoformat(), "hours": float(h), "note": n,
-             "imported": imp is not None, "created_by_name": cn, "created_at": ca.isoformat(),
+    return [{"id": i, "task_id": t, "subtask_id": st, "user_id": u, "user_name": un, "date": d.isoformat(),
+             "hours": float(h), "note": n, "imported": imp is not None, "created_by_name": cn, "created_at": ca.isoformat(),
              "voided": va is not None, "void_reason": vr, "voided_by_name": vn}
-            for i, t, u, un, d, h, n, imp, cn, ca, va, vr, vn in conn.execute(
-                """SELECT e.id, e.task_id, e.user_id, u.name, e.work_date, e.hours, e.note, e.import_id, c.name,
-                          e.created_at, e.voided_at, e.void_reason, v.name
+            for i, t, st, u, un, d, h, n, imp, cn, ca, va, vr, vn in conn.execute(
+                """SELECT e.id, e.task_id, e.subtask_id, e.user_id, u.name, e.work_date, e.hours, e.note, e.import_id,
+                          c.name, e.created_at, e.voided_at, e.void_reason, v.name
                      FROM engagement_time e JOIN users u ON u.id = e.user_id JOIN users c ON c.id = e.created_by
                      LEFT JOIN users v ON v.id = e.voided_by
                     WHERE e.engagement_id = %s ORDER BY e.work_date DESC, e.id DESC""", (engagement_id,))]

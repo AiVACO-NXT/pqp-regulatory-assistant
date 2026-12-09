@@ -48,6 +48,9 @@ export function MilestoneTrack({ tasks }: { tasks: Pick<EngagementTask, "id" | "
   );
 }
 
+// Initials scale with the circle, so two letters never touch its edge in a small avatar.
+const initialsSize = (size: number) => Math.min(12, Math.round(size * 0.38));
+
 export function Avatar({ name, size = 36 }: { name: string | null; size?: number }) {
   return name ? (
     <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white"
@@ -61,3 +64,34 @@ export function Avatar({ name, size = 36 }: { name: string | null; size?: number
 // The dark hero band of the portal: navy with two soft glows.
 export const HERO_BACKGROUND = "radial-gradient(115% 85% at 84% -14%, #173d63 0%, rgba(23,61,99,0) 55%), "
   + "radial-gradient(85% 70% at -12% 112%, #0d2b45 0%, rgba(13,43,69,0) 58%), var(--color-nav)";
+
+// A client's mark: its initials on a tile whose colour is fixed by its name, so each client keeps its colour.
+const MONOGRAM = [
+  ["#e0ecff", "#1d4ed8"], ["#ede7fe", "#6d28d9"], ["#dcf5ee", "#0f766e"], ["#ffe8d9", "#c2410c"],
+  ["#fde4f1", "#be185d"], ["#e5f3d7", "#4d7c0f"], ["#e4e9f2", "#334155"], ["#dff3fb", "#0369a1"],
+] as const;
+
+export function Monogram({ name, size = 40 }: { name: string; size?: number }) {
+  const hue = [...name].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % MONOGRAM.length;
+  const [bg, fg] = MONOGRAM[hue];
+  return (
+    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-xl font-semibold tracking-tight"
+      style={{ width: size, height: size, background: bg, color: fg, fontSize: size * 0.36 }}>
+      {initials(name)}
+    </span>
+  );
+}
+
+// Overlapping initials for a team, with a count for those beyond the first few.
+export function AvatarStack({ names, max = 4, size = 28 }: { names: string[]; max?: number; size?: number }) {
+  if (!names.length) return <span className="text-xs text-faint">No one yet</span>;
+  return (
+    <span className="flex -space-x-1" title={names.join(", ")}>
+      {names.slice(0, max).map((n) => <span key={n} className="rounded-full ring-2 ring-card"><Avatar name={n} size={size} /></span>)}
+      {names.length > max && (
+        <span className="flex items-center justify-center rounded-full bg-sunken font-bold text-muted ring-2 ring-card"
+          style={{ width: size, height: size, fontSize: initialsSize(size) }}>+{names.length - max}</span>
+      )}
+    </span>
+  );
+}

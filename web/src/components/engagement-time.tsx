@@ -21,6 +21,8 @@ const control = "h-10 w-full rounded-lg border border-line-control bg-card px-3 
 export function LogTime({ e, me, today }: { e: EngagementDetail; me: string; today: string }) {
   const firstOpen = e.phases.flatMap((p) => p.tasks).find((t) => t.status !== "done") ?? e.phases[0]?.tasks[0];
   const [taskId, setTaskId] = useState(String(firstOpen?.id ?? ""));
+  const [subtaskId, setSubtaskId] = useState("");
+  const subtasks = e.phases.flatMap((p) => p.tasks).find((t) => String(t.id) === taskId)?.subtasks ?? [];
   const [userId, setUserId] = useState(e.time_people.find((p) => p.id === me)?.id ?? e.time_people[0]?.id ?? "");
   const [date, setDate] = useState(today);
   const [hours, setHours] = useState("");
@@ -37,7 +39,7 @@ export function LogTime({ e, me, today }: { e: EngagementDetail; me: string; tod
     startTransition(async () => {
       setError(null);
       setSaved(null);
-      const out = await logTime(e.id, { taskId: Number(taskId), userId, date, hours: h, note });
+      const out = await logTime(e.id, { taskId: Number(taskId), subtaskId: subtaskId ? Number(subtaskId) : null, userId, date, hours: h, note });
       if (out.error !== undefined) { setError(out.error); return; }
       setSaved(`${round(h)} h booked for ${day(date)}.`);
       setHours("");
@@ -48,7 +50,7 @@ export function LogTime({ e, me, today }: { e: EngagementDetail; me: string; tod
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className={label}>
         Task
-        <select id="time-task" value={taskId} onChange={(ev) => setTaskId(ev.target.value)} className={control}>
+        <select id="time-task" value={taskId} onChange={(ev) => { setTaskId(ev.target.value); setSubtaskId(""); }} className={control}>
           {e.phases.map((p, pi) => (
             <optgroup key={p.id} label={p.name}>
               {p.tasks.map((t, ti) => <option key={t.id} value={t.id}>Task {firsts[pi] + ti} · {t.name}</option>)}
@@ -56,6 +58,15 @@ export function LogTime({ e, me, today }: { e: EngagementDetail; me: string; tod
           ))}
         </select>
       </label>
+      {subtasks.length > 0 && (
+        <label className={label}>
+          Subtask <span className="font-normal text-faint">optional: the hours count towards the task either way</span>
+          <select id="time-subtask" value={subtaskId} onChange={(ev) => setSubtaskId(ev.target.value)} className={control}>
+            <option value="">The task itself</option>
+            {subtasks.map((st) => <option key={st.id} value={st.id}>{st.title}{st.assignee_name ? ` (${st.assignee_name})` : ""}</option>)}
+          </select>
+        </label>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.6fr)]">
         <label className={label}>
           Person

@@ -16,6 +16,7 @@ const ROLE = {
   qa_manager: "QP reviewer",
   auditor: "Auditor · read-only",
   team_member: "Team member",
+  client: "Client contact",
 };
 
 function Brand() {
