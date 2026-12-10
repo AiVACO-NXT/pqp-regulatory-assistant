@@ -68,15 +68,13 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
 
   return (
     <>
-      <PageHeader eyebrow="Questions" title={title}>
-        {sub} Each one is recorded in the audit trail, with the rules that decided it.
-      </PageHeader>
-      <nav className="flex flex-wrap gap-2" aria-label="Filter questions">
+      <PageHeader title={title}>{sub}</PageHeader>
+      <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Filter questions">
         {PILLS.map((p) => {
           const active = p.filter === filter;
           return (
             <Link key={p.label} href={p.filter ? `/runs?filter=${p.filter}` : "/runs"} aria-current={active ? "page" : undefined}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 active ? "bg-ink text-white" : "border border-line bg-card text-body hover:border-line-strong"}`}>
               <LinkPending />
               {p.label} <span className={active ? "text-white/60" : "text-faint"}>{counts[p.filter ?? "all"]}</span>
@@ -88,25 +86,31 @@ async function RunsTable({ searchParams }: { searchParams: PageProps<"/runs">["s
       {runs.length === 0 ? (
         <EmptyState>{EMPTY[filter ?? "all"]}</EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {runs.map((run) => (
-            <li key={run.seq}>
-              <Link href={`/runs/${run.seq}`}
-                className="flex flex-col gap-2 rounded-card border border-line bg-card p-4 shadow-card transition-shadow hover:shadow-lift sm:flex-row sm:items-center sm:gap-4">
-                <LinkPending />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-strong">{run.question}</p>
-                  <p className="mt-0.5 text-sm text-muted">{run.reason ? plainReason(run.reason) : "Every check passed."}</p>
-                  <p className="mt-1 text-xs text-faint">
-                    <Code>#{run.seq}</Code>{me.role !== "qa_analyst" && ` · ${run.requested_by.name}`} · {formatTime(run.recorded_at)}
-                    {run.test && " · automated test run"}
-                  </p>
-                </div>
-                <OutcomePill outcome={run.outcome} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-card shadow-card">
+            {runs.map((run) => (
+              <li key={run.seq}>
+                <Link href={`/runs/${run.seq}`}
+                  className="relative flex flex-col gap-2 px-4 py-3.5 hover:bg-brand-soft/50 motion-safe:transition-colors sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+                  <LinkPending />
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 font-medium text-strong">{run.question}</p>
+                    {run.reason && <p className="mt-0.5 line-clamp-1 text-sm text-muted">{plainReason(run.reason)}</p>}
+                    <p className="mt-1 text-xs text-faint">
+                      <Code>#{run.seq}</Code>{me.role !== "qa_analyst" && ` · ${run.requested_by.name}`} · {formatTime(run.recorded_at)}
+                      {run.test && " · automated test run"}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
+                    <OutcomePill outcome={run.outcome} />
+                    <span className="hidden text-faint sm:inline"><LinkArrow /></span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">Every question is recorded in the audit trail with the rules that decided it.</p>
+        </>
       )}
       {all.length > PAGE_SIZE && (
         <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 text-sm">

@@ -9,9 +9,7 @@ import { getCurrentPersona } from "@/lib/persona";
 export default function TeamInputPage() {
   return (
     <>
-      <PageHeader eyebrow="Team input" title="Questions sent to a team.">
-        Questions the documents don&apos;t cover, sent to the team responsible. A request stays open until the team replies; both are kept in the audit trail. Replies are the team&apos;s own answer, not checked against approved documents.
-      </PageHeader>
+      <PageHeader title="Team input">Questions the documents don&apos;t cover, waiting for the right team to reply.</PageHeader>
       <Suspense fallback={<Skeleton lines={4} />}>
         <Requests />
       </Suspense>
@@ -31,17 +29,16 @@ async function Requests() {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <h2>Waiting for an answer ({waiting.length})</h2>
+        <h2 className="flex items-center gap-2">Waiting for an answer <Pill tone="wait">{waiting.length}</Pill></h2>
         {waiting.length === 0 ? (
           <EmptyState>
-            Nothing is waiting. A request appears here when someone gets &ldquo;Not found&rdquo; and chooses
-            &ldquo;Send to the team&rdquo; on that answer.
+            Nothing is waiting. Requests appear when someone chooses &ldquo;Send to the team&rdquo; on a &ldquo;Not found&rdquo; answer.
           </EmptyState>
         ) : waiting.map((r) => <RequestCard key={r.seq} r={r} me={me} people={all} />)}
       </section>
       {answered.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2>Answered ({answered.length})</h2>
+          <h2 className="flex items-center gap-2">Answered <Pill tone="ok">{answered.length}</Pill></h2>
           {answered.map((r) => <RequestCard key={r.seq} r={r} me={me} people={all} />)}
         </section>
       )}
@@ -56,19 +53,19 @@ function RequestCard({ r, me, people }: { r: TeamRequest; me: Persona; people: P
   return (
     <article className="flex flex-col gap-3 rounded-card border border-line bg-card p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-sm text-faint">
-          {canOpen ? <Link href={`/runs/${r.ask_seq}`} className="font-medium text-brand-text hover:underline">Question #{r.ask_seq}</Link>
-            : <>Question <Code>#{r.ask_seq}</Code></>}
-          {" · "}asked by {r.asked_by.name} · {formatTime(r.recorded_at)}{r.test && " · test run"}
-        </p>
         <Pill tone={r.status === "waiting" ? "wait" : "ok"}>For {r.team.name}</Pill>
       </div>
-      <p className="text-lg leading-relaxed text-strong">&ldquo;{r.question}&rdquo;</p>
+      <p className="text-lg font-medium leading-relaxed text-strong">&ldquo;{r.question}&rdquo;</p>
+      <p className="text-xs text-faint">
+        {canOpen ? <Link href={`/runs/${r.ask_seq}`} className="font-medium text-brand-text hover:underline">Question #{r.ask_seq}</Link>
+          : <>Question <Code>#{r.ask_seq}</Code></>}
+        {" · "}asked by {r.asked_by.name} · {formatTime(r.recorded_at)}{r.test && " · test run"}
+      </p>
       {r.answer ? (
         <div className="rounded-xl bg-page p-4">
           <p className="text-sm font-semibold text-strong">{r.answer.by.name} answered · {formatTime(r.answer.recorded_at)}</p>
           <p className="mt-1 text-base leading-relaxed text-body">{r.answer.text}</p>
-          <p className="mt-2 text-xs text-faint">Recorded as audit #{r.answer.seq}. A person&apos;s statement, not an approved document.</p>
+          <p className="mt-2 text-xs text-faint">Audit #{r.answer.seq} · the team&apos;s own answer, not an approved document.</p>
         </div>
       ) : r.can_answer ? (
         <AnswerTeamForm requestSeq={r.seq} />

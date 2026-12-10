@@ -66,6 +66,15 @@ function Upload({ id, label, busy, onFile }: { id: string; label: string; busy: 
 }
 
 const nextJanuary = () => `${new Date().getFullYear() + 1}-01-01`;
+function Step({ n, title }: { n: number; title: string }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span aria-hidden="true" className="inline-flex size-7 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand-text">{n}</span>
+      {title}
+    </span>
+  );
+}
+
 const label = "flex flex-col gap-1.5 text-sm font-semibold text-strong";
 
 export function AuditTool({ options }: { options: AuditOptions }) {
@@ -119,11 +128,8 @@ export function AuditTool({ options }: { options: AuditOptions }) {
         <p className="rounded-card border border-wait/30 bg-wait-bg px-4 py-3 text-sm text-wait-text">{options.notice}</p>
       )}
 
-      <Card title="Audit programme" aside={<Pill tone="neutral">Excel and Word</Pill>}>
-        <p className="max-w-3xl text-base leading-relaxed text-body">
-          Download the inputs, list the suppliers with their category and last audit, and mark the areas to self-inspect with their risk.
-          Upload it to get a dated programme for the year: urgent audits first, the rest spread across the months, each with the reason for its date.
-        </p>
+      <Card title={<Step n={1} title="Plan the year" />} aside={<Pill tone="neutral">Excel and Word</Pill>}>
+        <p className="max-w-3xl text-sm text-muted">Download the inputs, list your suppliers and areas, then upload them for a dated programme.</p>
         <div className="mt-4 flex flex-wrap items-end gap-4">
           <label className={label}>
             Client
@@ -151,7 +157,7 @@ export function AuditTool({ options }: { options: AuditOptions }) {
         <Result outcome={outcomes.programme ?? null} />
       </Card>
 
-      <Card title="One audit: plan and checklist" aside={<Pill tone="neutral">Word and Excel</Pill>}>
+      <Card title={<Step n={2} title="Prepare an audit" />} aside={<Pill tone="neutral">Word and Excel</Pill>}>
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="flex flex-col gap-4">
             <label className={label}>
@@ -250,12 +256,9 @@ export function AuditTool({ options }: { options: AuditOptions }) {
         <Result outcome={outcomes.checklist ?? null} />
       </Card>
 
-      <Card title="Report, observation letter and CAPA response form" aside={<Pill tone="neutral">Word</Pill>}>
-        <p className="max-w-2xl text-base leading-relaxed text-body">
-          Upload the filled checklist. Each observation quotes the requirement it is graded against and gets a response date
-          from its grade. The findings and grades stay exactly as you wrote them.
-        </p>
-        <div className="mt-5">
+      <Card title={<Step n={3} title="After the audit" />} aside={<Pill tone="neutral">Word</Pill>}>
+        <p className="max-w-2xl text-sm text-muted">Upload the graded checklist to get the report, observation letter and CAPA response form.</p>
+        <div className="mt-4">
           <Upload id="audit-upload" label="Upload filled checklist" busy={busy === "report"}
             onFile={(f) => f && run("report", "/audits/report", upload(f), "The checklist could not be read.", "audit documents.zip",
               (r) => { const n = r.headers.get("x-observations"); return `Drafted the report, observation letter and CAPA response form${n ? ` (${n} observation${n === "1" ? "" : "s"})` : ""}.`; })} />

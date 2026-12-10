@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { DraftChat } from "@/components/draft-chat";
 import { DraftList, draftTitles } from "@/components/draft-list";
+import { LinkArrow } from "@/components/icons";
 import { LinkPending } from "@/components/pending";
 import { EmptyState, ErrorNote, PageHeader, Pill, Skeleton, formatTime } from "@/components/ui";
 import { getDrafts, getDraftTemplates, getSopSessions, getSopTypes, settle, type DraftStatus } from "@/lib/api";
@@ -19,7 +20,7 @@ type Tab = "new" | "progress" | "review";
 export default function DraftsPage(props: PageProps<"/drafts">) {
   return (
     <>
-      <PageHeader title="Drafts">Start a draft by chatting, carry on with one in progress, or follow the ones waiting for QP review.</PageHeader>
+      <PageHeader title="Drafts" />
       <Suspense fallback={<Skeleton lines={1} />}>
         <Tabs searchParams={props.searchParams} />
       </Suspense>
@@ -110,8 +111,8 @@ async function InProgress() {
   const sessions = await settle(getSopSessions(persona.data.current.id));
   if (!sessions.data?.length) return <EmptyState>No SOPs in progress. Start one from New draft.</EmptyState>;
   return (
-    <Group title="In progress" count={sessions.data.length} tone="neutral">
-      <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-card">
+    <>
+      <ul className="divide-y divide-line-soft overflow-hidden rounded-card border border-line bg-card shadow-card">
         {sessions.data.map((s) => (
           <li key={s.id}>
             <Link href={`/drafts/sop/s/${s.id}`} className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 hover:bg-page">
@@ -120,12 +121,12 @@ async function InProgress() {
               <span className="text-body">{s.client_name}</span>
               {s.invitation && <Pill tone={INVITATION[s.invitation].tone}>{INVITATION[s.invitation].text}</Pill>}
               <span className="ml-auto text-sm text-muted">{s.answered} answered · {s.created_by_name}, {formatTime(s.updated_at)}</span>
-              <span className="text-sm font-semibold text-brand-text">Continue</span>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">Continue <LinkArrow /></span>
             </Link>
           </li>
         ))}
       </ul>
-    </Group>
+    </>
   );
 }
 

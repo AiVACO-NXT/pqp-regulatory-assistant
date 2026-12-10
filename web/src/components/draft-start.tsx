@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Briefcase, Building2, ChevronDown, Clock, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, Briefcase, Building2, Check, ChevronDown, Clock, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { SopPack } from "@/lib/sop";
@@ -149,8 +149,10 @@ export function DraftConversation(props: {
   }[step as string] ?? "";
   const chat = ["kind", "which", "client", "legal", "short"].includes(step);
 
+  const stage = step === "kind" ? 0 : step === "which" ? 1 : ["client", "legal", "short", "existing"].includes(step) ? 2 : 3;
   return (
     <section aria-label="New draft" className="flex flex-col gap-4">
+      <Stepper stage={stage} />
       <div className="flex items-start justify-between gap-3">
         <Ask>What would you like to draft?</Ask>
         {family && <button type="button" onClick={props.onRestart} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-strong">
@@ -286,6 +288,26 @@ export function DraftConversation(props: {
         </form>
       )}
     </section>
+  );
+}
+
+const STAGES = ["Type", "Document", "Client", "Questions"];
+
+// Where you are in starting a draft: type of document, the document, the client, then its questions.
+function Stepper({ stage }: { stage: number }) {
+  return (
+    <ol aria-label="Progress" className="flex items-center gap-2 text-xs font-medium">
+      {STAGES.map((label, i) => (
+        <li key={label} aria-current={i === stage ? "step" : undefined} className="flex items-center gap-2">
+          <span className={`inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${
+            i < stage ? "bg-ink text-white" : i === stage ? "bg-brand-soft text-brand-text ring-1 ring-brand" : "bg-sunken text-faint"}`}>
+            {i < stage ? <Check aria-hidden="true" className="size-3" /> : i + 1}
+          </span>
+          <span className={`${i === stage ? "text-strong" : "hidden text-muted sm:inline"}`}>{label}</span>
+          {i < STAGES.length - 1 && <span aria-hidden="true" className="h-px w-4 bg-line sm:w-8" />}
+        </li>
+      ))}
+    </ol>
   );
 }
 

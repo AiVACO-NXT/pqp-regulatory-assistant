@@ -42,11 +42,11 @@ export function AnswerCard({ run, viewerId }: { run: RunDetail; viewerId: string
 
   return (
     <article className="overflow-hidden rounded-card border border-line bg-card shadow-card">
-      <header className={`px-5 py-3 sm:px-6 ${TONE_PILL[status.tone]}`}>
-        <p className="flex items-center gap-2 font-semibold">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line-soft px-5 py-3 sm:px-6">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ${TONE_PILL[status.tone]}`}>
           <StatusIcon aria-hidden="true" className="size-4 shrink-0" /> {status.title}
-        </p>
-        <p className="mt-1 text-sm">
+        </span>
+        <p className="min-w-0 text-sm text-muted">
           {run.team_input?.status === "waiting"
             ? `Waiting for ${run.team_input.team.name} to reply.`
             : run.team_input

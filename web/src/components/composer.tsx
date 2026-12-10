@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowUp, ArrowUpLeft } from "lucide-react";
+import { ArrowUp, BadgeCheck, Search, UserCheck, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { askQuestion } from "@/app/actions";
 import { Spinner, TopBar } from "@/components/pending";
 
-const SUGGESTIONS = [
-  { text: "How long is batch documentation for an investigational medicinal product kept?", label: "Find a requirement" },
-  { text: "Who must approve a change that affects certification?", label: "See QP review" },
-  { text: "Can batch BLF-26-004 be certified?", label: "See a decision reserved for the QP" },
+// A short label to scan; the full question is what goes into the box.
+const SUGGESTIONS: { label: string; text: string; Icon: LucideIcon }[] = [
+  { label: "Batch record retention", text: "How long is batch documentation for an investigational medicinal product kept?", Icon: Search },
+  { label: "Who approves a change", text: "Who must approve a change that affects certification?", Icon: UserCheck },
+  { label: "Can a batch be certified", text: "Can batch BLF-26-004 be certified?", Icon: BadgeCheck },
 ];
 
 // The question box. In a chat, what you type is a follow-up: it is read with the chat's earlier questions.
@@ -42,16 +43,16 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
     });
   }
 
+  const canSend = !busy && text.trim().length >= 3;
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {busy && <TopBar />}
       <form onSubmit={(e) => { e.preventDefault(); send(); }}
-        className={`rounded-card border border-line bg-card transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/18 ${chatId ? "p-2" : "p-4 shadow-lift sm:p-5"}`}>
+        className={`rounded-2xl border border-line bg-card shadow-card motion-safe:transition-shadow focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/18 ${chatId ? "p-2" : "p-3 sm:p-4"}`}>
         {error && !busy && <p role="alert" className="mb-2 rounded-lg bg-fail-bg px-3 py-2 text-sm text-fail-text">{error}</p>}
-        <label htmlFor="question" className={chatId ? "sr-only" : "mb-2 block text-sm font-semibold text-strong"}>
-          {chatId ? "Your follow-up" : "Your question"}
-        </label>
-        <div className={chatId ? "flex items-end gap-2" : "flex flex-col gap-3"}>
+        <label htmlFor="question" className="sr-only">{chatId ? "Your follow-up" : "Your question"}</label>
+        <div className="flex items-end gap-2">
           <textarea
             id="question"
             name="question"
@@ -66,38 +67,30 @@ export function Composer({ chatId, showSuggestions, onAsk }: {
                 send();
               }
             }}
-            placeholder={busy ? "Working on it…" : chatId ? "Ask a follow-up…" : "Ask about a procedure, specification, deviation, or regulation…"}
-            className={`min-w-0 text-base text-strong shadow-none outline-none placeholder:text-faint ${chatId
-              ? "max-h-40 min-h-11 flex-1 resize-none rounded-lg bg-transparent px-3 py-2.5"
-              : "w-full resize-y rounded-md bg-transparent px-1 py-2"
+            placeholder={busy ? "Working on it…" : chatId ? "Ask a follow-up…" : "Ask about a procedure, regulation or deviation…"}
+            className={`min-w-0 flex-1 resize-none bg-transparent text-base text-strong shadow-none outline-none placeholder:text-faint ${chatId
+              ? "max-h-40 min-h-11 rounded-lg px-3 py-2.5"
+              : "min-h-24 px-2 py-1.5 sm:text-lg sm:leading-7"
             }`}
           />
-          <div className={chatId ? "mb-0.5 shrink-0" : "flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3"}>
-            {!chatId && <p className="text-xs text-muted">Enter to send · Shift+Enter for a new line</p>}
-            <button type="submit" disabled={busy || text.trim().length < 3}
-              className="inline-flex items-center gap-1.5 rounded-full action-primary px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
-              {busy ? <Spinner className="size-4" /> : <ArrowUp aria-hidden="true" className="size-4" />}
-              {busy ? "Working" : "Ask"}
-            </button>
-          </div>
+          <button type="submit" disabled={!canSend} aria-label={busy ? "Working" : "Ask"}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full action-primary">
+            {busy ? <Spinner className="size-5" /> : <ArrowUp aria-hidden="true" className="size-5" />}
+          </button>
         </div>
-        {chatId && <p className="px-3 pb-1 pt-1 text-xs text-muted">Follow-ups use the context of this chat.</p>}
+        {!chatId && <p className="px-2 pt-1 text-xs text-muted">Enter to send · Shift+Enter for a new line</p>}
       </form>
       {showSuggestions && !busy && (
-        <section aria-labelledby="example-questions-heading" className="pt-2">
-          <h2 id="example-questions-heading" className="pb-3 text-sm">Example questions</h2>
-          <ul className="divide-y divide-line border-y border-line">
-            {SUGGESTIONS.map((suggestion) => (
-              <li key={suggestion.text}>
-                <button type="button" onClick={() => {
-                  setText(suggestion.text);
+        <section aria-label="Example questions">
+          <ul className="flex flex-wrap gap-2">
+            {SUGGESTIONS.map(({ label, text: question, Icon }) => (
+              <li key={question}>
+                <button type="button" title={question} onClick={() => {
+                  setText(question);
                   document.getElementById("question")?.focus();
-                }} className="group flex w-full items-start justify-between gap-3 px-2 py-3 text-left hover:bg-brand-soft motion-safe:transition-colors">
-                  <span>
-                    <span className="block text-xs font-semibold text-brand-text">{suggestion.label}</span>
-                    <span className="mt-0.5 block text-sm text-body">{suggestion.text}</span>
-                  </span>
-                  <ArrowUpLeft aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-text motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+                }} className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3.5 py-2 text-sm text-body hover:border-brand hover:bg-brand-soft hover:text-strong motion-safe:transition-colors">
+                  <Icon aria-hidden="true" className="size-4 text-brand-text" />
+                  {label}
                 </button>
               </li>
             ))}

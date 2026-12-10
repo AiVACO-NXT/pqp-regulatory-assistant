@@ -97,8 +97,8 @@ function Overview({ e }: { e: EngagementDetail }) {
   ];
   return (
     <section className="flex flex-wrap items-start gap-x-10 gap-y-6 rounded-card border border-line bg-card p-6 shadow-card">
-      <Gauge value={pct} health={health}>
-        <span className="text-4xl font-semibold leading-none text-strong tabular-nums">{round(byTime(e) ? e.used_hours : e.done_hours)}</span>
+      <Gauge value={pct} health={health} size={170} stroke={12}>
+        <span className="text-3xl font-semibold leading-none text-strong tabular-nums">{round(byTime(e) ? e.used_hours : e.done_hours)}</span>
         <span className="mt-1 text-sm font-medium text-body">{byTime(e) ? "hours used" : "hours finished"}</span>
         <span className="text-xs text-faint">of {hours(e.allocated_hours)} · {pct}%</span>
       </Gauge>
@@ -110,12 +110,10 @@ function Overview({ e }: { e: EngagementDetail }) {
           {e.sample && <Pill tone="neutral">Sample</Pill>}
         </div>
         <h1>{e.title}</h1>
-        <p className="text-sm text-body">{e.tasks_done} of {e.tasks} tasks done, {e.tasks_in_progress} under way.</p>
-        <p className="max-w-md text-xs leading-relaxed text-faint">
-          {byTime(e)
-            ? `Progress counts the hours booked against the hours the statement of work allocates: nearing the limit at ${NEARING}%, action needed at ${ACTION}%.`
-            : "Progress counts the hours of finished tasks against the hours the statement of work allocates. Once time is booked, it shows the hours used instead."}
-        </p>
+        <p className="text-sm text-body" title={byTime(e)
+          ? `Progress counts the hours booked against the hours the statement of work allocates: nearing the limit at ${NEARING}%, action needed at ${ACTION}%.`
+          : "Progress counts the hours of finished tasks against the hours the statement of work allocates. Once time is booked, it shows the hours used instead."}>
+          {e.tasks_done} of {e.tasks} tasks done, {e.tasks_in_progress} under way.</p>
         <StatusNote e={e} />
         {e.can_edit && <EngagementStatusControl engagementId={e.id} status={e.status} openTasks={e.tasks - e.tasks_done} />}
       </div>
