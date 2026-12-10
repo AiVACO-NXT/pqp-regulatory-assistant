@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -8,12 +9,12 @@ import { STATUS } from "@/lib/plain";
 export default function Q9Page() {
   return (
     <>
-      <PageHeader eyebrow="ICH Q9 alignment" title="How the assistant applies ICH Q9.">
-        How the assistant applies ICH Q9(R1) Quality Risk Management. Each quote is checked against the guideline in the document library; counts are live from the audit trail.
+      <PageHeader title="ICH Q9 alignment">
+        How the assistant applies ICH Q9(R1) quality risk management. Counts are live from the audit trail.
       </PageHeader>
-      <div className="rounded-card border border-line bg-card p-4 text-sm leading-relaxed text-body shadow-card">
-        <span className="font-semibold text-strong">What this page is, and is not.</span> Built from the rules the assistant runs. It is not a compliance claim: QA confirms it when validating the system for its intended use.
-      </div>
+      <p className="text-sm text-muted">
+        Built from the rules the assistant runs. It is not a compliance claim: QA confirms it when validating the system.
+      </p>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Alignment />
       </Suspense>
@@ -40,20 +41,6 @@ async function Alignment() {
         <Stat value={off_route} label="Sent the wrong way" caption="shown although a person had to check it" tone={off_route ? "fail" : "ok"} />
       </div>
 
-      <Card title="The principles, and how the assistant applies them">
-        <ol className="flex flex-col divide-y divide-line-soft">
-          {principles.map((p, i) => (
-            <li key={i} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <DocRefLink r={p.ref} />
-                {p.ref.quote && p.ref.resolved && <Quote>{p.ref.quote}</Quote>}
-              </div>
-              <p className="text-base leading-relaxed text-body">{p.how}</p>
-            </li>
-          ))}
-        </ol>
-      </Card>
-
       <Card title="One scale: the consequence tier">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
@@ -78,8 +65,28 @@ async function Alignment() {
         </div>
       </Card>
 
+      <details className="group rounded-card border border-line bg-card shadow-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 sm:px-6">
+          <h2>The principles, and how the assistant applies them <span className="text-base font-normal text-faint">{principles.length}</span></h2>
+          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-line-soft px-5 py-5 sm:px-6">
+        <ol className="flex flex-col divide-y divide-line-soft">
+          {principles.map((p, i) => (
+            <li key={i} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <DocRefLink r={p.ref} />
+                {p.ref.quote && p.ref.resolved && <Quote>{p.ref.quote}</Quote>}
+              </div>
+              <p className="text-base leading-relaxed text-body">{p.how}</p>
+            </li>
+          ))}
+        </ol>
+        </div>
+      </details>
+
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Where every question ended up">
+        <Card title="Where every question ended up" className="min-w-0">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-center text-sm">
               <thead className="text-xs text-ink-2">
@@ -103,7 +110,7 @@ async function Alignment() {
             check stopped the draft. Open any of them under <Link href="/runs" className="text-brand-text hover:underline">questions</Link>.
           </p>
         </Card>
-        <Card title="How the tier is set (never from the AI's confidence)">
+        <Card title="How the tier is set (never from the AI's confidence)" className="min-w-0">
           <ul className="divide-y divide-line-soft">
             {tier_rules.map((r) => (
               <li key={r.id} className="py-2 text-sm">

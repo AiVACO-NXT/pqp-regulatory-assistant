@@ -87,10 +87,10 @@ export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
             className="h-11 w-full rounded-lg border border-line-strong bg-card pl-11 pr-3 text-base text-strong placeholder:text-faint focus:border-brand" />
         </label>
         {types.length > 1 && (
-          <div role="group" aria-label="Document type" className="inline-flex gap-1 rounded-lg border border-line bg-card p-1">
+          <div role="group" aria-label="Document type" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-card p-1">
             {tabs.map(([id, label]) => (
               <button key={id || "all"} type="button" aria-pressed={type === id} onClick={() => setType(id)}
-                className={`inline-flex h-9 items-center rounded-md px-3 text-sm ${type === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>
+                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm ${type === id ? "bg-nav font-semibold text-nav-text" : "font-medium text-muted hover:text-strong"}`}>
                 {label}
               </button>
             ))}

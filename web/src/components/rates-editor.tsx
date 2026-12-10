@@ -54,10 +54,10 @@ export function RatesEditor({ settings }: { settings: RateSettings }) {
 
       <section className={`${panel} overflow-x-auto`} aria-labelledby="roles-heading">
         <h2 id="roles-heading" className="px-5 pt-5">Roles</h2>
-        <table className="mt-3 w-full min-w-[44rem] text-sm">
+        <table className="mt-3 w-full min-w-[52rem] text-sm">
           <thead>
             <tr className="border-b border-line bg-page text-left text-xs font-semibold text-ink-2">
-              <th scope="col" className="w-24 px-3 py-2">Code</th><th scope="col" className="px-3 py-2">Role</th>
+              <th scope="col" className="w-24 px-3 py-2">Code</th><th scope="col" className="min-w-[12rem] px-3 py-2">Role</th>
               <th scope="col" className="w-40 px-3 py-2">Discipline</th>
               <th scope="col" className="w-32 px-3 py-2 text-right">Cost per hour</th>
               <th scope="col" className="w-36 px-3 py-2 text-right">Client rate per hour</th>
@@ -120,7 +120,8 @@ export function RatesEditor({ settings }: { settings: RateSettings }) {
         </div>
       )}
       {edit ? (
-        <div className="flex justify-end">
+        <div className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-lift">
+          <p className="text-sm text-muted">Every save is recorded.</p>
           <button type="button" className={btn.primary} disabled={saving} onClick={save}>{saving ? "Saving…" : "Save rates"}</button>
         </div>
       ) : <p className="text-sm text-muted">Only PQP people who draft documents can change the rates.</p>}
