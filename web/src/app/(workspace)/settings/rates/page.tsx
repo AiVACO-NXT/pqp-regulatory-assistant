@@ -8,9 +8,7 @@ import { getCurrentPersona } from "@/lib/persona";
 export default function RatesPage() {
   return (
     <>
-      <PageHeader eyebrow="Setup" title="Rates">
-        PQP&apos;s roles, their cost and client rate per hour, and the pricing rules every statement of work uses. Each save is recorded.
-      </PageHeader>
+      <PageHeader title="Rates">Hourly cost and client rate for each role, and the pricing rules every statement of work uses.</PageHeader>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Rates />
       </Suspense>

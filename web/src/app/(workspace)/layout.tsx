@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { NavigationProgress } from "@/components/navigation-progress";
 import { Sidebar, SidebarFallback } from "@/components/sidebar";
 
 // PQP's workspace: navigation and the person switcher (the demo notice sits at the foot of the
@@ -8,6 +9,9 @@ import { Sidebar, SidebarFallback } from "@/components/sidebar";
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <Suspense fallback={<SidebarFallback />}>
         <Sidebar />
       </Suspense>

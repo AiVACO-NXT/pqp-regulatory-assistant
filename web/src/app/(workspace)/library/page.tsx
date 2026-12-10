@@ -6,10 +6,10 @@ import { LibraryList } from "@/components/library-list";
 import { btn, LibraryHeader } from "@/components/library-ui";
 import { ErrorNote, Skeleton } from "@/components/ui";
 import { getLibrary, settle } from "@/lib/api";
-import { typeLabel, type LibraryEntry } from "@/lib/library";
+import type { LibraryEntry } from "@/lib/library";
 import { getCurrentPersona } from "@/lib/persona";
 
-const INTRO = "The templates PQP drafts from, each with the questions and regulatory requirements behind it. An SME signs off each region separately, and a draft uses only the regions that are approved.";
+const INTRO = "The approved templates PQP drafts from. An SME signs off each region before a draft can use it.";
 
 export default function LibraryPage() {
   return (
@@ -48,22 +48,25 @@ async function Packs() {
   );
 }
 
-// Where the library stands, in one sentence.
+// Where the library stands, as three figures.
 function Summary({ entries }: { entries: LibraryEntry[] }) {
   const states = entries.flatMap((e) => e.regions.map((r) => e.status[r]));
   const count = (s: string) => states.filter((x) => x === s).length;
-  const types = [...new Set(entries.map((e) => e.doc_type))].map((t) => {
-    const n = entries.filter((e) => e.doc_type === t).length;
-    const label = typeLabel(t, n !== 1);
-    return `${n} ${/^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)}`;
-  });
   const back = count("changes_requested");
+  const stats = [
+    { k: "Packs", v: String(entries.length) },
+    { k: "Sign-offs done", v: `${count("approved")} of ${states.length}` },
+    { k: "Waiting for SME review", v: String(count("in_review")) },
+    { k: "Sent back for changes", v: String(back), warn: back > 0 },
+  ];
   return (
-    <p className="text-base text-body">
-      <strong className="font-semibold text-strong">{entries.length} pack{entries.length === 1 ? "" : "s"}</strong>
-      {types.length > 0 && <span className="text-muted"> ({types.join(", ")})</span>}
-      {" · "}{count("approved")} of {states.length} region sign-offs done
-      {" · "}{back ? <span className="font-semibold text-fail-text">{back} sent back for changes</span> : "nothing sent back for changes"}
-    </p>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line shadow-card sm:grid-cols-4">
+      {stats.map((s) => (
+        <div key={s.k} className="flex flex-col gap-1 bg-card px-5 py-4">
+          <dt className="text-xs font-medium text-muted">{s.k}</dt>
+          <dd className={`text-2xl font-semibold leading-tight tabular-nums ${s.warn ? "text-fail-text" : "text-strong"}`}>{s.v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

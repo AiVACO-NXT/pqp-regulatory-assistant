@@ -10,9 +10,7 @@ import { LIFECYCLES } from "@/lib/lifecycles";
 export default function HowItWorksPage(props: PageProps<"/how-it-works">) {
   return (
     <>
-      <PageHeader title="How it works">
-        Who does each step, from a question to its answer and from a request to a signed document. The AI is used in only a few steps; everything else is fixed rules, and every decision that matters is a person&apos;s.
-      </PageHeader>
+      <PageHeader title="How it works">Who does each step, from a question to its answer and from a request to a signed document. The AI does only a few; every decision that matters is a person&apos;s.</PageHeader>
       <Suspense fallback={<Skeleton lines={7} />}>
         <Views searchParams={props.searchParams} />
       </Suspense>
